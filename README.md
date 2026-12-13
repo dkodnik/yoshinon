@@ -33,7 +33,19 @@ Options:
   --title       <title>
   --help        print this message
   --version     print version information
-```     
+```
+
+## Install:
+```sh
+make
+sudo make install            # install yoshinon
+sudo make install-compat     # + installable dialog/whiptail tools (scripts too)
+sudo make install-aliases    # + aliases for interactive shells only
+```
+`PREFIX`, `BINDIR`, `SYSCONFDIR` and `DESTDIR` can be overridden, e.g.
+`make install PREFIX=/usr DESTDIR=/tmp/pkg`. See
+[`contrib/whiptail/README.md`](contrib/whiptail/README.md) for the
+dialog/whiptail compatibility tools and their limitations.
 
 ## Thanks:
 [Bubble Tea](https://github.com/charmbracelet/bubbletea)      

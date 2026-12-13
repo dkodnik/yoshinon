@@ -27,7 +27,26 @@ output conventions of the original tools.
 
 ## Installation
 
-Make sure `yoshinon` is in `PATH` (or set `YOSHINON=/path/to/yoshinon`), then:
+The tools are installed through the top-level Makefile:
+
+```sh
+# Replace dialog/whiptail for scripts and interactive use.
+make install-compat
+
+# Or only add aliases for interactive shells (scripts keep the system tools).
+make install-aliases
+
+# Remove everything installed by this project.
+make uninstall
+```
+
+`install-compat` installs `yoshinon`, `yoshinon-wrapper` and the
+`dialog`/`whiptail` symlinks into `$(PREFIX)/bin` (`/usr/local/bin` by
+default). `install-aliases` installs the wrapper plus
+`$(SYSCONFDIR)/profile.d/yoshinon.sh` with shell aliases.
+
+Manual installation is also possible. Make sure `yoshinon` is in `PATH`
+(or set `YOSHINON=/path/to/yoshinon`), then:
 
 ```sh
 install -m 0755 contrib/whiptail/yoshinon-wrapper.sh /usr/local/bin/yoshinon-wrapper
@@ -40,8 +59,7 @@ ln -sf yoshinon-wrapper /usr/local/bin/whiptail
 If you prefer shell aliases:
 
 ```sh
-alias dialog='/usr/local/bin/dialog'
-alias whiptail='/usr/local/bin/whiptail'
+. contrib/whiptail/aliases.sh
 ```
 
 ## Known limitations

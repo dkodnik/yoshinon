@@ -19,6 +19,11 @@ set -u
 
 YOSHINON="${YOSHINON:-yoshinon}"
 
+# command -v resolves both names from PATH and absolute paths.
+YOSHINON=$(command -v "$YOSHINON" 2>/dev/null) || {
+    echo "yoshinon-wrapper: yoshinon not found (set YOSHINON=/path/to/yoshinon)" >&2
+    exit 127
+}
 [ -x "$YOSHINON" ] || { echo "yoshinon-wrapper: $YOSHINON not found" >&2; exit 127; }
 
 BOXES=(--msgbox --yesno --infobox --inputbox --passwordbox --menu --checklist --radiolist --gauge)
