@@ -177,5 +177,10 @@ func Infobox(m Msgbox_config) {
 	}
 	Draw_borders(bgcolor, boxcolor, border, height, width)
 	Show_message(message, title, boxcolor, width, height)
-	fmt.Fprint(os.Stderr, "\033[?25h")
+	// Leave the cursor below the box so the shell prompt does not overwrite it.
+	row := (wsrow-height)/2 + height + 3
+	if row > wsrow {
+		row = wsrow
+	}
+	fmt.Fprintf(os.Stderr, "\033[%d;1H\033[?25h", row)
 }
