@@ -79,6 +79,8 @@ type model struct {
 	yesno int
 	// For returned value.
 	chosen string
+	// Set when Esc/Ctrl+C is pressed.
+	cancelled bool
 }
 
 func (m model) Init() tea.Cmd {
@@ -103,6 +105,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			m.chosen = tags[m.cursor]
+			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
 			return m, tea.Quit
 		case "tab":
 			if m.yesno < 3 {
@@ -235,6 +240,9 @@ func Menu(m Menu_config) string {
 	p := tea.NewProgram(model{yesno: 1}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
 	if r.(model).yesno == 3 {
 		os.Exit(1)
 	}

@@ -63,7 +63,9 @@ type Msgbox_config struct {
 	Border      string
 }
 
-type model string
+type model struct {
+	cancelled bool
+}
 
 func (m model) Init() tea.Cmd {
 	// See ui.go
@@ -76,6 +78,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "enter":
+			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
 			return m, tea.Quit
 		}
 	}
@@ -132,7 +137,45 @@ func Msgbox(m Msgbox_config) {
 		Error("window is too small!")
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model(""), tea.WithOutput(os.Stderr), tea.WithAltScreen())
-	p.Run()
+	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
+}
+
+// Infobox draws the box and message and returns immediately, without waiting
+// for a key press.
+func Infobox(m Msgbox_config) {
+	height = m.Height
+	width = m.Width
+	message = m.Message
+	title = m.Title
+	if m.Bgcolor != "" {
+		bgcolor = m.Bgcolor
+	}
+	if m.Boxcolor != "" {
+		boxcolor = m.Boxcolor
+	}
+	if m.Cursorcolor != "" {
+		cursorcolor = m.Cursorcolor
+	}
+	if m.Border == "" {
+		m.Border = "rounded"
+	}
+	border = m.Border
+	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
+	if err != nil {
+		panic(err)
+	}
+	wsrow := int(ws.Row)
+	wscol := int(ws.Col)
+	if wsrow < height+4 || wscol < width+4 {
+		Error("window is too small!")
+		os.Exit(1)
+	}
+	Draw_borders(bgcolor, boxcolor, border, height, width)
+	Show_message(message, title, boxcolor, width, height)
+	fmt.Fprint(os.Stderr, "\033[?25h")
 }

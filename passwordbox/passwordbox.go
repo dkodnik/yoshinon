@@ -69,7 +69,8 @@ type Passwordbox_config struct {
 type model struct {
 	textInput textinput.Model
 	// For yesno buttons.
-	yesno int
+	yesno     int
+	cancelled bool
 }
 
 func initialModel() model {
@@ -102,6 +103,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "enter":
 			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
+			return m, tea.Quit
 		case "left", "right":
 			return m, nil
 		}
@@ -124,7 +128,7 @@ func (m model) View() string {
 	col := ((wscol / 2) - len(message)/2) + 2
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	// See ui.go
-	Show_message(message, m.textInput.PromptStyle.GetBorderStyle().TopLeft, boxcolor, width, height)
+	Show_message(message, title, boxcolor, width, height)
 	row = ((wsrow / 2) - (listheight / 2)) + 2
 	col = ((wscol - width) / 2) + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
@@ -187,6 +191,9 @@ func Passwordbox(m Passwordbox_config) string {
 	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr), tea.WithAltScreen())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
 	if r.(model).yesno == 3 {
 		os.Exit(1)
 	}

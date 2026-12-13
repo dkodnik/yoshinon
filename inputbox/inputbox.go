@@ -71,7 +71,8 @@ type Inputbox_config struct {
 type model struct {
 	textInput textinput.Model
 	// For yesno buttons.
-	yesno int
+	yesno     int
+	cancelled bool
 }
 
 func initialModel() model {
@@ -109,6 +110,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.yesno = 1
 			}
 		case "enter":
+			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
 			return m, tea.Quit
 		case "left", "right":
 			return m, nil
@@ -194,6 +198,9 @@ func Inputbox(m Inputbox_config) string {
 	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr), tea.WithAltScreen())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
 	if r.(model).yesno == 3 {
 		os.Exit(1)
 	}

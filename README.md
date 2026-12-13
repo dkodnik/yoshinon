@@ -7,6 +7,9 @@ Yoshinon ~~(よしのん)~~ is a whiptail-like dialog box written with Bubble Te
 The command-line usage is very similar to dialog/whiptail.      
 ## Notes: 
 Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for returnd values. So just use `$(yoshinon command)` for reading the output.
+
+`--infobox` draws the message and returns immediately (it does not wait for a key press).
+Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No and `255` when Esc or Ctrl+C is pressed.
 ## Usage:
 ```
 Box options:

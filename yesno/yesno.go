@@ -64,7 +64,8 @@ type Yesno_config struct {
 }
 
 type model struct {
-	status int
+	status    int
+	cancelled bool
 }
 
 func (m model) Init() tea.Cmd {
@@ -93,6 +94,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.status = 1
 			}
+		case "esc", "ctrl+c":
+			m.cancelled = true
+			return m, tea.Quit
 		}
 	}
 	return m, nil
@@ -159,5 +163,8 @@ func Yesno(m Yesno_config) int {
 	p := tea.NewProgram(model{status: 0}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		return 255
+	}
 	return r.(model).status
 }

@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	. "yoshinon/checklist"
 	. "yoshinon/error"
 	. "yoshinon/gauge"
@@ -50,30 +51,50 @@ import (
 var Version_code = "1.1"
 var Commit_id = ""
 
+func to_int(s string) int {
+	i, err := strconv.Atoi(s)
+	if err != nil {
+		Error("Invalid number: " + s)
+	}
+	return i
+}
+
+// need_args exits with a friendly error if fewer than n arguments are left.
+func need_args(args []string, i int, n int) {
+	if len(args)-i < n {
+		Error("Missing arguments!")
+	}
+}
+
+// opt_value consumes and returns the value of an option.
+func opt_value(args []string, i *int, name string) string {
+	*i = *i + 1
+	if *i >= len(args) {
+		Error("Missing value for " + name)
+	}
+	return args[*i]
+}
+
 func run_gauge(args []string) {
 	m := Gauge_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 3)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			break
 		}
 	}
@@ -83,26 +104,22 @@ func run_passwordbox(args []string) string {
 	m := Passwordbox_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 3)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			break
 		}
 	}
@@ -112,26 +129,22 @@ func run_inputbox(args []string) string {
 	m := Inputbox_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 3)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
 			if len(args) > i {
 				m.Init = args[i]
@@ -147,29 +160,28 @@ func run_menu(args []string) string {
 	m := Menu_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 4)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
-			m.Listheight, _ = strconv.Atoi(args[i])
+			m.Listheight = to_int(args[i])
 			i++
+			if (len(args)-i)%2 != 0 {
+				Error("Incomplete menu item!")
+			}
 			m.Items = make([]string, (len(args)-i)/2)
 			m.Tags = make([]string, (len(args)-i)/2)
 			k := 0
@@ -188,29 +200,28 @@ func run_radiolist(args []string) string {
 	m := Radiolist_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 4)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
-			m.Listheight, _ = strconv.Atoi(args[i])
+			m.Listheight = to_int(args[i])
 			i++
+			if (len(args)-i)%3 != 0 {
+				Error("Incomplete list item!")
+			}
 			m.Items = make([]string, (len(args)-i)/3)
 			m.Tags = make([]string, (len(args)-i)/3)
 			m.Status = make([]int, (len(args)-i)/3)
@@ -218,7 +229,7 @@ func run_radiolist(args []string) string {
 			for j := i; j < len(args); j++ {
 				m.Tags[k] = args[j]
 				m.Items[k] = args[j+1]
-				if args[j+2] == "ON" {
+				if strings.EqualFold(args[j+2], "ON") {
 					m.Status[k] = 1
 				} else {
 					m.Status[k] = 0
@@ -235,29 +246,28 @@ func run_checklist(args []string) string {
 	m := Checklist_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 4)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
-			m.Listheight, _ = strconv.Atoi(args[i])
+			m.Listheight = to_int(args[i])
 			i++
+			if (len(args)-i)%3 != 0 {
+				Error("Incomplete list item!")
+			}
 			m.Items = make([]string, (len(args)-i)/3)
 			m.Tags = make([]string, (len(args)-i)/3)
 			m.Status = make([]int, (len(args)-i)/3)
@@ -265,7 +275,7 @@ func run_checklist(args []string) string {
 			for j := i; j < len(args); j++ {
 				m.Tags[k] = args[j]
 				m.Items[k] = args[j+1]
-				if args[j+2] == "ON" {
+				if strings.EqualFold(args[j+2], "ON") {
 					m.Status[k] = 1
 				} else {
 					m.Status[k] = 0
@@ -282,56 +292,74 @@ func run_msgbox(args []string) {
 	m := Msgbox_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 3)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
 			break
 		}
 	}
 	Msgbox(m)
 }
+func run_infobox(args []string) {
+	m := Msgbox_config{}
+	for i := 1; i < len(args); i++ {
+		if args[i] == "--bgcolor" {
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
+		} else if args[i] == "--boxcolor" {
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
+		} else if args[i] == "--cursorcolor" {
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
+		} else if args[i] == "--border" {
+			m.Border = opt_value(args, &i, "--border")
+		} else if args[i] == "--title" {
+			m.Title = opt_value(args, &i, "--title")
+		} else {
+			need_args(args, i, 3)
+			m.Message = args[i]
+			i++
+			m.Height = to_int(args[i])
+			i++
+			m.Width = to_int(args[i])
+			i++
+			break
+		}
+	}
+	Infobox(m)
+}
 func run_yesno(args []string) int {
 	m := Yesno_config{}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
-			i++
-			m.Bgcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
 		} else if args[i] == "--boxcolor" {
-			i++
-			m.Boxcolor = "\033[1;48;2;" + args[i] + "m" + "\033[1;38;2;0;0;0m"
+			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
 		} else if args[i] == "--cursorcolor" {
-			i++
-			m.Cursorcolor = "\033[1;48;2;" + args[i] + "m"
+			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
 		} else if args[i] == "--border" {
-			i++
-			m.Border = args[i]
+			m.Border = opt_value(args, &i, "--border")
 		} else if args[i] == "--title" {
-			i++
-			m.Title = args[i]
+			m.Title = opt_value(args, &i, "--title")
 		} else {
+			need_args(args, i, 3)
 			m.Message = args[i]
 			i++
-			m.Height, _ = strconv.Atoi(args[i])
+			m.Height = to_int(args[i])
 			i++
-			m.Width, _ = strconv.Atoi(args[i])
+			m.Width = to_int(args[i])
 			i++
 			break
 		}
@@ -362,6 +390,8 @@ func main() {
 		fmt.Fprint(os.Stdout, ret)
 	case "--msgbox":
 		run_msgbox(os.Args[1:])
+	case "--infobox":
+		run_infobox(os.Args[1:])
 	case "--gauge":
 		run_gauge(os.Args[1:])
 	case "--yesno":
@@ -372,5 +402,8 @@ func main() {
 		Help()
 	case "-V":
 		fmt.Print(Version_code)
+	default:
+		Help()
+		Error("Unknown argument: " + os.Args[1])
 	}
 }
