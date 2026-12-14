@@ -57,6 +57,7 @@ type rawTheme struct {
 	boxbg       string
 	textcolor   string
 	cursorcolor string
+	cursorfg    string
 	border      string
 }
 
@@ -89,7 +90,8 @@ var builtins = map[string]rawTheme{
 		bgcolor:     "0;0;0",
 		boxbg:       "0;0;0",
 		textcolor:   "51;255;51",
-		cursorcolor: "0;100;0",
+		cursorcolor: "0;160;0",
+		cursorfg:    "0;0;0",
 		border:      "normal",
 	},
 }
@@ -111,10 +113,14 @@ func fg(color string) string {
 }
 
 func (r rawTheme) resolve() Theme {
+	cursorfg := r.cursorfg
+	if cursorfg == "" {
+		cursorfg = r.textcolor
+	}
 	return Theme{
 		Bgcolor:     bg(r.bgcolor),
 		Boxcolor:    bg(r.boxbg) + fg(r.textcolor),
-		Cursorcolor: bg(r.cursorcolor),
+		Cursorcolor: bg(r.cursorcolor) + fg(cursorfg),
 		Border:      r.border,
 	}
 }
@@ -195,6 +201,8 @@ func loadFile(path string) (rawTheme, error) {
 			ret.textcolor = value
 		case "cursorcolor":
 			ret.cursorcolor = value
+		case "cursorfg", "cursortextcolor":
+			ret.cursorfg = value
 		case "border":
 			ret.border = value
 		default:
@@ -211,6 +219,13 @@ func loadFile(path string) (rawTheme, error) {
 			return ret, fmt.Errorf("%s: %w", path, err)
 		}
 		*c = normalized
+	}
+	if ret.cursorfg != "" {
+		normalized, err := normalizeRGB(ret.cursorfg)
+		if err != nil {
+			return ret, fmt.Errorf("%s: cursorfg: %w", path, err)
+		}
+		ret.cursorfg = normalized
 	}
 	ret.border = strings.ToLower(ret.border)
 	if !validBorders[ret.border] {

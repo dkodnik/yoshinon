@@ -38,6 +38,9 @@ func TestBuiltinThemes(t *testing.T) {
 	if hacker.Border != "normal" {
 		t.Errorf("hacker border = %q, want normal", hacker.Border)
 	}
+	if !strings.Contains(hacker.Cursorcolor, "48;2;0;160;0") || !strings.Contains(hacker.Cursorcolor, "38;2;0;0;0") {
+		t.Errorf("hacker cursor contrast is wrong: %q", hacker.Cursorcolor)
+	}
 }
 
 func TestLoadDefaultWhenEmpty(t *testing.T) {

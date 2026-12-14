@@ -69,8 +69,10 @@ yoshinon --theme amber --msgbox "Amber" 10 40
 ```
 
 Recognised keys: `bgcolor`, `boxbg` (alias `boxcolor`), `textcolor`
-(alias `fgcolor`), `cursorcolor` and `border`. Colors are `R;G;B` with each
-component in `0..255`. Omitted keys inherit the built-in `default` theme.
+(alias `fgcolor`), `cursorcolor`, `cursorfg` (alias `cursortextcolor`, text
+drawn on the cursor/selection; defaults to `textcolor`) and `border`. Colors
+are `R;G;B` with each component in `0..255`. Omitted keys inherit the built-in
+`default` theme.
 Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
 (or `~/.config/yoshinon/themes`), then `/etc/yoshinon/themes`.
 
