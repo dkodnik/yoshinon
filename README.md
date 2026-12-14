@@ -31,9 +31,48 @@ Options:
   --cursorcolor <R;G;B>
   --border      <rounded/normal/thick/double/hidden>
   --title       <title>
+  --theme       <default/dark/light/hacker/name>
+  --list-themes print available themes
   --help        print this message
   --version     print version information
 ```
+
+## Themes:
+Themes set the window background, box background/text, cursor and border style.
+Built-in themes are `default`, `dark`, `light` and `hacker` (green-on-black
+1980s/1990s terminal). Use one for a single call, or export it for a session:
+
+```sh
+yoshinon --theme hacker --msgbox "Hello" 10 40
+export YOSHINON_THEME=dark
+yoshinon --list-themes
+```
+
+Box-specific `--bgcolor`, `--boxcolor`, `--cursorcolor` and `--border` flags
+override the theme. A theme selected with `--theme` overrides
+`YOSHINON_THEME`; without either, `default` is used.
+
+Custom themes are simple `key=value` files. They may override a built-in theme
+by using the same name:
+
+```sh
+mkdir -p ~/.config/yoshinon/themes
+cat > ~/.config/yoshinon/themes/amber <<'EOF'
+# Amber CRT
+bgcolor=0;0;0
+boxbg=30;15;0
+textcolor=255;176;0
+cursorcolor=255;120;0
+border=double
+EOF
+yoshinon --theme amber --msgbox "Amber" 10 40
+```
+
+Recognised keys: `bgcolor`, `boxbg` (alias `boxcolor`), `textcolor`
+(alias `fgcolor`), `cursorcolor` and `border`. Colors are `R;G;B` with each
+component in `0..255`. Omitted keys inherit the built-in `default` theme.
+Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
+(or `~/.config/yoshinon/themes`), then `/etc/yoshinon/themes`.
 
 ## Install:
 ```sh

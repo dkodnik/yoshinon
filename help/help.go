@@ -55,6 +55,8 @@ func Help() {
 	fmt.Print("  --cursorcolor <R;G;B>\n")
 	fmt.Print("  --border      <rounded/normal/thick/double/hidden>\n")
 	fmt.Print("  --title       <title>\n")
+	fmt.Print("  --theme       <default/dark/light/hacker/name>\n")
+	fmt.Print("  --list-themes print available themes\n")
 	fmt.Print("  --help        print this message\n")
 	fmt.Print("  --version     print version information\033[0m\n")
 

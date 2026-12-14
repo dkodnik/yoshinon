@@ -44,12 +44,14 @@ import (
 	. "yoshinon/msgbox"
 	. "yoshinon/passwordbox"
 	. "yoshinon/radiolist"
+	themes "yoshinon/theme"
 	. "yoshinon/version"
 	. "yoshinon/yesno"
 )
 
 var Version_code = "1.1"
 var Commit_id = ""
+var current_theme themes.Theme
 
 func to_int(s string) int {
 	i, err := strconv.Atoi(s)
@@ -75,8 +77,41 @@ func opt_value(args []string, i *int, name string) string {
 	return args[*i]
 }
 
+// load_theme resolves the theme selected with --theme or YOSHINON_THEME and
+// removes theme-related global options from the argument list.  Themes are
+// applied as defaults; box-specific flags still take precedence because the
+// run_* functions assign them after initialization.
+func load_theme(args []string) []string {
+	name := os.Getenv("YOSHINON_THEME")
+	rest := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--theme":
+			i++
+			if i >= len(args) {
+				Error("Missing value for --theme")
+			}
+			name = args[i]
+		case "--list-themes":
+			themes.PrintList()
+			os.Exit(0)
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	if name == "" {
+		name = "default"
+	}
+	t, err := themes.Load(name)
+	if err != nil {
+		Error(err.Error())
+	}
+	current_theme = t
+	return rest
+}
+
 func run_gauge(args []string) {
-	m := Gauge_config{}
+	m := Gauge_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -101,7 +136,7 @@ func run_gauge(args []string) {
 	Gauge(m)
 }
 func run_passwordbox(args []string) string {
-	m := Passwordbox_config{}
+	m := Passwordbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -126,7 +161,7 @@ func run_passwordbox(args []string) string {
 	return Passwordbox(m)
 }
 func run_inputbox(args []string) string {
-	m := Inputbox_config{}
+	m := Inputbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -157,7 +192,7 @@ func run_inputbox(args []string) string {
 	return Inputbox(m)
 }
 func run_menu(args []string) string {
-	m := Menu_config{}
+	m := Menu_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -197,7 +232,7 @@ func run_menu(args []string) string {
 	return Menu(m)
 }
 func run_radiolist(args []string) string {
-	m := Radiolist_config{}
+	m := Radiolist_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -243,7 +278,7 @@ func run_radiolist(args []string) string {
 	return Radiolist(m)
 }
 func run_checklist(args []string) string {
-	m := Checklist_config{}
+	m := Checklist_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -289,7 +324,7 @@ func run_checklist(args []string) string {
 	return Checklist(m)
 }
 func run_msgbox(args []string) {
-	m := Msgbox_config{}
+	m := Msgbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -315,7 +350,7 @@ func run_msgbox(args []string) {
 	Msgbox(m)
 }
 func run_infobox(args []string) {
-	m := Msgbox_config{}
+	m := Msgbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -341,7 +376,7 @@ func run_infobox(args []string) {
 	Infobox(m)
 }
 func run_yesno(args []string) int {
-	m := Yesno_config{}
+	m := Yesno_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
 	for i := 1; i < len(args); i++ {
 		if args[i] == "--bgcolor" {
 			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
@@ -367,35 +402,36 @@ func run_yesno(args []string) int {
 	return Yesno(m)
 }
 func main() {
-	if len(os.Args) < 2 {
+	args := load_theme(os.Args[1:])
+	if len(args) < 1 {
 		Help()
 		Error("Missing arguments")
 		os.Exit(1)
 	}
-	switch os.Args[1] {
+	switch args[0] {
 	case "--menu":
-		ret := run_menu(os.Args[1:])
+		ret := run_menu(args)
 		fmt.Fprint(os.Stdout, ret)
 	case "--inputbox":
-		ret := run_inputbox(os.Args[1:])
+		ret := run_inputbox(args)
 		fmt.Fprint(os.Stdout, ret)
 	case "--passwordbox":
-		ret := run_passwordbox(os.Args[1:])
+		ret := run_passwordbox(args)
 		fmt.Fprint(os.Stdout, ret)
 	case "--checklist":
-		ret := run_checklist(os.Args[1:])
+		ret := run_checklist(args)
 		fmt.Fprint(os.Stdout, ret)
 	case "--radiolist":
-		ret := run_radiolist(os.Args[1:])
+		ret := run_radiolist(args)
 		fmt.Fprint(os.Stdout, ret)
 	case "--msgbox":
-		run_msgbox(os.Args[1:])
+		run_msgbox(args)
 	case "--infobox":
-		run_infobox(os.Args[1:])
+		run_infobox(args)
 	case "--gauge":
-		run_gauge(os.Args[1:])
+		run_gauge(args)
 	case "--yesno":
-		os.Exit(run_yesno(os.Args[1:]))
+		os.Exit(run_yesno(args))
 	case "--version", "-v":
 		Version(Version_code, Commit_id)
 	case "--help", "-h":
@@ -404,6 +440,6 @@ func main() {
 		fmt.Print(Version_code)
 	default:
 		Help()
-		Error("Unknown argument: " + os.Args[1])
+		Error("Unknown argument: " + args[0])
 	}
 }

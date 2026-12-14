@@ -13,6 +13,8 @@
 #  * --infobox is non-blocking here (yoshinon has no infobox).
 #  * --gauge input is paced and terminated with 100, so fast producers and
 #    pipes that close early do not hang/error.
+#  * --theme and YOSHINON_THEME select a theme for all calls made through the
+#    wrapper.  Box-specific color flags still win over theme values.
 #
 # Override the binary with YOSHINON=/path/to/yoshinon if needed.
 set -u
@@ -61,7 +63,7 @@ while (( i < n )); do
     fi
     case "$a" in
         # Options yoshinon supports and that take a value: keep as-is.
-        --title|--bgcolor|--boxcolor|--cursorcolor|--border)
+        --title|--bgcolor|--boxcolor|--cursorcolor|--border|--theme)
             if (( i + 1 < n )); then
                 opts+=("$a" "${args[i+1]}")
                 ((i += 2))

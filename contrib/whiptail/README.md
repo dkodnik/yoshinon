@@ -24,6 +24,13 @@ output conventions of the original tools.
   pipes that close early work.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
   to yoshinon as the message text.
+- Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
+  and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
+
+  ```sh
+  YOSHINON_THEME=hacker update-script.sh
+  whiptail --theme dark --yesno "Continue?" 10 40
+  ```
 
 ## Installation
 
