@@ -32,6 +32,16 @@ output conventions of the original tools.
   whiptail --theme dark --yesno "Continue?" 10 40
   ```
 
+- Language selection and script catalogs also work without changes:
+  `--lang/--language`, `--i18n-dir`, `--i18n-domain`, `--no-i18n` and
+  `--list-langs` are forwarded, while `YOSHINON_LANG` and the usual locale
+  variables are inherited. See the project README for the catalog layout.
+
+  ```sh
+  YOSHINON_LANG=ru update-script.sh
+  whiptail --lang de --yesno "Weiter?" 10 40
+  ```
+
 ## Installation
 
 The tools are installed through the top-level Makefile:
@@ -73,6 +83,6 @@ If you prefer shell aliases:
 
 - `--defaultno` is not emulated; Enter still selects OK.
 - `--nocancel` is ignored.
-- Box titles/buttons keep yoshinon's look (`<OK>`/`<CANCEL>`) rather than
-  whiptail's `<Yes>`/`<No>`.
+- Box buttons keep yoshinon's look (localised `<OK>`/`<Cancel>`) rather
+  than whiptail's `<Yes>`/`<No>`.
 - Esc/Ctrl+C exit with code 255, Cancel with 1, OK/Yes with 0.

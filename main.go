@@ -39,6 +39,7 @@ import (
 	. "yoshinon/error"
 	. "yoshinon/gauge"
 	. "yoshinon/help"
+	i18n "yoshinon/i18n"
 	. "yoshinon/inputbox"
 	. "yoshinon/menu"
 	. "yoshinon/msgbox"
@@ -56,7 +57,7 @@ var current_theme themes.Theme
 func to_int(s string) int {
 	i, err := strconv.Atoi(s)
 	if err != nil {
-		Error("Invalid number: " + s)
+		Error(i18n.Tf(i18n.MsgInvalidNum, s))
 	}
 	return i
 }
@@ -64,7 +65,7 @@ func to_int(s string) int {
 // need_args exits with a friendly error if fewer than n arguments are left.
 func need_args(args []string, i int, n int) {
 	if len(args)-i < n {
-		Error("Missing arguments!")
+		Error(i18n.T(i18n.MsgMissingArgs))
 	}
 }
 
@@ -72,7 +73,7 @@ func need_args(args []string, i int, n int) {
 func opt_value(args []string, i *int, name string) string {
 	*i = *i + 1
 	if *i >= len(args) {
-		Error("Missing value for " + name)
+		Error(i18n.Tf(i18n.MsgMissingVal, name))
 	}
 	return args[*i]
 }
@@ -89,7 +90,7 @@ func load_theme(args []string) []string {
 		case "--theme":
 			i++
 			if i >= len(args) {
-				Error("Missing value for --theme")
+				Error(i18n.Tf(i18n.MsgMissingVal, "--theme"))
 			}
 			name = args[i]
 		case "--list-themes":
@@ -133,6 +134,8 @@ func run_gauge(args []string) {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	Gauge(m)
 }
 func run_passwordbox(args []string) string {
@@ -158,6 +161,8 @@ func run_passwordbox(args []string) string {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	return Passwordbox(m)
 }
 func run_inputbox(args []string) string {
@@ -189,6 +194,8 @@ func run_inputbox(args []string) string {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	return Inputbox(m)
 }
 func run_menu(args []string) string {
@@ -215,7 +222,7 @@ func run_menu(args []string) string {
 			m.Listheight = to_int(args[i])
 			i++
 			if (len(args)-i)%2 != 0 {
-				Error("Incomplete menu item!")
+				Error(i18n.T(i18n.MsgMenuBroken))
 			}
 			m.Items = make([]string, (len(args)-i)/2)
 			m.Tags = make([]string, (len(args)-i)/2)
@@ -228,6 +235,11 @@ func run_menu(args []string) string {
 			}
 			break
 		}
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	return Menu(m)
 }
@@ -255,7 +267,7 @@ func run_radiolist(args []string) string {
 			m.Listheight = to_int(args[i])
 			i++
 			if (len(args)-i)%3 != 0 {
-				Error("Incomplete list item!")
+				Error(i18n.T(i18n.MsgListBroken))
 			}
 			m.Items = make([]string, (len(args)-i)/3)
 			m.Tags = make([]string, (len(args)-i)/3)
@@ -274,6 +286,11 @@ func run_radiolist(args []string) string {
 			}
 			break
 		}
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	return Radiolist(m)
 }
@@ -301,7 +318,7 @@ func run_checklist(args []string) string {
 			m.Listheight = to_int(args[i])
 			i++
 			if (len(args)-i)%3 != 0 {
-				Error("Incomplete list item!")
+				Error(i18n.T(i18n.MsgListBroken))
 			}
 			m.Items = make([]string, (len(args)-i)/3)
 			m.Tags = make([]string, (len(args)-i)/3)
@@ -320,6 +337,11 @@ func run_checklist(args []string) string {
 			}
 			break
 		}
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	return Checklist(m)
 }
@@ -347,6 +369,8 @@ func run_msgbox(args []string) {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	Msgbox(m)
 }
 func run_infobox(args []string) {
@@ -373,6 +397,8 @@ func run_infobox(args []string) {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	Infobox(m)
 }
 func run_yesno(args []string) int {
@@ -399,13 +425,26 @@ func run_yesno(args []string) int {
 			break
 		}
 	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(m.Title, "title")
 	return Yesno(m)
 }
 func main() {
-	args := load_theme(os.Args[1:])
+	parsed, err := i18n.ParseArgs(os.Args[1:])
+	if err != nil {
+		Error(err.Error())
+	}
+	if parsed.ListLangs {
+		i18n.PrintLanguages()
+		return
+	}
+	if err := i18n.Init(parsed.Options); err != nil {
+		Error(err.Error())
+	}
+	args := load_theme(parsed.Rest)
 	if len(args) < 1 {
 		Help()
-		Error("Missing arguments")
+		Error(i18n.T(i18n.MsgMissingArg))
 		os.Exit(1)
 	}
 	switch args[0] {
@@ -440,6 +479,6 @@ func main() {
 		fmt.Print(Version_code)
 	default:
 		Help()
-		Error("Unknown argument: " + args[0])
+		Error(i18n.Tf(i18n.MsgUnknownArg, args[0]))
 	}
 }

@@ -36,6 +36,7 @@ import (
 	"os"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -92,8 +93,8 @@ func (m model) Init() tea.Cmd {
 	}
 	// Set value of listwidth.
 	for i := 0; i < len(items); i++ {
-		if len(items[i])+len(tags[i])+2 > listwidth {
-			listwidth = len(items[i]) + len(tags[i]) + 2
+		if Width(items[i])+Width(tags[i])+2 > listwidth {
+			listwidth = Width(items[i]) + Width(tags[i]) + 2
 		}
 	}
 	return nil
@@ -165,7 +166,7 @@ func (m model) View() string {
 	wscol := int(ws.Col)
 	control := ""
 	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - len(message)/2) + 2
+	col := ((wscol / 2) - Width(message)/2) + 2
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
@@ -186,7 +187,7 @@ func (m model) View() string {
 				fmt.Fprintf(os.Stderr, control+boxcolor+"[ ]"+tags[i]+" "+items[i])
 			}
 		}
-		for j := 0; j <= listwidth-len(tags[i])-len(items[i])-2; j++ {
+		for j := 0; j <= listwidth-Width(tags[i])-Width(items[i])-2; j++ {
 			fmt.Fprintf(os.Stderr, " ")
 		}
 		fmt.Fprintf(os.Stderr, "\033[0m"+bgcolor)
@@ -197,15 +198,15 @@ func (m model) View() string {
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	space := ""
-	for i := 0; i < ((width/2)-7)*2; i++ {
+	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprintf(os.Stderr, cursorcolor+control+"<OK>\033[0m"+boxcolor+space+"<CANCEL>"+"\n")
+		fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
 	} else if m.yesno == 3 {
-		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+"<OK>"+space+cursorcolor+"<CANCEL>"+"\n")
+		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
 	} else {
-		fmt.Fprintf(os.Stderr, control+boxcolor+"<OK>"+space+"<CANCEL>\n")
+		fmt.Fprintf(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
 	return boxcolor
 }

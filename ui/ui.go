@@ -32,10 +32,11 @@ package ui
 
 import (
 	"fmt"
-	"golang.org/x/sys/unix"
 	"os"
-	"strings"
 	"syscall"
+
+	"github.com/mattn/go-runewidth"
+	"golang.org/x/sys/unix"
 )
 
 type borderStruct struct {
@@ -178,76 +179,105 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	wscol := int(ws.Col)
 	control := ""
 	row := (wsrow-height)/2 + 1
-	col := (wscol-len(title))/2 + 1
+	col := (wscol-Width(title))/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	if title != "" {
 		fmt.Fprintf(os.Stderr, boxcolor+control)
 		fmt.Fprintf(os.Stderr, " "+title+" ")
 	}
 	row = (wsrow-height)/2 + 3
-	col = ((wscol / 2) - len(message)/2) + 2
-	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	if len(message) > width-1 {
-		// The message is larger than width.
-		col = (wscol-width)/2 + 2
+	if Width(message) <= width-1 {
+		col = ((wscol / 2) - Width(message)/2) + 2
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		// Split message by word.
-		buf := strings.Fields(message)
-		length := 0
-		width -= 1
-		index := 0
-		for i := 0; i < len(buf); i++ {
-			// The word is too long.
-			if len(buf[i]) > width {
-				fmt.Fprintf(os.Stderr, boxcolor+control)
-				for j := index; j < i; j++ {
-					fmt.Fprintf(os.Stderr, buf[j])
-				}
-				length = 0
-				for {
-					if length < len(buf[i]) {
-						control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-						fmt.Fprintf(os.Stderr, boxcolor+control)
-						if length+width <= len(buf[i]) {
-							fmt.Fprintf(os.Stderr, buf[i][length:length+width])
-						} else {
-							fmt.Fprintf(os.Stderr, buf[i][length:len(buf[i])])
-						}
-						length += width
-						row++
-					} else {
-						break
-					}
-				}
-				index = i + 1
-				length = 0
-			} else {
-				// Output the words.
-				length += len(buf[i])
-				if length > width {
-					control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-					fmt.Fprintf(os.Stderr, boxcolor+control)
-					for j := index; j < i; j++ {
-						fmt.Fprintf(os.Stderr, buf[j]+" ")
-					}
-					index = i
-					length = len(buf[i]) + 1
-					row++
-				} else {
-					length += 1
-				}
-			}
-		}
-		// The last line's length is less than width.
-		if index != len(buf) {
-			control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-			fmt.Fprintf(os.Stderr, boxcolor+control)
-			for j := index; j < len(buf); j++ {
-				fmt.Fprintf(os.Stderr, buf[j]+" ")
-			}
-		}
-	} else {
-		// The message is small.
 		fmt.Fprintf(os.Stderr, boxcolor+control+message+"\n")
+		return
 	}
+	// The message is larger than width: wrap it by display width so UTF-8
+	// text (including CJK) does not get split in the middle of a rune.
+	col = (wscol-width)/2 + 2
+	for _, line := range wrap_text(message, width-1) {
+		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
+		fmt.Fprintf(os.Stderr, boxcolor+control+line+"\n")
+		row++
+	}
+}
+
+// Width returns the number of terminal columns used by s.  It is used instead
+// of len() for centering and padding, because UTF-8 text and CJK characters
+// do not occupy one column per byte.
+func Width(s string) int {
+	return runewidth.StringWidth(s)
+}
+
+// wrap_text greedily wraps text at spaces, falling back to breaking a line
+// between runes when a single word (or CJK text without spaces) is too long.
+func wrap_text(text string, width int) []string {
+	if width < 1 {
+		width = 1
+	}
+	var lines []string
+	var line []rune
+	lineWidth := 0
+	lastSpace := -1
+
+	flush := func() {
+		if len(line) > 0 {
+			lines = append(lines, string(line))
+		}
+		line = nil
+		lineWidth = 0
+		lastSpace = -1
+	}
+	add := func(r rune) {
+		line = append(line, r)
+		lineWidth += runewidth.RuneWidth(r)
+		if r == ' ' {
+			lastSpace = len(line) - 1
+		}
+	}
+	rest := func() []rune {
+		remainder := line[lastSpace+1:]
+		for len(remainder) > 0 && remainder[0] == ' ' {
+			remainder = remainder[1:]
+		}
+		return remainder
+	}
+
+	for _, r := range text {
+		if r == '\n' {
+			flush()
+			continue
+		}
+		w := runewidth.RuneWidth(r)
+		if r == ' ' && lineWidth+w > width {
+			// A trailing space does not fit: start the next word on a new
+			// line instead of breaking before the previous word.
+			flush()
+			continue
+		}
+		if lineWidth+w > width && lineWidth > 0 {
+			if lastSpace >= 0 {
+				remainder := append([]rune(nil), rest()...)
+				line = line[:lastSpace]
+				flush()
+				for _, rr := range remainder {
+					add(rr)
+				}
+				if lineWidth+w > width && lineWidth > 0 {
+					// The remainder itself does not fit; start a new line.
+					flush()
+				}
+			} else {
+				flush()
+			}
+		}
+		add(r)
+	}
+	if len(line) > 0 {
+		flush()
+	}
+	if len(lines) == 0 {
+		lines = append(lines, "")
+	}
+	return lines
 }

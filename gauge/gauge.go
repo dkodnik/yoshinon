@@ -40,6 +40,7 @@ import (
 	"strings"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	"golang.org/x/sys/unix"
@@ -132,10 +133,10 @@ func read_percent(reader *bufio.Reader) (int, error) {
 func show_gauge() {
 	stat, err := os.Stdin.Stat()
 	if err != nil {
-		Error("Cannot read stdin!")
+		Error(i18n.T(i18n.MsgNoStdin))
 	}
 	if stat.Mode()&os.ModeNamedPipe == 0 && stat.Size() == 0 {
-		Error("not running with a pipe!")
+		Error(i18n.T(i18n.MsgNoPipe))
 	}
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
@@ -151,7 +152,7 @@ func show_gauge() {
 		}
 		if err != nil {
 			fmt.Fprint(os.Stderr, "\033[?25h\033c")
-			Error("Not a number!")
+			Error(i18n.T(i18n.MsgNotNumber))
 		}
 		if per != last {
 			draw_gauge(per)
@@ -189,7 +190,7 @@ func Gauge(m Gauge_config) {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small!")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
 	show_gauge()

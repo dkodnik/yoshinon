@@ -32,9 +32,11 @@ Options:
   --border      <rounded/normal/thick/double/hidden>
   --title       <title>
   --theme       <default/dark/light/hacker/name>
-  --list-themes print available themes
-  --help        print this message
-  --version     print version information
+  --lang        <code>      interface language
+  --list-themes             print available themes
+  --list-langs              list available languages
+  --help                    print this message
+  --version                 print version information
 ```
 
 ## Themes:
@@ -75,6 +77,72 @@ are `R;G;B` with each component in `0..255`. Omitted keys inherit the built-in
 `default` theme.
 Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
 (or `~/.config/yoshinon/themes`), then `/etc/yoshinon/themes`.
+
+## Languages (i18n):
+The built-in interface — help, version, buttons, errors and status messages —
+is translated into English, Russian, Simplified Chinese, Traditional Chinese,
+Japanese, German, Italian, Spanish and French. English is the source language
+and the fallback for unsupported locales.
+
+The language is selected in this order:
+
+1. `--lang CODE` / `--language CODE`
+2. `YOSHINON_LANG`
+3. `lang=` in `~/.config/yoshinon/i18n.conf` or `/etc/yoshinon/i18n.conf`
+4. `LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`
+5. `en` (also used for the `C`/`POSIX` locales)
+
+```sh
+yoshinon --list-langs
+YOSHINON_LANG=ru yoshinon --help
+yoshinon --lang zh_CN --msgbox "你好" 10 40
+```
+
+Locale names are normalised, so `ru_RU.UTF-8`, `ru-RU` and `ru` all select
+Russian, and `zh-Hant`/`zh-HK` select Traditional Chinese. Supported codes:
+`en`, `ru`, `zh_CN`, `zh_TW`, `ja`, `de`, `it`, `es`, `fr`.
+
+### Translating script text
+Scripts that call `yoshinon` (or `dialog`/`whiptail` through the wrapper) do
+not need to change. Their message, title and menu/list item strings can be
+translated with ordinary gettext `.mo` (or `.po`) catalogs. Tags, input
+defaults and `on`/`off` statuses are never translated, so script logic keeps
+working.
+
+```sh
+mkdir -p /usr/local/share/locale/ru/LC_MESSAGES
+# catalog: mybackup.mo with entries such as
+#   msgctxt "message"
+#   msgid "Backup"
+#   msgstr "Резервное копирование"
+yoshinon --i18n-dir /usr/local/share/locale --i18n-domain mybackup \
+    --msgbox "Backup" 10 40
+```
+
+By default yoshinon looks for a catalog next to the calling script
+(`<script-dir>/locale`, `i18n` or `.i18n`) and uses the script's base name as
+the gettext domain. This discovery is a Linux `/proc` convenience; explicit
+settings are more reliable:
+
+- `--i18n-dir DIR`, `YOSHINON_I18N_DIR`, `TEXTDOMAINDIR`, or `dir=` in the
+  config file; defaults include `$XDG_DATA_HOME/yoshinon/i18n`,
+  `/usr/local/share/yoshinon/i18n`, `/usr/share/yoshinon/i18n`,
+  `/usr/local/share/locale` and `/usr/share/locale`.
+- `--i18n-domain NAME`, `YOSHINON_I18N_DOMAIN`, `TEXTDOMAIN`, or `domain=` in
+  the config file; otherwise the script basename is used.
+- `YOSHINON_I18N_AUTO=0` (or `auto=no`) disables automatic discovery.
+- `--no-i18n` forces English and ignores external catalogs.
+
+`msgctxt` values are `message`, `title` and `item`; entries without a context
+are also used as a fallback. A minimal config file:
+
+```ini
+# ~/.config/yoshinon/i18n.conf
+lang=ru
+# dir=/path/to/locale
+# domain=myscript
+# auto=yes
+```
 
 ## Install:
 ```sh

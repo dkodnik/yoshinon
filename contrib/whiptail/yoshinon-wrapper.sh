@@ -15,6 +15,9 @@
 #    pipes that close early do not hang/error.
 #  * --theme and YOSHINON_THEME select a theme for all calls made through the
 #    wrapper.  Box-specific color flags still win over theme values.
+#  * --lang/--language, --i18n-dir, --i18n-domain, --no-i18n and --list-langs
+#    are passed through to yoshinon.  YOSHINON_LANG and the usual locale
+#    variables work without wrapper changes.
 #
 # Override the binary with YOSHINON=/path/to/yoshinon if needed.
 set -u
@@ -63,7 +66,8 @@ while (( i < n )); do
     fi
     case "$a" in
         # Options yoshinon supports and that take a value: keep as-is.
-        --title|--bgcolor|--boxcolor|--cursorcolor|--border|--theme)
+        --title|--bgcolor|--boxcolor|--cursorcolor|--border|--theme|\
+        --lang|--language|--i18n-dir|--i18n-domain)
             if (( i + 1 < n )); then
                 opts+=("$a" "${args[i+1]}")
                 ((i += 2))
@@ -86,6 +90,15 @@ while (( i < n )); do
             ;;
         --separate-output)
             separate_output=1
+            ((i++))
+            ;;
+        --no-i18n|--list-langs)
+            opts+=("$a")
+            ((i++))
+            ;;
+        # --lang=CODE and similar already-joined options.
+        --lang=*|--language=*|--i18n-dir=*|--i18n-domain=*)
+            opts+=("$a")
             ((i++))
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.

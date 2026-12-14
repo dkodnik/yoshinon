@@ -35,6 +35,7 @@ import (
 	"os"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -97,14 +98,14 @@ func (m model) View() string {
 	wscol := int(ws.Col)
 	control := ""
 	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - len(message)/2) + 2
+	col := ((wscol / 2) - Width(message)/2) + 2
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
 	row = (wsrow-height)/2 + height
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprintf(os.Stderr, cursorcolor+control+"<OK>\033[0m"+"\n")
+	fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
 	return boxcolor
 }
 
@@ -134,7 +135,7 @@ func Msgbox(m Msgbox_config) {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small!")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
 	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
@@ -172,7 +173,7 @@ func Infobox(m Msgbox_config) {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small!")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
 	Draw_borders(bgcolor, boxcolor, border, height, width)
