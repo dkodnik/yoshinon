@@ -33,10 +33,12 @@ package help
 
 import (
 	"fmt"
+
+	i18n "yoshinon/i18n"
 )
 
 func Help() {
-	fmt.Print("\033[1;38;2;254;228;208mBox options:\n")
+	fmt.Print("\033[1;38;2;254;228;208m" + i18n.T(i18n.MsgBoxOptions) + "\n")
 	fmt.Print("\n")
 	fmt.Print("  --msgbox      [options] <text> <height> <width>\n")
 	fmt.Print("  --yesno       [options] <text> <height> <width>\n")
@@ -48,14 +50,17 @@ func Help() {
 	fmt.Print("  --radiolist   [options] <text> <height> <width> <listheight> [tag item status]...\n")
 	fmt.Print("  --gauge       [options] <text> <height> <width>\n")
 	fmt.Print("\n")
-	fmt.Print("Options:\n")
+	fmt.Print(i18n.T(i18n.MsgOptions) + "\n")
 	fmt.Print("\n")
-	fmt.Print("  --bgcolor     <R;G;B>\n")
-	fmt.Print("  --boxcolor    <R;G;B>\n")
-	fmt.Print("  --cursorcolor <R;G;B>\n")
-	fmt.Print("  --border      <rounded/normal/thick/double/hidden>\n")
-	fmt.Print("  --title       <title>\n")
-	fmt.Print("  --help        print this message\n")
-	fmt.Print("  --version     print version information\033[0m\n")
-
+	fmt.Printf("  %-20s %s\n", "--bgcolor <R;G;B>", i18n.T(i18n.MsgHelpBgcolor))
+	fmt.Printf("  %-20s %s\n", "--boxcolor <R;G;B>", i18n.T(i18n.MsgHelpBoxcolor))
+	fmt.Printf("  %-20s %s\n", "--cursorcolor <R;G;B>", i18n.T(i18n.MsgHelpCursorcolor))
+	fmt.Printf("  %-20s %s\n", "--border <style>", i18n.T(i18n.MsgHelpBorder))
+	fmt.Printf("  %-20s %s\n", "--title <title>", i18n.T(i18n.MsgHelpTitle))
+	fmt.Printf("  %-20s %s\n", "--theme <name>", i18n.T(i18n.MsgHelpTheme))
+	fmt.Printf("  %-20s %s\n", "--lang <code>", i18n.T(i18n.MsgHelpLang))
+	fmt.Printf("  %-20s %s\n", "--list-themes", i18n.T(i18n.MsgListThemes))
+	fmt.Printf("  %-20s %s\n", "--list-langs", i18n.T(i18n.MsgListLangs))
+	fmt.Printf("  %-20s %s\n", "--help", i18n.T(i18n.MsgPrintHelp))
+	fmt.Printf("  %-20s %s\n", "--version", i18n.T(i18n.MsgPrintVer)+"\033[0m")
 }

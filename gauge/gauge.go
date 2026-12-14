@@ -40,6 +40,7 @@ import (
 	"strings"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	"golang.org/x/sys/unix"
@@ -68,6 +69,12 @@ var (
 )
 
 func draw_gauge(per int) {
+	if per < 0 {
+		per = 0
+	}
+	if per > 100 {
+		per = 100
+	}
 	gauge := ""
 	i := per * (width - 3) / 100
 	for j := 0; j < i; j++ {
@@ -87,51 +94,75 @@ func draw_gauge(per int) {
 	control := "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	fmt.Fprint(os.Stderr, control+cursorcolor+bgcolor+gauge+boxcolor+strconv.Itoa(per)+"%")
 }
-func show_gauge() {
-	// See ui.go
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	Show_message(message, title, boxcolor, width, height)
-	bkstring := ""
+
+// read_percent reads one percentage value from reader.  Blank lines are
+// skipped; io.EOF is returned when the input stream is exhausted.
+func read_percent(reader *bufio.Reader) (int, error) {
 	for {
-		stat, err := os.Stdin.Stat()
-		if err != nil {
-			panic(err)
-		}
-		if stat.Mode()&os.ModeNamedPipe == 0 && stat.Size() == 0 {
-			Error("not running with a pipe!")
-			os.Exit(1)
-		}
-		reader := bufio.NewReader(os.Stdin)
 		var b strings.Builder
 		for {
 			r, _, err := reader.ReadRune()
-			if err != nil && err == io.EOF {
-				break
+			if err != nil {
+				if err == io.EOF {
+					if b.Len() == 0 {
+						return 0, io.EOF
+					}
+					break
+				}
+				return 0, err
 			}
 			if r == '\n' {
 				break
 			}
-			_, err = b.WriteRune(r)
-			if err != nil {
-				fmt.Println("Error getting input:", err)
-				os.Exit(1)
+			if r == '\r' {
+				continue
 			}
+			b.WriteRune(r)
 		}
-		if b.String() != bkstring {
-			i, err := strconv.Atoi(b.String())
-			if err != nil {
-				fmt.Fprint(os.Stderr, "\033[?25h\033c")
-				Error("Not a number!")
-				os.Exit(1)
-			}
-			draw_gauge(i)
-			bkstring = b.String()
+		text := strings.TrimSpace(b.String())
+		if text == "" {
+			continue
 		}
-		if b.String() == "100" {
+		per, err := strconv.Atoi(text)
+		if err != nil {
+			return 0, err
+		}
+		return per, nil
+	}
+}
+func show_gauge() {
+	stat, err := os.Stdin.Stat()
+	if err != nil {
+		Error(i18n.T(i18n.MsgNoStdin))
+	}
+	if stat.Mode()&os.ModeNamedPipe == 0 && stat.Size() == 0 {
+		Error(i18n.T(i18n.MsgNoPipe))
+	}
+	// See ui.go
+	Draw_borders(bgcolor, boxcolor, border, height, width)
+	Show_message(message, title, boxcolor, width, height)
+	// A single reader must be reused, otherwise buffered data is lost when
+	// the input is written in one go.
+	reader := bufio.NewReader(os.Stdin)
+	last := -1
+	for {
+		per, err := read_percent(reader)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
 			fmt.Fprint(os.Stderr, "\033[?25h\033c")
+			Error(i18n.T(i18n.MsgNotNumber))
+		}
+		if per != last {
+			draw_gauge(per)
+			last = per
+		}
+		if per >= 100 {
 			break
 		}
 	}
+	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 }
 func Gauge(m Gauge_config) {
 	height = m.Height
@@ -159,7 +190,7 @@ func Gauge(m Gauge_config) {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small!")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
 	show_gauge()

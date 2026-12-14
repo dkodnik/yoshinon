@@ -32,6 +32,8 @@ package version
 
 import (
 	"fmt"
+
+	i18n "yoshinon/i18n"
 )
 
 func Version(Version_code string, Commit_id string) {
@@ -41,11 +43,11 @@ func Version(Version_code string, Commit_id string) {
 	fmt.Print("  ●   ●   ●  ●●●  ●●●●●   ●   ● ● ● ●   ● ● ● ●\n")
 	fmt.Print("  ●   ●   ●     ● ●   ●   ●   ●  ●● ●   ● ●  ●●\n")
 	fmt.Print("  ●    ●●●   ●●●  ●   ●  ●●●  ●   ●  ●●●  ●   ●\n")
-	fmt.Print("             #Meet the modern TUI\n")
-	fmt.Print("        Licensed under the MIT License\n")
+	fmt.Print("             " + i18n.T(i18n.MsgModernTUI) + "\n")
+	fmt.Print("        " + i18n.T(i18n.MsgMITLicense) + "\n")
 	fmt.Print("          <https://mit-license.org>\n")
 	fmt.Print("        Copyright (C) 2023 Moe-hacker\n")
 	fmt.Print("             yoshinon : " + Version_code + "\n")
 	fmt.Print("            Commit ID : " + Commit_id + "\n")
-	fmt.Print("           Powered by Bubble Tea\n\033[0m")
+	fmt.Print("           " + i18n.T(i18n.MsgPoweredBy) + "\n\033[0m")
 }

@@ -36,6 +36,7 @@ import (
 	"os"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -71,7 +72,8 @@ type Inputbox_config struct {
 type model struct {
 	textInput textinput.Model
 	// For yesno buttons.
-	yesno int
+	yesno     int
+	cancelled bool
 }
 
 func initialModel() model {
@@ -110,6 +112,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "enter":
 			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
+			return m, tea.Quit
 		case "left", "right":
 			return m, nil
 		}
@@ -129,7 +134,7 @@ func (m model) View() string {
 	wscol := int(ws.Col)
 	control := ""
 	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - len(message)/2) + 2
+	col := ((wscol / 2) - Width(message)/2) + 2
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
@@ -137,7 +142,7 @@ func (m model) View() string {
 	col = ((wscol - width) / 2) + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	space := ""
-	for i := len(m.textInput.Value()); i < width-3; i++ {
+	for i := Width(m.textInput.Value()); i < width-3; i++ {
 		space += " "
 	}
 	fmt.Fprintf(os.Stderr, control+bgcolor+m.textInput.Value()+cursorcolor+" "+bgcolor+space+boxcolor)
@@ -145,15 +150,15 @@ func (m model) View() string {
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	space = ""
-	for i := 0; i < ((width/2)-7)*2; i++ {
+	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprintf(os.Stderr, cursorcolor+control+"<OK>\033[0m"+boxcolor+space+"<CANCEL>"+"\n")
+		fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
 	} else if m.yesno == 3 {
-		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+"<OK>"+space+cursorcolor+"<CANCEL>"+"\n")
+		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
 	} else {
-		fmt.Fprintf(os.Stderr, control+boxcolor+"<OK>"+space+"<CANCEL>\n")
+		fmt.Fprintf(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
 	return boxcolor
 }
@@ -188,12 +193,15 @@ func Inputbox(m Inputbox_config) string {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small !")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
 	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr), tea.WithAltScreen())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
 	if r.(model).yesno == 3 {
 		os.Exit(1)
 	}

@@ -35,6 +35,7 @@ import (
 	"os"
 	"syscall"
 	. "yoshinon/error"
+	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -63,7 +64,9 @@ type Msgbox_config struct {
 	Border      string
 }
 
-type model string
+type model struct {
+	cancelled bool
+}
 
 func (m model) Init() tea.Cmd {
 	// See ui.go
@@ -76,6 +79,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "enter":
+			return m, tea.Quit
+		case "esc", "ctrl+c":
+			m.cancelled = true
 			return m, tea.Quit
 		}
 	}
@@ -92,14 +98,14 @@ func (m model) View() string {
 	wscol := int(ws.Col)
 	control := ""
 	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - len(message)/2) + 2
+	col := ((wscol / 2) - Width(message)/2) + 2
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
 	row = (wsrow-height)/2 + height
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprintf(os.Stderr, cursorcolor+control+"<OK>\033[0m"+"\n")
+	fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
 	return boxcolor
 }
 
@@ -129,10 +135,53 @@ func Msgbox(m Msgbox_config) {
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	if wsrow < height+4 || wscol < width+4 {
-		Error("window is too small!")
+		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model(""), tea.WithOutput(os.Stderr), tea.WithAltScreen())
-	p.Run()
+	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
+	if r.(model).cancelled {
+		os.Exit(255)
+	}
+}
+
+// Infobox draws the box and message and returns immediately, without waiting
+// for a key press.
+func Infobox(m Msgbox_config) {
+	height = m.Height
+	width = m.Width
+	message = m.Message
+	title = m.Title
+	if m.Bgcolor != "" {
+		bgcolor = m.Bgcolor
+	}
+	if m.Boxcolor != "" {
+		boxcolor = m.Boxcolor
+	}
+	if m.Cursorcolor != "" {
+		cursorcolor = m.Cursorcolor
+	}
+	if m.Border == "" {
+		m.Border = "rounded"
+	}
+	border = m.Border
+	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
+	if err != nil {
+		panic(err)
+	}
+	wsrow := int(ws.Row)
+	wscol := int(ws.Col)
+	if wsrow < height+4 || wscol < width+4 {
+		Error(i18n.T(i18n.MsgWindowSmall))
+		os.Exit(1)
+	}
+	Draw_borders(bgcolor, boxcolor, border, height, width)
+	Show_message(message, title, boxcolor, width, height)
+	// Leave the cursor below the box so the shell prompt does not overwrite it.
+	row := (wsrow-height)/2 + height + 3
+	if row > wsrow {
+		row = wsrow
+	}
+	fmt.Fprintf(os.Stderr, "\033[%d;1H\033[?25h", row)
 }
