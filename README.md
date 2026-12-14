@@ -168,3 +168,6 @@ dialog/whiptail compatibility tools and their limitations.
 <p align="center">「鸟になって云をつかんで、</p>    
 <p align="center">风になって遥远くへ</p>   
 <p align="center">希望を抱いて飞んだ」</p>   
+
+## License:
+Yoshinon is licensed under the [MIT License](LICENSE).
