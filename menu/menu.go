@@ -34,6 +34,7 @@ package menu
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
@@ -91,11 +92,19 @@ func (m model) Init() tea.Cmd {
 	if listheight > len(items) {
 		listheight = len(items)
 	}
+	listheight = FitListHeight(height, listheight)
 	// Set value of listwidth.
 	for i := 0; i < len(items); i++ {
 		if Width(items[i])+Width(tags[i])+2 > listwidth {
 			listwidth = Width(items[i]) + Width(tags[i]) + 2
 		}
+	}
+	maxListWidth := width - 2
+	if maxListWidth < 1 {
+		maxListWidth = 1
+	}
+	if listwidth > maxListWidth {
+		listwidth = maxListWidth
 	}
 	return nil
 }
@@ -166,40 +175,38 @@ func (m model) View() tea.View {
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
 	row = ((wsrow / 2) - (listheight / 2)) + 2
-	col = ((wscol / 2) - (listwidth / 2)) + 2
-	space := ""
+	col = ((wscol - listwidth) / 2) + 2
 	for i := m.cursor - m.position; i < m.cursor+(listheight-m.position); i++ {
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		for j := 0; j <= listwidth-Width(tags[i])-Width(items[i])-2; j++ {
-			space += " "
+		body := Clip(tags[i]+" "+items[i], listwidth-1)
+		padding := listwidth - Width(body)
+		if padding < 0 {
+			padding = 0
 		}
+		line := body + strings.Repeat(" ", padding)
 		if m.cursor == i && m.yesno == 1 {
-			fmt.Fprint(os.Stderr, control+cursorcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
+			fmt.Fprint(os.Stderr, control+cursorcolor+line+"\033[0m"+boxcolor)
 		} else {
-			fmt.Fprint(os.Stderr, control+bgcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
+			fmt.Fprint(os.Stderr, control+bgcolor+line+"\033[0m"+boxcolor)
 		}
-		space = ""
 		fmt.Fprint(os.Stderr, "\033[0m"+bgcolor)
-		fmt.Fprint(os.Stderr, "\n")
 		row++
 	}
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	space = ""
+	space := ""
 	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
 	} else if m.yesno == 3 {
-		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
 	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel))
 	}
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	return tea.NewView(boxcolor)
 }
 
 func Menu(m Menu_config) string {
@@ -236,11 +243,13 @@ func Menu(m Menu_config) string {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{yesno: 1}, tea.WithOutput(os.Stderr))
+	p := NewProgram(model{yesno: 1})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

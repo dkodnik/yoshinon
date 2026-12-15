@@ -56,3 +56,37 @@ func TestChecklistFunctionColors(t *testing.T) {
 		}
 	}
 }
+
+func TestChecklistFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	var got string
+	out := testutil.RunWithPTY(t, 10, 20, "\r", func() {
+		got = Checklist(Checklist_config{
+			Height: 20, Width: 80, Listheight: 10,
+			Message: "Pick", Title: "Checklist",
+			Items:  []string{"AlphaLongNameLong", "Bravo", "Charlie"},
+			Tags:   []string{"a", "b", "c"},
+			Status: []int{1, 0, 0},
+		})
+	})
+	if got != "\"a\" " {
+		t.Errorf("Checklist = %q, want quoted tag a", got)
+	}
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	if listheight != 2 {
+		t.Errorf("listheight = %d, want 2", listheight)
+	}
+	if listwidth > width-5 {
+		t.Errorf("listwidth = %d, want at most %d", listwidth, width-5)
+	}
+	if strings.Contains(out, "AlphaLongNameLong") {
+		t.Errorf("long item was not clipped")
+	}
+	for _, want := range []string{"Pick", "[x]", "AlphaLon", "<OK>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Checklist output does not contain %q", want)
+		}
+	}
+}

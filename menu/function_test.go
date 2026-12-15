@@ -56,3 +56,36 @@ func TestMenuFunctionColors(t *testing.T) {
 		}
 	}
 }
+
+func TestMenuFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	var got string
+	out := testutil.RunWithPTY(t, 10, 20, "\r", func() {
+		got = Menu(Menu_config{
+			Height: 20, Width: 80, Listheight: 10,
+			Message: "Pick", Title: "Menu",
+			Items: []string{"AlphaLongName", "Bravo", "Charlie"},
+			Tags:  []string{"a", "b", "c"},
+		})
+	})
+	if got != "a" {
+		t.Errorf("Menu = %q, want a", got)
+	}
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	if listheight != 2 {
+		t.Errorf("listheight = %d, want 2", listheight)
+	}
+	if listwidth > width-2 {
+		t.Errorf("listwidth = %d, want at most %d", listwidth, width-2)
+	}
+	if strings.Contains(out, "AlphaLongName") {
+		t.Errorf("long item was not clipped")
+	}
+	for _, want := range []string{"Pick", "a AlphaLon", "Bravo", "<OK>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Menu output does not contain %q", want)
+		}
+	}
+}

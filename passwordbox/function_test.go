@@ -65,3 +65,23 @@ func TestPasswordboxViewButtons(t *testing.T) {
 		}
 	}
 }
+
+func TestPasswordboxFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	var got string
+	out := testutil.RunWithPTY(t, 10, 20, "pw\r", func() {
+		got = Passwordbox(Passwordbox_config{Height: 20, Width: 80, Message: "Password", Title: "Secret"})
+	})
+	if got != "pw" {
+		t.Errorf("Passwordbox = %q, want pw", got)
+	}
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	if strings.Contains(out, "pw") {
+		t.Errorf("Passwordbox leaked the password")
+	}
+	if !strings.Contains(out, "Secret") || !strings.Contains(out, "**") {
+		t.Errorf("Passwordbox output is missing the title or mask")
+	}
+}

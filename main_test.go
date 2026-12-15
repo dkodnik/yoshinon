@@ -2,12 +2,15 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"yoshinon/internal/testutil"
 	themes "yoshinon/theme"
@@ -340,13 +343,139 @@ func TestGaugeDispatch(t *testing.T) {
 	}
 }
 
-func TestSmallWindowExit(t *testing.T) {
-	out, err := testutil.RunCommandPTY(t, helperCommand(t, "--msgbox", "hello", "20", "80"), 10, 20, "\r", true)
+func runCommandPTYBeforeInput(t *testing.T, cmd *exec.Cmd, rows, cols uint16, delay time.Duration, input string) (before, after string, err error) {
+	t.Helper()
+	master, slave := testutil.OpenPTY(t, rows, cols)
+	cmd.Stdin = slave
+	cmd.Stdout = slave
+	cmd.Stderr = slave
+	if err := cmd.Start(); err != nil {
+		_ = slave.Close()
+		_ = master.Close()
+		t.Fatalf("start command: %v", err)
+	}
+	_ = slave.Close()
+
+	var mu sync.Mutex
+	var buf bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		chunk := make([]byte, 4096)
+		for {
+			n, readErr := master.Read(chunk)
+			if n > 0 {
+				mu.Lock()
+				buf.Write(chunk[:n])
+				mu.Unlock()
+			}
+			if readErr != nil {
+				return
+			}
+		}
+	}()
+
+	time.Sleep(delay)
+	mu.Lock()
+	before = buf.String()
+	mu.Unlock()
+	if input != "" {
+		_, _ = master.WriteString(input)
+	}
+	err = cmd.Wait()
+	<-done
+	_ = master.Close()
+	mu.Lock()
+	after = buf.String()
+	mu.Unlock()
+	return before, after, err
+}
+
+func TestInitialRenderBeforeInput(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		input string
+		want  []string
+	}{
+		{"yesno", []string{"--yesno", "Immediate yesno?", "10", "40"}, "\r", []string{"Immediate yesno?", "<OK>", "<Cancel>"}},
+		{"msgbox", []string{"--msgbox", "Immediate msgbox?", "10", "40"}, "\r", []string{"Immediate msgbox?", "<OK>"}},
+		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}},
+		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}},
+		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}},
+		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}},
+		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			before, out, err := runCommandPTYBeforeInput(t, helperCommand(t, test.args...), 24, 80, 500*time.Millisecond, test.input)
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, out)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(before, want) {
+					t.Errorf("dialog was not drawn before any input; %q missing from initial output:\n%q", want, before)
+				}
+			}
+			// Bubble Tea's alternate screen would clear the directly drawn
+			// dialog after it was painted, leaving a blank screen until a key
+			// press.
+			if strings.Contains(before, "\x1b[?1049h") {
+				t.Errorf("initial output entered the alternate screen and cleared the dialog:\n%q", before)
+			}
+		})
+	}
+}
+
+func TestTooSmallWindowExit(t *testing.T) {
+	out, err := testutil.RunCommandPTY(t, helperCommand(t, "--msgbox", "hello", "20", "80"), 8, 20, "\r", true)
 	if got := exitCode(t, err); got != 1 {
 		t.Fatalf("exit = %d, want 1\n%s", got, out)
 	}
 	if !strings.Contains(strings.ToLower(out), "window") {
 		t.Errorf("small-window error is missing: %q", out)
+	}
+
+	cmd := helperCommand(t, "--checklist", "Pick", "20", "80", "5", "a", "Alpha", "on")
+	cmd.Env = append(cmd.Env, "YOSHINON_LANG=ru")
+	out, err = testutil.RunCommandPTY(t, cmd, 8, 20, "\r", true)
+	if got := exitCode(t, err); got != 1 {
+		t.Fatalf("localized checklist exit = %d, want 1\n%s", got, out)
+	}
+	if !strings.Contains(out, "Окно слишком маленькое") {
+		t.Errorf("localized small-window error is missing: %q", out)
+	}
+}
+
+func TestAutoFitSmallTerminal(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		input string
+		stdin bool
+		want  []string
+	}{
+		{"msgbox", []string{"--msgbox", "hello", "20", "80"}, "\r", true, []string{"hello"}},
+		{"yesno", []string{"--yesno", "Continue?", "20", "80"}, "\r", true, []string{"Continue?"}},
+		{"inputbox", []string{"--inputbox", "Type", "20", "80", "abc"}, "\r", true, []string{"Type", "abc"}},
+		{"passwordbox", []string{"--passwordbox", "Secret", "20", "80"}, "pw\r", true, []string{"Secret", "**"}},
+		{"menu", []string{"--menu", "Pick", "20", "80", "10", "a", "Alpha", "b", "Bravo"}, "\r", true, []string{"Pick", "Alpha", "Bravo"}},
+		{"checklist", []string{"--checklist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"[x]", "Alpha", "Bravo"}},
+		{"radiolist", []string{"--radiolist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"(*)", "Alpha", "Bravo"}},
+		{"gauge", []string{"--gauge", "Loading", "20", "80"}, "50\n100\n", false, []string{"Loading", "50%", "100%"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			out, err := testutil.RunCommandPTY(t, helperCommand(t, test.args...), 10, 20, test.input, test.stdin)
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, out)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("output does not contain %q:\n%s", want, out)
+				}
+			}
+		})
 	}
 }
 

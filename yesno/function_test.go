@@ -59,3 +59,22 @@ func TestYesnoFunctionColors(t *testing.T) {
 		}
 	}
 }
+
+func TestYesnoFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	var got int
+	out := testutil.RunWithPTY(t, 10, 20, "\r", func() {
+		got = Yesno(Yesno_config{Height: 20, Width: 80, Message: "Small?", Title: "Fit"})
+	})
+	if got != 0 {
+		t.Errorf("Yesno = %d, want 0", got)
+	}
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	for _, want := range []string{"Small?", "Fit", "<OK>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Yesno output does not contain %q", want)
+		}
+	}
+}

@@ -105,10 +105,8 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m")
+	return tea.NewView(boxcolor)
 }
 
 func Msgbox(m Msgbox_config) {
@@ -136,11 +134,13 @@ func Msgbox(m Msgbox_config) {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr))
+	p := NewProgram(model{})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
@@ -174,7 +174,9 @@ func Infobox(m Msgbox_config) {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}

@@ -32,12 +32,92 @@ package ui
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strings"
 	"syscall"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/mattn/go-runewidth"
 	"golang.org/x/sys/unix"
 )
+
+// NewProgram creates a Bubble Tea program for a dialog that paints itself
+// directly to stderr.  Bubble Tea's built-in renderer output is discarded:
+// when it is attached to the terminal it enters the alternate screen and
+// clears it after the dialog has already been drawn, leaving the screen blank
+// until the next key press.  Input handling and raw terminal mode are set up
+// as usual.
+func NewProgram(m tea.Model) *tea.Program {
+	return tea.NewProgram(m, tea.WithOutput(io.Discard))
+}
+
+const (
+	// MinTermRows and MinTermCols are the smallest terminal dimensions in
+	// which a dialog can be drawn legibly.  Smaller terminals get a localized
+	// "window is too small" error instead of a clipped box.
+	MinTermRows = 9
+	MinTermCols = 20
+)
+
+// FitSize returns the box dimensions clamped to the terminal size.  The box
+// keeps a two-cell margin on every side, matching the layout of Draw_borders.
+// ok is false when the terminal is too small to display a box at all.
+func FitSize(wsrow, wscol, height, width int) (int, int, bool) {
+	if wsrow < MinTermRows || wscol < MinTermCols {
+		return 0, 0, false
+	}
+	maxHeight := wsrow - 4
+	maxWidth := wscol - 4
+	if height > maxHeight {
+		height = maxHeight
+	}
+	if width > maxWidth {
+		width = maxWidth
+	}
+	if height < 1 {
+		height = 1
+	}
+	if width < 1 {
+		width = 1
+	}
+	return height, width, true
+}
+
+// FitListHeight clamps the number of visible list rows so that the list fits
+// between the message and the buttons inside a box of the given height.
+func FitListHeight(height, listheight int) int {
+	if listheight < 0 {
+		return 0
+	}
+	maxHeight := height - 4
+	if maxHeight < 1 {
+		maxHeight = 1
+	}
+	if listheight > maxHeight {
+		listheight = maxHeight
+	}
+	return listheight
+}
+
+// Clip truncates s to at most width terminal cells.  It does not append an
+// ellipsis so the result can be padded and aligned reliably.
+func Clip(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	var b strings.Builder
+	used := 0
+	for _, r := range s {
+		w := runewidth.RuneWidth(r)
+		if used+w > width {
+			break
+		}
+		b.WriteRune(r)
+		used += w
+	}
+	return b.String()
+}
 
 type borderStruct struct {
 	Top         string
@@ -127,49 +207,34 @@ func Draw_borders(bgcolor string, boxcolor string, bordertype string, height int
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
 	fmt.Fprint(os.Stderr, bgcolor+"\033[?25l")
-	for i := 0; i < wsrow; i++ {
-		for j := 0; j < wscol; j++ {
-			fmt.Fprint(os.Stderr, " ")
+	// Fill the screen with the background color.  Position every row
+	// explicitly instead of relying on newlines: the terminal is in raw mode
+	// while dialogs run, so a bare "\n" moves down without returning to the
+	// first column and lines would drift across the screen.
+	if wsrow > 0 && wscol > 0 {
+		blank := strings.Repeat(" ", wscol)
+		for row := 1; row <= wsrow; row++ {
+			fmt.Fprintf(os.Stderr, "\033[%d;1H%s", row, blank)
 		}
 	}
 	// Draw the border.
-	fmt.Fprint(os.Stderr, "\033[2H")
+	topRow := 2
 	if wsrow-height > 0 {
-		for i := 0; i < (wsrow-height)/2-1; i++ {
-			fmt.Fprint(os.Stderr, "\n")
+		if offset := (wsrow-height)/2 - 1; offset > 0 {
+			topRow += offset
 		}
 	}
-	space_before := ""
-	for i := 0; i < (wscol-width)/2; i++ {
-		space_before += " "
-	}
-	fmt.Fprint(os.Stderr, space_before)
-	fmt.Fprint(os.Stderr, "\033[0m"+boxcolor)
-	fmt.Fprint(os.Stderr, border.TopLeft)
-	for i := 0; i < width; i++ {
-		fmt.Fprint(os.Stderr, border.Top)
-	}
-	fmt.Fprint(os.Stderr, border.TopRight+bgcolor+"\n")
-	space_after := ""
-	for i := 0; i < width; i++ {
-		space_after += " "
-	}
+	leftCol := max((wscol-width)/2+1, 1)
+	topLine := border.TopLeft + strings.Repeat(border.Top, max(width, 0)) + border.TopRight
+	fmt.Fprint(os.Stderr, "\033[0m"+boxcolor+fmt.Sprintf("\033[%d;%dH", topRow, leftCol)+topLine+bgcolor)
+	innerLine := border.Left + strings.Repeat(" ", max(width, 0)) + border.Right
 	for i := 0; i < height; i++ {
-		fmt.Fprint(os.Stderr, space_before)
-		fmt.Fprint(os.Stderr, "\033[0m"+boxcolor)
-		fmt.Fprint(os.Stderr, border.Left)
-		fmt.Fprint(os.Stderr, space_after)
-		fmt.Fprint(os.Stderr, border.Right)
-		fmt.Fprint(os.Stderr, bgcolor+"\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+boxcolor+fmt.Sprintf("\033[%d;%dH", topRow+1+i, leftCol)+innerLine+bgcolor)
 	}
-	fmt.Fprint(os.Stderr, space_before)
-	fmt.Fprint(os.Stderr, "\033[0m"+boxcolor)
-	fmt.Fprint(os.Stderr, border.BottomLeft)
-	for i := 0; i < width; i++ {
-		fmt.Fprint(os.Stderr, border.Bottom)
-	}
-	fmt.Fprint(os.Stderr, border.BottomRight+bgcolor+"\n")
+	bottomLine := border.BottomLeft + strings.Repeat(border.Bottom, max(width, 0)) + border.BottomRight
+	fmt.Fprint(os.Stderr, "\033[0m"+boxcolor+fmt.Sprintf("\033[%d;%dH", topRow+height+1, leftCol)+bottomLine+bgcolor)
 }
+
 func Show_message(message string, title string, boxcolor string, width int, height int) {
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -189,7 +254,7 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	if Width(message) <= width-1 {
 		col = ((wscol / 2) - Width(message)/2) + 2
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		fmt.Fprint(os.Stderr, boxcolor+control+message+"\n")
+		fmt.Fprint(os.Stderr, boxcolor+control+message)
 		return
 	}
 	// The message is larger than width: wrap it by display width so UTF-8
@@ -197,7 +262,7 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	col = (wscol-width)/2 + 2
 	for _, line := range wrap_text(message, width-1) {
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		fmt.Fprint(os.Stderr, boxcolor+control+line+"\n")
+		fmt.Fprint(os.Stderr, boxcolor+control+line)
 		row++
 	}
 }

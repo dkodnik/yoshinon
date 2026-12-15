@@ -201,3 +201,19 @@ func TestGaugeDefaultStyle(t *testing.T) {
 		}
 	}
 }
+
+func TestGaugeAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	withStdin(t, "50\n100\n")
+	out := testutil.CaptureStderr(t, 10, 20, func() {
+		Gauge(Gauge_config{Height: 20, Width: 80, Message: "Tiny", Title: "Fit"})
+	})
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	for _, want := range []string{"Tiny", "Fit", "50%", "100%"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Gauge output does not contain %q", want)
+		}
+	}
+}

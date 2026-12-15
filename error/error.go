@@ -19,7 +19,7 @@ func Fprint(w io.Writer, msg string) {
 	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "ﾉノ㇏  ^ ﾉ|ﾉ")
 	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "      ⠁⠁")
 	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", i18n.T(i18n.MsgReport))
-	fmt.Fprintf(w, "\033[4;1;38;2;254;228;208m%s\033[0m\n", "https://github.com/Moe-hacker/yoshinon/issues")
+	fmt.Fprintf(w, "\033[4;1;38;2;254;228;208m%s\033[0m\n", "https://github.com/dkodnik/yoshinon/issues")
 }
 
 // Error writes an error message and terminates the process with status 1.

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"yoshinon/internal/testutil"
 )
 
@@ -99,6 +100,22 @@ func TestDrawBorders(t *testing.T) {
 	}
 }
 
+func TestDrawBordersUsesAbsoluteCursorPositioning(t *testing.T) {
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		Draw_borders("\033[1;48;2;1;2;3m", "\033[1;48;2;4;5;6m", "rounded", 10, 40)
+	})
+	// Raw-mode terminals do not translate LF into CR+LF, so writing the
+	// frame with bare newlines made its rows drift diagonally across the
+	// screen.  Every row must be placed with an absolute cursor move instead.
+	if strings.Contains(out, "\n") {
+		t.Errorf("Draw_borders emitted a bare newline:\n%q", out)
+	}
+	topLeft := "\033[8;21H╭"
+	if !strings.Contains(out, topLeft) {
+		t.Errorf("top-left border is not positioned with an absolute cursor move; missing %q", topLeft)
+	}
+}
+
 func TestShowMessageFits(t *testing.T) {
 	out := testutil.CaptureStderr(t, 24, 80, func() {
 		Show_message("Hello", "Title", "\033[1m", 40, 10)
@@ -173,5 +190,89 @@ func TestWrapTextEdgeCases(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFitSize(t *testing.T) {
+	tests := []struct {
+		name          string
+		wsrow, wscol  int
+		height, width int
+		wantH, wantW  int
+		wantOK        bool
+	}{
+		{"fits", 24, 80, 8, 40, 8, 40, true},
+		{"clamps height", 10, 80, 20, 40, 6, 40, true},
+		{"clamps width", 24, 20, 8, 80, 8, 16, true},
+		{"clamps both", 10, 20, 20, 80, 6, 16, true},
+		{"minimum box", 24, 80, 0, -5, 1, 1, true},
+		{"exact minimum terminal", MinTermRows, MinTermCols, 20, 80, MinTermRows - 4, MinTermCols - 4, true},
+		{"too few rows", MinTermRows - 1, 80, 8, 40, 0, 0, false},
+		{"too few cols", 24, MinTermCols - 1, 8, 40, 0, 0, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			height, width, ok := FitSize(test.wsrow, test.wscol, test.height, test.width)
+			if ok != test.wantOK || height != test.wantH || width != test.wantW {
+				t.Errorf("FitSize = (%d, %d, %v), want (%d, %d, %v)",
+					height, width, ok, test.wantH, test.wantW, test.wantOK)
+			}
+		})
+	}
+}
+
+func TestFitListHeight(t *testing.T) {
+	tests := []struct {
+		height, listheight int
+		want               int
+	}{
+		{24, 5, 5},
+		{10, 10, 6},
+		{6, 5, 2},
+		{5, 5, 1},
+		{3, 5, 1},
+		{12, -1, 0},
+		{12, 0, 0},
+	}
+	for _, test := range tests {
+		if got := FitListHeight(test.height, test.listheight); got != test.want {
+			t.Errorf("FitListHeight(%d, %d) = %d, want %d", test.height, test.listheight, got, test.want)
+		}
+	}
+}
+
+func TestClip(t *testing.T) {
+	tests := []struct {
+		name  string
+		text  string
+		width int
+		want  string
+	}{
+		{"unchanged", "alpha", 10, "alpha"},
+		{"exact", "alpha", 5, "alpha"},
+		{"cut ascii", "alpha", 3, "alp"},
+		{"zero width", "alpha", 0, ""},
+		{"negative width", "alpha", -3, ""},
+		{"cut CJK", "你好世界", 5, "你好"},
+		{"empty", "", 4, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := Clip(test.text, test.width); got != test.want {
+				t.Errorf("Clip(%q, %d) = %q, want %q", test.text, test.width, got, test.want)
+			}
+		})
+	}
+}
+
+type noopModel struct{}
+
+func (noopModel) Init() tea.Cmd                         { return nil }
+func (m noopModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
+func (noopModel) View() tea.View                        { return tea.NewView("") }
+
+func TestNewProgram(t *testing.T) {
+	if p := NewProgram(noopModel{}); p == nil {
+		t.Fatal("NewProgram returned nil")
 	}
 }

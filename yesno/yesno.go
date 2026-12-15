@@ -125,13 +125,11 @@ func (m model) View() tea.View {
 		space += " "
 	}
 	if m.status == 0 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
 	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
 	}
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	return tea.NewView(boxcolor)
 }
 
 func Yesno(m Yesno_config) int {
@@ -159,11 +157,13 @@ func Yesno(m Yesno_config) int {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{status: 0}, tea.WithOutput(os.Stderr))
+	p := NewProgram(model{status: 0})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
