@@ -100,6 +100,22 @@ func TestDrawBorders(t *testing.T) {
 	}
 }
 
+func TestDrawBordersUsesAbsoluteCursorPositioning(t *testing.T) {
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		Draw_borders("\033[1;48;2;1;2;3m", "\033[1;48;2;4;5;6m", "rounded", 10, 40)
+	})
+	// Raw-mode terminals do not translate LF into CR+LF, so writing the
+	// frame with bare newlines made its rows drift diagonally across the
+	// screen.  Every row must be placed with an absolute cursor move instead.
+	if strings.Contains(out, "\n") {
+		t.Errorf("Draw_borders emitted a bare newline:\n%q", out)
+	}
+	topLeft := "\033[8;21H╭"
+	if !strings.Contains(out, topLeft) {
+		t.Errorf("top-left border is not positioned with an absolute cursor move; missing %q", topLeft)
+	}
+}
+
 func TestShowMessageFits(t *testing.T) {
 	out := testutil.CaptureStderr(t, 24, 80, func() {
 		Show_message("Hello", "Title", "\033[1m", 40, 10)

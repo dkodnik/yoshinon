@@ -105,7 +105,7 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
+	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m")
 	return tea.NewView(boxcolor)
 }
 

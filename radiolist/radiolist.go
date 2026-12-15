@@ -200,7 +200,6 @@ func (m model) View() tea.View {
 			fmt.Fprint(os.Stderr, control+boxcolor+line)
 		}
 		fmt.Fprint(os.Stderr, "\033[0m"+bgcolor)
-		fmt.Fprint(os.Stderr, "\n")
 		row++
 	}
 	row = (wsrow-height)/2 + height
@@ -211,11 +210,11 @@ func (m model) View() tea.View {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
 	} else if m.yesno == 3 {
-		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
 	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel))
 	}
 	return tea.NewView(boxcolor)
 }
