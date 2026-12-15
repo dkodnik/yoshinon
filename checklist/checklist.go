@@ -218,9 +218,7 @@ func (m model) View() tea.View {
 	} else {
 		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	return tea.NewView(boxcolor)
 }
 
 func Checklist(m Checklist_config) string {
@@ -267,7 +265,7 @@ func Checklist(m Checklist_config) string {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{yesno: 1}, tea.WithOutput(os.Stderr))
+	p := NewProgram(model{yesno: 1})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

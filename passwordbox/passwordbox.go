@@ -157,9 +157,7 @@ func (m model) View() tea.View {
 	} else {
 		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	return tea.NewView(boxcolor)
 }
 
 func Passwordbox(m Passwordbox_config) string {
@@ -194,7 +192,7 @@ func Passwordbox(m Passwordbox_config) string {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr))
+	p := NewProgram(initialModel())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

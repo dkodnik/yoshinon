@@ -106,9 +106,7 @@ func (m model) View() tea.View {
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
-	v := tea.NewView(boxcolor)
-	v.AltScreen = true
-	return v
+	return tea.NewView(boxcolor)
 }
 
 func Msgbox(m Msgbox_config) {
@@ -142,7 +140,7 @@ func Msgbox(m Msgbox_config) {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr))
+	p := NewProgram(model{})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

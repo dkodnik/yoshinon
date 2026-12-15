@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"yoshinon/internal/testutil"
 )
 
@@ -245,5 +246,17 @@ func TestClip(t *testing.T) {
 				t.Errorf("Clip(%q, %d) = %q, want %q", test.text, test.width, got, test.want)
 			}
 		})
+	}
+}
+
+type noopModel struct{}
+
+func (noopModel) Init() tea.Cmd                         { return nil }
+func (m noopModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
+func (noopModel) View() tea.View                        { return tea.NewView("") }
+
+func TestNewProgram(t *testing.T) {
+	if p := NewProgram(noopModel{}); p == nil {
+		t.Fatal("NewProgram returned nil")
 	}
 }

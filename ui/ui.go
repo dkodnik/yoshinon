@@ -32,13 +32,25 @@ package ui
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"syscall"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/mattn/go-runewidth"
 	"golang.org/x/sys/unix"
 )
+
+// NewProgram creates a Bubble Tea program for a dialog that paints itself
+// directly to stderr.  Bubble Tea's built-in renderer output is discarded:
+// when it is attached to the terminal it enters the alternate screen and
+// clears it after the dialog has already been drawn, leaving the screen blank
+// until the next key press.  Input handling and raw terminal mode are set up
+// as usual.
+func NewProgram(m tea.Model) *tea.Program {
+	return tea.NewProgram(m, tea.WithOutput(io.Discard))
+}
 
 const (
 	// MinTermRows and MinTermCols are the smallest terminal dimensions in
