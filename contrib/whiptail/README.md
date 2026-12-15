@@ -79,6 +79,9 @@ If you prefer shell aliases:
 . contrib/whiptail/aliases.sh
 ```
 
+For automated, non-interactive setup instructions aimed at AI agents, see
+[`AGENTS.md`](../../AGENTS.md).
+
 ## Known limitations
 
 - `--defaultno` is not emulated; Enter still selects OK.

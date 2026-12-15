@@ -1,0 +1,320 @@
+# AGENTS.md: build, install, and alias setup for AI agents
+
+This file is a non-interactive runbook for AI and automation agents that need
+to build Yoshinon, install it, and configure it as a `dialog`/`whiptail`
+replacement on Linux. Run commands from the repository root. For the complete
+option and behavior reference, see [README.md](README.md) and
+[contrib/whiptail/README.md](contrib/whiptail/README.md).
+
+## Rules for automated agents
+
+- Do not launch interactive boxes (`--menu`, `--yesno`, `--msgbox`, ...)
+  without a real TTY/PTY: they wait for keyboard input. Use `--version`,
+  `--list-themes`, and `--list-langs` as non-blocking smoke checks.
+- Aliases work only in interactive shells. They are not inherited by scripts
+  or subprocesses. Use `install-compat` (symlinks in `PATH`) when
+  non-interactive scripts, CI steps, or other programs must resolve
+  `dialog`/`whiptail` to Yoshinon.
+- Prefer `PREFIX="$HOME/.local"` when root is not required. Use `sudo` only
+  for system locations (`/usr/local/bin`, `/etc`).
+- Preserve existing shell configuration. Add the alias block once, after
+  `PATH` setup, and do not delete unrelated lines.
+- Do not assume an alias is active in `sh -c`, a shebang script, `sudo`, or
+  any non-interactive shell.
+
+## 1. Prerequisites and build
+
+Requirements:
+
+- Go 1.26 or newer (`go.mod` declares `go 1.26.0`).
+- `make` and `bash` (the compatibility wrapper is a bash script).
+- Network access for `go mod download`, or a populated Go module cache.
+
+```sh
+go version          # must report go1.26.0 or newer
+make --version
+bash --version
+```
+
+Build and run non-blocking smoke checks:
+
+```sh
+make
+./yoshinon --version
+./yoshinon --list-themes
+./yoshinon --list-langs
+```
+
+`make` builds the `yoshinon` binary in the repository root. To run the test
+suite after changes:
+
+```sh
+go test ./...
+```
+
+## 2. Install
+
+Makefile variables and defaults:
+
+```text
+PREFIX=/usr/local
+BINDIR=$(PREFIX)/bin
+SYSCONFDIR=/etc
+DESTDIR=            # staging/packaging root only; empty for normal installs
+```
+
+Choose the installation mode based on what should be replaced:
+
+| Goal | System-wide command | Per-user command |
+| --- | --- | --- |
+| `yoshinon` binary only | `sudo make install` | `make install PREFIX="$HOME/.local"` |
+| Replace `dialog`/`whiptail` for scripts and shells | `sudo make install-compat` | `make install-compat PREFIX="$HOME/.local"` |
+| Interactive-shell aliases only | `sudo make install-aliases` (then configure shells below) | Install wrapper and aliases manually (see below) |
+
+Both `install-compat` and `install-aliases` depend on `install`, so they also
+install `yoshinon` itself. To package into a staging directory, add
+`DESTDIR`:
+
+```sh
+make install-compat DESTDIR=/tmp/pkg PREFIX=/usr
+```
+
+### Compatibility mode (`install-compat`)
+
+Installs `yoshinon`, `yoshinon-wrapper`, and these relative symlinks into
+`BINDIR`:
+
+```text
+dialog   -> yoshinon-wrapper
+whiptail -> yoshinon-wrapper
+```
+
+This affects non-interactive scripts as well as interactive shells, provided
+`BINDIR` is found before a distro-provided `dialog`/`whiptail` in `PATH`.
+System binaries in `/usr/bin` are not modified, but existing entries at
+`BINDIR/dialog` or `BINDIR/whiptail` would be replaced by the symlinks, so
+inspect them first. Verify after installation:
+
+```sh
+hash -r 2>/dev/null || true
+command -v dialog      # must resolve to BINDIR/dialog
+command -v whiptail    # must resolve to BINDIR/whiptail
+readlink -f "$(command -v dialog)"   # must end in yoshinon-wrapper
+```
+
+If `command -v dialog` prints `/usr/bin/dialog`, put `BINDIR` earlier in
+`PATH` (for example add `export PATH="$HOME/.local/bin:$PATH"` to the shell
+configuration or use `/usr/local/bin` as the prefix).
+
+## 3. Configure aliases
+
+### A. System-wide alias file (`make install-aliases`)
+
+```sh
+sudo make install-aliases
+```
+
+This installs:
+
+- `BINDIR/yoshinon`
+- `BINDIR/yoshinon-wrapper`
+- `SYSCONFDIR/profile.d/yoshinon.sh` (default
+  `/etc/profile.d/yoshinon.sh`)
+
+It does **not** create `dialog`/`whiptail` symlinks. The installed file
+contains:
+
+```sh
+if command -v yoshinon-wrapper >/dev/null 2>&1; then
+    alias dialog='yoshinon-wrapper'
+    alias whiptail='yoshinon-wrapper'
+fi
+```
+
+Activation and shell configuration:
+
+- Login shells that read `/etc/profile.d/*.sh` pick the file up
+  automatically. In an existing shell, load it with
+  `. /etc/profile.d/yoshinon.sh` (or `source`).
+- Many non-login interactive shells (for example `bash -i` or terminal
+  emulators that only read `~/.bashrc`/`~/.zshrc`) do not read
+  `/etc/profile.d`. Add the alias block below to the user's rc file instead.
+- Aliases are silently skipped if `yoshinon-wrapper` is not in `PATH` at the
+  moment the file is sourced. Ensure `BINDIR` is on `PATH` first.
+- Fish does not use shell aliases in the same syntax and does not source
+  `/etc/profile.d`; configure it separately.
+
+For Bash (or Zsh), append this block **once** to `~/.bashrc` (or
+`~/.zshrc`), after any `PATH` setup, unless the file already contains the
+installed `/etc/profile.d/yoshinon.sh` source line:
+
+```sh
+# yoshinon dialog/whiptail aliases
+if command -v yoshinon-wrapper >/dev/null 2>&1; then
+    alias dialog='yoshinon-wrapper'
+    alias whiptail='yoshinon-wrapper'
+fi
+```
+
+Alternatively, source the system file after ensuring `PATH` is ready:
+
+```sh
+if [ -r /etc/profile.d/yoshinon.sh ]; then
+    . /etc/profile.d/yoshinon.sh
+fi
+```
+
+For Fish, add to `~/.config/fish/config.fish`:
+
+```fish
+if command -q yoshinon-wrapper
+    alias dialog yoshinon-wrapper
+    alias whiptail yoshinon-wrapper
+end
+```
+
+Check the rc file for an existing marker/alias before appending to keep the
+setup idempotent. Start a new interactive shell or source the rc file after
+editing it.
+
+### B. Rootless/per-user aliases
+
+Install the binary and wrapper without root:
+
+```sh
+make install PREFIX="$HOME/.local"
+install -m 0755 contrib/whiptail/yoshinon-wrapper.sh \
+    "$HOME/.local/bin/yoshinon-wrapper"
+```
+
+Then add the `PATH` setup and alias block from section A to `~/.bashrc` or
+`~/.zshrc`:
+
+```sh
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin:$PATH"; export PATH ;;
+esac
+
+# yoshinon dialog/whiptail aliases
+if command -v yoshinon-wrapper >/dev/null 2>&1; then
+    alias dialog='yoshinon-wrapper'
+    alias whiptail='yoshinon-wrapper'
+fi
+```
+
+For Fish, use `fish_add_path "$HOME/.local/bin"` before the Fish alias block.
+For a user-local script-compatible setup instead of aliases, use
+`make install-compat PREFIX="$HOME/.local"` and ensure
+`$HOME/.local/bin` is on `PATH` for the scripts.
+
+### Alias limitations (important)
+
+- Shell aliases are expanded only in an interactive shell that sourced them.
+  A script executed via a shebang (for example `#!/bin/sh`) keeps using the
+  system `dialog`/`whiptail` even if the parent interactive shell has an
+  alias. Use `install-compat` or invoke `yoshinon-wrapper` explicitly in
+  automation.
+- Aliases are not inherited across `sudo`; `sudo` also usually resets `PATH`.
+  Use the compatibility symlinks, or call `sudo /usr/local/bin/yoshinon-wrapper`.
+- If an agent runs a command with `bash -c` or non-interactively, test the
+  wrapper/symlink path rather than assuming the alias exists.
+- New alias definitions take effect on the next command/shell; open a fresh
+  interactive shell for verification.
+
+## 4. Optional runtime configuration
+
+The wrapper inherits these environment variables, and aliases invoke the
+wrapper. Set them in the shell rc before launching interactive commands if
+desired:
+
+```sh
+export YOSHINON_THEME=dark   # default, dark, light, hacker, or a custom name
+export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
+```
+
+- `YOSHINON_THEME`: default `default`; `--theme` overrides it. Custom themes
+  are `key=value` files looked up in `$YOSHINON_THEME_DIR`,
+  `$XDG_CONFIG_HOME/yoshinon/themes` (or `~/.config/yoshinon/themes`), then
+  `/etc/yoshinon/themes`. See README for keys and color format.
+- `YOSHINON_LANG`: `--lang` overrides it. Language precedence is
+  `--lang` > `YOSHINON_LANG` > `~/.config/yoshinon/i18n.conf` or
+  `/etc/yoshinon/i18n.conf` > `LC_ALL` > `LC_MESSAGES` > `LANGUAGE` > `LANG`
+  > `en`.
+- `YOSHINON=/absolute/path/to/yoshinon`: wrapper-only override for locating
+  the binary when `yoshinon` is not on `PATH`. Example:
+
+  ```sh
+  export YOSHINON="$HOME/.local/bin/yoshinon"
+  ```
+
+- `YOSHINON_THEME` and `YOSHINON_LANG` are passed through to wrapped
+  `dialog`/`whiptail` calls. The wrapper also forwards `--theme`, `--lang` /
+  `--language`, `--i18n-dir`, `--i18n-domain`, `--no-i18n`, and
+  `--list-langs`.
+
+## 5. Verify the installation
+
+Non-blocking checks:
+
+```sh
+yoshinon --version
+yoshinon --list-themes
+yoshinon --list-langs
+command -v yoshinon
+command -v yoshinon-wrapper
+```
+
+For compatibility symlinks:
+
+```sh
+command -v dialog
+command -v whiptail
+readlink -f "$(command -v dialog)"
+```
+
+For interactive aliases, run in a fresh interactive shell of the configured
+user (the output must say `aliased to`):
+
+```sh
+bash -ic 'type dialog; type whiptail'
+# or, when installed:
+zsh -ic 'type dialog; type whiptail'
+fish -ic 'type dialog; type whiptail'   # fish alias is shown as a function
+```
+
+Do not run an actual box (`--msgbox`, `--yesno`, etc.) in a non-TTY CI job.
+If you need an automated UI check, run it under a PTY (the repository's
+`go test ./...` suite does this). Dialogs need a terminal of at least 9 rows
+by 20 columns; larger requested boxes are automatically shrunk to fit.
+
+## 6. Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `yoshinon-wrapper: yoshinon not found` | `yoshinon` is not on `PATH`. Add its directory to `PATH` or set `YOSHINON=/absolute/path/to/yoshinon`. |
+| Aliases are not defined after sourcing `aliases.sh`/`/etc/profile.d/yoshinon.sh` | `yoshinon-wrapper` was not in `PATH` when the file was sourced, or that shell never sourced the file. Fix `PATH` first and add the block to the shell's rc file. |
+| `dialog` still runs the system binary | Compatibility symlinks were not installed, or `BINDIR` is later in `PATH`. Check `type -a dialog` and move `BINDIR` earlier. |
+| A script ignores the alias | Aliases are interactive-shell only. Use `install-compat` or call `yoshinon-wrapper` explicitly. |
+| `sudo dialog` uses the system command | `sudo` does not inherit aliases and may reset `PATH`. Use compatibility symlinks or an absolute path to the wrapper. |
+| `make install-aliases` fails with permission denied | It writes to `/etc/profile.d`. Use `sudo` for a system install, or use the rootless per-user recipe. |
+| `go: go.mod requires go >= 1.26.0` | Upgrade the Go toolchain to 1.26 or newer and rerun `make`. |
+| Dialog is blank or does not react to keys | You are not on a real TTY/PTY, or the terminal is too small (below 9x20). Run it from a terminal/PTY with adequate size. |
+| Installed files are missing after a `DESTDIR` build | `DESTDIR` is a staging prefix, not a runtime prefix. Use the files under `DESTDIR` to build a package, or omit `DESTDIR` for a direct install. |
+
+## 7. Uninstall
+
+Use the same `PREFIX`, `BINDIR`, `SYSCONFDIR`, and `DESTDIR` overrides that
+were used for installation:
+
+```sh
+sudo make uninstall
+# or, for a per-user install:
+make uninstall PREFIX="$HOME/.local"
+```
+
+`make uninstall` removes `BINDIR/yoshinon`, `BINDIR/yoshinon-wrapper`,
+`BINDIR/dialog` and `BINDIR/whiptail` only when they are symlinks to
+`yoshinon-wrapper`, and `SYSCONFDIR/profile.d/yoshinon.sh`. It does not remove
+manually added rc alias blocks, custom themes, i18n configuration, or
+environment variables; remove those manually if desired.
