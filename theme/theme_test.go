@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"yoshinon/internal/testutil"
 )
 
 func setupDirs(t *testing.T) string {
@@ -156,5 +158,21 @@ func TestNames(t *testing.T) {
 		if name == ".hidden" {
 			t.Errorf("Names() contains hidden file: %v", names)
 		}
+	}
+}
+
+func TestPrintList(t *testing.T) {
+	dir := setupDirs(t)
+	if err := os.WriteFile(filepath.Join(dir, "zzz"), []byte("bgcolor=1;2;3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := testutil.CaptureStdout(t, PrintList)
+	for _, want := range []string{"default", "dark", "light", "hacker", "zzz"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("PrintList output does not contain %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, ".hidden") {
+		t.Errorf("PrintList contains hidden files:\n%s", out)
 	}
 }

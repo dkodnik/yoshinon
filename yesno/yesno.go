@@ -38,7 +38,7 @@ import (
 	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -103,7 +103,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -125,11 +125,13 @@ func (m model) View() string {
 		space += " "
 	}
 	if m.status == 0 {
-		fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
 	} else {
-		fmt.Fprintf(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
 	}
-	return boxcolor
+	v := tea.NewView(boxcolor)
+	v.AltScreen = true
+	return v
 }
 
 func Yesno(m Yesno_config) int {
@@ -161,7 +163,7 @@ func Yesno(m Yesno_config) int {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{status: 0}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	p := tea.NewProgram(model{status: 0}, tea.WithOutput(os.Stderr))
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

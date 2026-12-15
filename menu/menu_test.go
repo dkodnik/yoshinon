@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+package menu
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"yoshinon/internal/testutil"
+	"yoshinon/ui"
+)
+
+func setGlobals() {
+	height = 12
+	width = 40
+	listheight = 2
+	listwidth = 0
+	tags = []string{"a", "b", "c"}
+	items = []string{"Alpha", "Bravo", "Charlie"}
+	message = "Pick one"
+	title = "Menu"
+	border = "rounded"
+	bgcolor = "\033[1;48;2;1;2;3m"
+	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
+	cursorcolor = "\033[1;48;2;10;11;12m"
+}
+
+func TestInit(t *testing.T) {
+	setGlobals()
+	listheight = 9
+	listwidth = 0
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		if cmd := (model{}).Init(); cmd != nil {
+			t.Errorf("Init returned a command: %v", cmd)
+		}
+	})
+	if listheight != len(items) {
+		t.Errorf("listheight = %d, want %d", listheight, len(items))
+	}
+	wantWidth := ui.Width(items[2]) + ui.Width(tags[2]) + 2
+	if listwidth < wantWidth {
+		t.Errorf("listwidth = %d, want at least %d", listwidth, wantWidth)
+	}
+	if !strings.Contains(out, "╭") {
+		t.Errorf("Init did not draw a border")
+	}
+}
+
+func TestUpdateNavigation(t *testing.T) {
+	setGlobals()
+	tests := []struct {
+		name     string
+		start    model
+		key      tea.KeyMsg
+		cursor   int
+		position int
+		yesno    int
+		chosen   string
+	}{
+		{"down", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyDown), 1, 1, 1, ""},
+		{"down at end", model{cursor: 2, position: 1, yesno: 1}, testutil.Key(tea.KeyDown), 2, 1, 1, ""},
+		{"down caps position", model{cursor: 1, position: 1, yesno: 1}, testutil.Key(tea.KeyDown), 2, 1, 1, ""},
+		{"j", model{cursor: 0, position: 0, yesno: 1}, testutil.KeyText("j"), 1, 1, 1, ""},
+		{"up", model{cursor: 2, position: 1, yesno: 1}, testutil.Key(tea.KeyUp), 1, 0, 1, ""},
+		{"up at start", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyUp), 0, 0, 1, ""},
+		{"k", model{cursor: 1, position: 1, yesno: 1}, testutil.KeyText("k"), 0, 0, 1, ""},
+		{"tab", model{yesno: 1}, testutil.Key(tea.KeyTab), 0, 0, 2, ""},
+		{"tab to 3", model{yesno: 2}, testutil.Key(tea.KeyTab), 0, 0, 3, ""},
+		{"tab wraps", model{yesno: 3}, testutil.Key(tea.KeyTab), 0, 0, 1, ""},
+		{"down chooses cancel", model{cursor: 1, position: 1, yesno: 2}, testutil.Key(tea.KeyDown), 1, 1, 3, ""},
+		{"down wraps buttons", model{cursor: 1, position: 1, yesno: 3}, testutil.Key(tea.KeyDown), 1, 1, 1, ""},
+		{"up chooses ok", model{cursor: 1, position: 1, yesno: 2}, testutil.Key(tea.KeyUp), 1, 1, 1, ""},
+		{"up from zero", model{cursor: 1, position: 1, yesno: 0}, testutil.Key(tea.KeyUp), 1, 1, 1, ""},
+		{"enter", model{cursor: 1, yesno: 1}, testutil.Key(tea.KeyEnter), 1, 0, 1, "b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			updated, cmd := test.start.Update(test.key)
+			got := updated.(model)
+			if got.cursor != test.cursor || got.position != test.position || got.yesno != test.yesno || got.chosen != test.chosen {
+				t.Errorf("got {cursor:%d position:%d yesno:%d chosen:%q}, want {cursor:%d position:%d yesno:%d chosen:%q}",
+					got.cursor, got.position, got.yesno, got.chosen, test.cursor, test.position, test.yesno, test.chosen)
+			}
+			if test.name == "enter" && cmd == nil {
+				t.Error("enter did not quit")
+			}
+			if test.name != "enter" && cmd != nil {
+				t.Errorf("unexpected command: %v", cmd)
+			}
+		})
+	}
+}
+
+func TestUpdateCancel(t *testing.T) {
+	setGlobals()
+	for _, key := range []tea.KeyMsg{testutil.Key(tea.KeyEsc), testutil.CtrlKey('c')} {
+		updated, cmd := (model{}).Update(key)
+		if !updated.(model).cancelled || cmd == nil {
+			t.Errorf("key %v did not cancel and quit", key)
+		}
+	}
+}
+
+func TestView(t *testing.T) {
+	setGlobals()
+	testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).Init()
+	})
+	for _, yesno := range []int{1, 2, 3} {
+		out := testutil.CaptureStderr(t, 24, 80, func() {
+			(model{cursor: 0, position: 0, yesno: yesno}).View()
+		})
+		for _, want := range []string{"a", "b", "Alpha", "Bravo", "Pick one", "Menu", "<OK>", "<Cancel>"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("yesno %d: View output does not contain %q", yesno, want)
+			}
+		}
+	}
+}

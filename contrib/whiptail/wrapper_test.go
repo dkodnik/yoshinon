@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: MIT
+package whiptail
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func wrapperPath(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the test file")
+	}
+	return filepath.Join(filepath.Dir(file), "yoshinon-wrapper.sh")
+}
+
+func writeMock(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "mock-yoshinon")
+	script := `#!/bin/sh
+: > "$MOCK_LOG"
+for a in "$@"; do
+	printf '%s\n' "$a" >> "$MOCK_LOG"
+done
+if [ -n "${MOCK_STDIN:-}" ]; then
+	cat > "$MOCK_STDIN"
+fi
+printf '%s' "${MOCK_OUTPUT:-}"
+printf '%s' "${MOCK_ERR:-}" >&2
+exit "${MOCK_EXIT:-0}"
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+type result struct {
+	stdout string
+	stderr string
+	code   int
+	log    []string
+}
+
+func runWrapper(t *testing.T, args ...string) result {
+	t.Helper()
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", append([]string{wrapperPath(t)}, args...)...)
+	cmd.Env = append(os.Environ(),
+		"YOSHINON="+mock,
+		"MOCK_LOG="+logPath,
+		"MOCK_OUTPUT=",
+		"MOCK_ERR=",
+		"MOCK_EXIT=0",
+	)
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	code := 0
+	if err != nil {
+		exitErr, ok := err.(*exec.ExitError)
+		if !ok {
+			t.Fatalf("wrapper did not run: %v", err)
+		}
+		code = exitErr.ExitCode()
+	}
+	res := result{stdout: stdout.String(), stderr: stderr.String(), code: code}
+	if data, err := os.ReadFile(logPath); err == nil {
+		res.log = strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	}
+	return res
+}
+
+func requireArgs(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("arguments = %v, want %v", got, want)
+	}
+}
+
+func requireCode(t *testing.T, got, want int) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("exit code = %d, want %d", got, want)
+	}
+}
+
+func TestWrapperReordersGlobalOptions(t *testing.T) {
+	res := runWrapper(t, "--title", "T", "--msgbox", "Hello", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log, "--msgbox", "--title", "T", "Hello", "8", "40")
+}
+
+func TestWrapperDropsUnsupportedOptions(t *testing.T) {
+	res := runWrapper(t, "--backtitle", "X", "--cancel-button", "No", "--msgbox", "Hello", "8", "40")
+	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")
+}
+
+func TestWrapperKeepsThemeAndLanguageFlags(t *testing.T) {
+	res := runWrapper(t, "--theme=dark", "--lang=ru", "--i18n-dir", "/tmp/locale", "--no-i18n", "--yesno", "Q", "8", "40")
+	requireArgs(t, res.log, "--yesno", "--theme=dark", "--lang=ru", "--i18n-dir", "/tmp/locale", "--no-i18n", "Q", "8", "40")
+}
+
+func TestWrapperNormalizesChecklistStatuses(t *testing.T) {
+	res := runWrapper(t, "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "on", "b", "Bravo", "Off")
+	requireArgs(t, res.log, "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF")
+}
+
+func TestWrapperSendsResultToStderrByDefault(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--msgbox", "Hello", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=RESULT")
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	if !strings.Contains(stderr.String(), "RESULT") {
+		t.Errorf("result was not written to stderr: stdout=%q stderr=%q", stdout.String(), stderr.String())
+	}
+	if strings.Contains(stdout.String(), "RESULT") {
+		t.Errorf("result leaked to stdout: %q", stdout.String())
+	}
+}
+
+func TestWrapperOutputFD(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	out, err := os.Create(filepath.Join(dir, "result"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	cmd := exec.Command("bash", wrapperPath(t), "--output-fd", "3", "--msgbox", "Hello", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=FD-RESULT")
+	cmd.ExtraFiles = []*os.File{out}
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	out.Close()
+	data, err := os.ReadFile(filepath.Join(dir, "result"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "FD-RESULT" {
+		t.Errorf("fd 3 received %q, want FD-RESULT (stderr %q)", data, stderr.String())
+	}
+}
+
+func TestWrapperStdoutOption(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--stdout", "--msgbox", "Hello", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=STDOUT-RESULT")
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	if !strings.Contains(stdout.String(), "STDOUT-RESULT") {
+		t.Errorf("--stdout result missing: stdout=%q stderr=%q", stdout.String(), stderr.String())
+	}
+}
+
+func TestWrapperSeparateOutput(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--separate-output", "--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a b")
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	if !strings.Contains(stderr.String(), "a\nb\n") {
+		t.Errorf("separate output is wrong: stderr=%q", stderr.String())
+	}
+}
+
+func TestWrapperSeparateOutputFD(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	out, err := os.Create(filepath.Join(dir, "result"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	cmd := exec.Command("bash", wrapperPath(t), "--separate-output", "--output-fd", "3", "--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a b")
+	cmd.ExtraFiles = []*os.File{out}
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	out.Close()
+	data, err := os.ReadFile(filepath.Join(dir, "result"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "a\nb\n" {
+		t.Errorf("fd 3 received %q, want a\\nb\\n", data)
+	}
+}
+
+func TestWrapperInfoboxDoesNotCallYoshinon(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--infobox", "Info text", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	if _, err := os.Stat(logPath); err == nil {
+		t.Error("infobox called the yoshinon binary")
+	}
+	if !strings.Contains(stderr.String(), "Info text") {
+		t.Errorf("infobox text is missing: %q", stderr.String())
+	}
+}
+
+func TestWrapperGaugeTerminatesWithHundred(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	stdinPath := filepath.Join(dir, "stdin.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--gauge", "Loading", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_STDIN="+stdinPath)
+	cmd.Stdin = strings.NewReader("10\n50\n")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
+	data, err := os.ReadFile(stdinPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 3 || lines[0] != "10" || lines[1] != "50" || lines[2] != "100" {
+		t.Errorf("gauge input = %q, want 10,50,100", data)
+	}
+}
+
+func TestWrapperExitStatus(t *testing.T) {
+	dir := t.TempDir()
+	mock := writeMock(t, dir)
+	logPath := filepath.Join(dir, "args.log")
+	cmd := exec.Command("bash", wrapperPath(t), "--yesno", "Q", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_EXIT=7")
+	requireCode(t, exitCodeOf(t, cmd.Run()), 7)
+}
+
+func TestWrapperMissingBinary(t *testing.T) {
+	cmd := exec.Command("bash", wrapperPath(t), "--msgbox", "Hello", "8", "40")
+	cmd.Env = append(os.Environ(), "YOSHINON="+filepath.Join(t.TempDir(), "missing"))
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	requireCode(t, exitCodeOf(t, cmd.Run()), 127)
+	if !strings.Contains(stderr.String(), "not found") {
+		t.Errorf("missing-binary error is unclear: %q", stderr.String())
+	}
+}
+
+func TestWrapperPassesThroughWithoutBox(t *testing.T) {
+	res := runWrapper(t, "--help", "--some-option")
+	requireArgs(t, res.log, "--help", "--some-option")
+}
+
+func exitCodeOf(t *testing.T, err error) int {
+	t.Helper()
+	if err == nil {
+		return 0
+	}
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok {
+		t.Fatalf("command failed to run: %v", err)
+	}
+	return exitErr.ExitCode()
+}

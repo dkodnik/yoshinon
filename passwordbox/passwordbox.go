@@ -40,8 +40,8 @@ import (
 	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -81,7 +81,7 @@ func initialModel() model {
 	ti.Prompt = ""
 	ti.Focus()
 	ti.CharLimit = width - 4
-	ti.Width = 20
+	ti.SetWidth(20)
 	return model{
 		textInput: ti,
 		yesno:     0,
@@ -117,7 +117,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -142,7 +142,7 @@ func (m model) View() string {
 	for i := 0; i < utf8.RuneCountInString(m.textInput.Value()); i++ {
 		block += "*"
 	}
-	fmt.Fprintf(os.Stderr, control+bgcolor+block+cursorcolor+" "+bgcolor+space+boxcolor)
+	fmt.Fprint(os.Stderr, control+bgcolor+block+cursorcolor+" "+bgcolor+space+boxcolor)
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
@@ -151,13 +151,15 @@ func (m model) View() string {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
 	} else if m.yesno == 3 {
-		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
 	} else {
-		fmt.Fprintf(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
-	return boxcolor
+	v := tea.NewView(boxcolor)
+	v.AltScreen = true
+	return v
 }
 
 func Passwordbox(m Passwordbox_config) string {
@@ -190,7 +192,7 @@ func Passwordbox(m Passwordbox_config) string {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	p := tea.NewProgram(initialModel(), tea.WithOutput(os.Stderr))
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

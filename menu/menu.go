@@ -39,7 +39,7 @@ import (
 	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -151,7 +151,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -174,13 +174,13 @@ func (m model) View() string {
 			space += " "
 		}
 		if m.cursor == i && m.yesno == 1 {
-			fmt.Fprintf(os.Stderr, control+cursorcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
+			fmt.Fprint(os.Stderr, control+cursorcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
 		} else {
-			fmt.Fprintf(os.Stderr, control+bgcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
+			fmt.Fprint(os.Stderr, control+bgcolor+tags[i]+" "+items[i]+space+"\033[0m"+boxcolor)
 		}
 		space = ""
-		fmt.Fprintf(os.Stderr, "\033[0m"+bgcolor)
-		fmt.Fprintf(os.Stderr, "\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+bgcolor)
+		fmt.Fprint(os.Stderr, "\n")
 		row++
 	}
 	row = (wsrow-height)/2 + height
@@ -191,13 +191,15 @@ func (m model) View() string {
 		space += " "
 	}
 	if m.yesno == 2 {
-		fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel)+"\n")
 	} else if m.yesno == 3 {
-		fmt.Fprintf(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel)+"\n")
 	} else {
-		fmt.Fprintf(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
+		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel)+"\n")
 	}
-	return boxcolor
+	v := tea.NewView(boxcolor)
+	v.AltScreen = true
+	return v
 }
 
 func Menu(m Menu_config) string {
@@ -238,7 +240,7 @@ func Menu(m Menu_config) string {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{yesno: 1}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	p := tea.NewProgram(model{yesno: 1}, tea.WithOutput(os.Stderr))
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

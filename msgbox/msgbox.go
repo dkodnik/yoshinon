@@ -38,7 +38,7 @@ import (
 	i18n "yoshinon/i18n"
 	. "yoshinon/ui"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -88,7 +88,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -105,8 +105,10 @@ func (m model) View() string {
 	row = (wsrow-height)/2 + height
 	col = (wscol-2)/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprintf(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
-	return boxcolor
+	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+"\n")
+	v := tea.NewView(boxcolor)
+	v.AltScreen = true
+	return v
 }
 
 func Msgbox(m Msgbox_config) {
@@ -138,7 +140,7 @@ func Msgbox(m Msgbox_config) {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr), tea.WithAltScreen())
+	p := tea.NewProgram(model{}, tea.WithOutput(os.Stderr))
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
