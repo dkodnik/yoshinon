@@ -15,7 +15,7 @@ func TestFprint(t *testing.T) {
 	var buf bytes.Buffer
 	Fprint(&buf, "something failed")
 	out := buf.String()
-	for _, want := range []string{"something failed", "  .^.   .^.", "report at:", "https://github.com/Moe-hacker/yoshinon/issues"} {
+	for _, want := range []string{"something failed", "  .^.   .^.", "report at:", "https://github.com/dkodnik/yoshinon/issues"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q:\n%s", want, out)
 		}

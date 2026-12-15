@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="https://github.com/Moe-hacker/yoshinon/raw/main/logo.png", width="75%"/>
+    <img src="https://github.com/dkodnik/yoshinon/raw/main/logo.png", width="75%"/>
 </p>
 
 ## About:       
