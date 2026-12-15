@@ -340,13 +340,55 @@ func TestGaugeDispatch(t *testing.T) {
 	}
 }
 
-func TestSmallWindowExit(t *testing.T) {
-	out, err := testutil.RunCommandPTY(t, helperCommand(t, "--msgbox", "hello", "20", "80"), 10, 20, "\r", true)
+func TestTooSmallWindowExit(t *testing.T) {
+	out, err := testutil.RunCommandPTY(t, helperCommand(t, "--msgbox", "hello", "20", "80"), 8, 20, "\r", true)
 	if got := exitCode(t, err); got != 1 {
 		t.Fatalf("exit = %d, want 1\n%s", got, out)
 	}
 	if !strings.Contains(strings.ToLower(out), "window") {
 		t.Errorf("small-window error is missing: %q", out)
+	}
+
+	cmd := helperCommand(t, "--checklist", "Pick", "20", "80", "5", "a", "Alpha", "on")
+	cmd.Env = append(cmd.Env, "YOSHINON_LANG=ru")
+	out, err = testutil.RunCommandPTY(t, cmd, 8, 20, "\r", true)
+	if got := exitCode(t, err); got != 1 {
+		t.Fatalf("localized checklist exit = %d, want 1\n%s", got, out)
+	}
+	if !strings.Contains(out, "Окно слишком маленькое") {
+		t.Errorf("localized small-window error is missing: %q", out)
+	}
+}
+
+func TestAutoFitSmallTerminal(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		input string
+		stdin bool
+		want  []string
+	}{
+		{"msgbox", []string{"--msgbox", "hello", "20", "80"}, "\r", true, []string{"hello"}},
+		{"yesno", []string{"--yesno", "Continue?", "20", "80"}, "\r", true, []string{"Continue?"}},
+		{"inputbox", []string{"--inputbox", "Type", "20", "80", "abc"}, "\r", true, []string{"Type", "abc"}},
+		{"passwordbox", []string{"--passwordbox", "Secret", "20", "80"}, "pw\r", true, []string{"Secret", "**"}},
+		{"menu", []string{"--menu", "Pick", "20", "80", "10", "a", "Alpha", "b", "Bravo"}, "\r", true, []string{"Pick", "Alpha", "Bravo"}},
+		{"checklist", []string{"--checklist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"[x]", "Alpha", "Bravo"}},
+		{"radiolist", []string{"--radiolist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"(*)", "Alpha", "Bravo"}},
+		{"gauge", []string{"--gauge", "Loading", "20", "80"}, "50\n100\n", false, []string{"Loading", "50%", "100%"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			out, err := testutil.RunCommandPTY(t, helperCommand(t, test.args...), 10, 20, test.input, test.stdin)
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, out)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("output does not contain %q:\n%s", want, out)
+				}
+			}
+		})
 	}
 }
 

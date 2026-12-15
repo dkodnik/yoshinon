@@ -73,3 +73,20 @@ func TestInputboxViewButtons(t *testing.T) {
 		}
 	}
 }
+
+func TestInputboxFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	var got string
+	out := testutil.RunWithPTY(t, 10, 20, "abc\r", func() {
+		got = Inputbox(Inputbox_config{Height: 20, Width: 80, Message: "Type", Title: "Input"})
+	})
+	if got != "abc" {
+		t.Errorf("Inputbox = %q, want abc", got)
+	}
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	if !strings.Contains(out, "Input") {
+		t.Errorf("Inputbox output does not contain the title")
+	}
+}

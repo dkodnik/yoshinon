@@ -57,3 +57,31 @@ func TestMsgboxFunctionColors(t *testing.T) {
 		}
 	}
 }
+
+func TestMsgboxFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	out := testutil.RunWithPTY(t, 10, 20, "\r", func() {
+		Msgbox(Msgbox_config{Height: 20, Width: 80, Message: "Tiny", Title: "Fit"})
+	})
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	for _, want := range []string{"Tiny", "Fit", "<OK>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Msgbox output does not contain %q", want)
+		}
+	}
+}
+
+func TestInfoboxFunctionAutoFitsSmallTerminal(t *testing.T) {
+	setGlobals()
+	out := testutil.RunWithPTY(t, 10, 20, "", func() {
+		Infobox(Msgbox_config{Height: 20, Width: 80, Message: "InfoTiny", Title: "Fit"})
+	})
+	if height != 6 || width != 16 {
+		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
+	}
+	if !strings.Contains(out, "InfoTiny") {
+		t.Errorf("Infobox output does not contain the message")
+	}
+}

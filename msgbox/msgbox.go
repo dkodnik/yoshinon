@@ -136,7 +136,9 @@ func Msgbox(m Msgbox_config) {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
@@ -174,7 +176,9 @@ func Infobox(m Msgbox_config) {
 	}
 	wsrow := int(ws.Row)
 	wscol := int(ws.Col)
-	if wsrow < height+4 || wscol < width+4 {
+	var ok bool
+	height, width, ok = FitSize(wsrow, wscol, height, width)
+	if !ok {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}

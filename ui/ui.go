@@ -33,11 +33,79 @@ package ui
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 
 	"github.com/mattn/go-runewidth"
 	"golang.org/x/sys/unix"
 )
+
+const (
+	// MinTermRows and MinTermCols are the smallest terminal dimensions in
+	// which a dialog can be drawn legibly.  Smaller terminals get a localized
+	// "window is too small" error instead of a clipped box.
+	MinTermRows = 9
+	MinTermCols = 20
+)
+
+// FitSize returns the box dimensions clamped to the terminal size.  The box
+// keeps a two-cell margin on every side, matching the layout of Draw_borders.
+// ok is false when the terminal is too small to display a box at all.
+func FitSize(wsrow, wscol, height, width int) (int, int, bool) {
+	if wsrow < MinTermRows || wscol < MinTermCols {
+		return 0, 0, false
+	}
+	maxHeight := wsrow - 4
+	maxWidth := wscol - 4
+	if height > maxHeight {
+		height = maxHeight
+	}
+	if width > maxWidth {
+		width = maxWidth
+	}
+	if height < 1 {
+		height = 1
+	}
+	if width < 1 {
+		width = 1
+	}
+	return height, width, true
+}
+
+// FitListHeight clamps the number of visible list rows so that the list fits
+// between the message and the buttons inside a box of the given height.
+func FitListHeight(height, listheight int) int {
+	if listheight < 0 {
+		return 0
+	}
+	maxHeight := height - 4
+	if maxHeight < 1 {
+		maxHeight = 1
+	}
+	if listheight > maxHeight {
+		listheight = maxHeight
+	}
+	return listheight
+}
+
+// Clip truncates s to at most width terminal cells.  It does not append an
+// ellipsis so the result can be padded and aligned reliably.
+func Clip(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	var b strings.Builder
+	used := 0
+	for _, r := range s {
+		w := runewidth.RuneWidth(r)
+		if used+w > width {
+			break
+		}
+		b.WriteRune(r)
+		used += w
+	}
+	return b.String()
+}
 
 type borderStruct struct {
 	Top         string
