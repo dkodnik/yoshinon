@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+package help
+
+import (
+	"strings"
+	"testing"
+
+	i18n "yoshinon/i18n"
+	"yoshinon/internal/testutil"
+)
+
+func TestHelpEnglish(t *testing.T) {
+	out := testutil.CaptureStdout(t, Help)
+	boxes := []string{
+		"--msgbox", "--yesno", "--infobox", "--inputbox", "--passwordbox",
+		"--menu", "--checklist", "--radiolist", "--gauge",
+	}
+	for _, box := range boxes {
+		if !strings.Contains(out, box) {
+			t.Errorf("help does not mention %s", box)
+		}
+	}
+	options := []string{
+		"--bgcolor", "--boxcolor", "--cursorcolor", "--border", "--title",
+		"--theme", "--lang", "--list-themes", "--list-langs", "--help", "--version",
+	}
+	for _, option := range options {
+		if !strings.Contains(out, option) {
+			t.Errorf("help does not mention %s", option)
+		}
+	}
+	if !strings.Contains(out, "Box options:") || !strings.Contains(out, "Options:") {
+		t.Errorf("help headings are missing:\n%s", out)
+	}
+}
+
+func TestHelpTranslated(t *testing.T) {
+	if err := i18n.Init(i18n.Options{Lang: "ru"}); err != nil {
+		t.Fatal(err)
+	}
+	defer i18n.Init(i18n.Options{Disable: true})
+	out := testutil.CaptureStdout(t, Help)
+	for _, want := range []string{"Параметры диалога:", "Параметры:", "язык интерфейса", "показать это сообщение"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("translated help does not contain %q:\n%s", want, out)
+		}
+	}
+}

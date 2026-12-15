@@ -57,6 +57,7 @@ type poState struct {
 	field    poField
 	index    int
 	fuzzy    bool
+	invalid  bool
 	have     bool
 }
 
@@ -111,7 +112,7 @@ func loadPO(path string) (map[string]string, error) {
 	state := poState{plurals: make(map[int]string)}
 
 	flush := func() {
-		if state.have && state.id != "" && !state.fuzzy {
+		if state.have && state.id != "" && !state.fuzzy && !state.invalid {
 			value := state.value
 			if value == "" {
 				value = state.plurals[0]
@@ -130,6 +131,10 @@ func loadPO(path string) (map[string]string, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 1024), 8<<20)
 	for scanner.Scan() {
+		if !utf8.ValidString(scanner.Text()) {
+			state.invalid = true
+			continue
+		}
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			flush()

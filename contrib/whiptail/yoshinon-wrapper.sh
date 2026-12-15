@@ -97,7 +97,7 @@ while (( i < n )); do
             ((i++))
             ;;
         # --lang=CODE and similar already-joined options.
-        --lang=*|--language=*|--i18n-dir=*|--i18n-domain=*)
+        --theme=*|--lang=*|--language=*|--i18n-dir=*|--i18n-domain=*)
             opts+=("$a")
             ((i++))
             ;;
@@ -139,8 +139,8 @@ fi
 # yoshinon has no --infobox.  Show the text without blocking.
 if [ "$box" = "--infobox" ]; then
     msg=${pos[0]:-}
-    if [ -w /dev/tty ]; then
-        printf '%s\n' "$msg" >/dev/tty
+    if [ -n "$tty_fd" ]; then
+        printf '%s\n' "$msg" >&"$tty_fd"
     else
         printf '%s\n' "$msg" >&2
     fi
