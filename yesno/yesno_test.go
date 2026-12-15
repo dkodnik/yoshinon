@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
 )
@@ -28,13 +28,13 @@ func TestUpdateStatus(t *testing.T) {
 		key    tea.KeyMsg
 		status int
 	}{
-		{"right", 0, tea.KeyMsg{Type: tea.KeyRight}, 1},
-		{"right at end", 1, tea.KeyMsg{Type: tea.KeyRight}, 1},
-		{"left", 1, tea.KeyMsg{Type: tea.KeyLeft}, 0},
-		{"left at start", 0, tea.KeyMsg{Type: tea.KeyLeft}, 0},
-		{"tab", 0, tea.KeyMsg{Type: tea.KeyTab}, 1},
-		{"tab back", 1, tea.KeyMsg{Type: tea.KeyTab}, 0},
-		{"other", 0, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")}, 0},
+		{"right", 0, testutil.Key(tea.KeyRight), 1},
+		{"right at end", 1, testutil.Key(tea.KeyRight), 1},
+		{"left", 1, testutil.Key(tea.KeyLeft), 0},
+		{"left at start", 0, testutil.Key(tea.KeyLeft), 0},
+		{"tab", 0, testutil.Key(tea.KeyTab), 1},
+		{"tab back", 1, testutil.Key(tea.KeyTab), 0},
+		{"other", 0, testutil.KeyText("x"), 0},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -55,9 +55,9 @@ func TestUpdateQuit(t *testing.T) {
 		key       tea.KeyMsg
 		cancelled bool
 	}{
-		{"enter", tea.KeyMsg{Type: tea.KeyEnter}, false},
-		{"escape", tea.KeyMsg{Type: tea.KeyEsc}, true},
-		{"ctrl+c", tea.KeyMsg{Type: tea.KeyCtrlC}, true},
+		{"enter", testutil.Key(tea.KeyEnter), false},
+		{"escape", testutil.Key(tea.KeyEsc), true},
+		{"ctrl+c", testutil.CtrlKey('c'), true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			updated, cmd := (model{}).Update(test.key)

@@ -145,6 +145,7 @@ lang=ru
 ```
 
 ## Install:
+Building from source requires Go 1.26 or newer.
 ```sh
 make
 sudo make install            # install yoshinon
@@ -157,7 +158,7 @@ sudo make install-aliases    # + aliases for interactive shells only
 dialog/whiptail compatibility tools and their limitations.
 
 ## Thanks:
-[Bubble Tea](https://github.com/charmbracelet/bubbletea)      
+[Bubble Tea](https://charm.land/bubbletea)
 ```
 ●   ●  ●●●   ●●●  ●   ●  ●●●  ●   ●  ●●●  ●   ●
  ● ●  ●   ● ●     ●   ●   ●   ●●  ● ●   ● ●●  ●

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -269,4 +270,24 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 
 	fn()
 	return ""
+}
+
+// Key returns a key-press message for a special key such as tea.KeyEnter.
+func Key(code rune) tea.KeyMsg {
+	return tea.KeyPressMsg{Code: code}
+}
+
+// KeyText returns a key-press message containing printable text.
+func KeyText(text string) tea.KeyMsg {
+	runes := []rune(text)
+	var code rune
+	if len(runes) > 0 {
+		code = runes[0]
+	}
+	return tea.KeyPressMsg{Code: code, Text: text}
+}
+
+// CtrlKey returns a key-press message with the Ctrl modifier.
+func CtrlKey(code rune) tea.KeyMsg {
+	return tea.KeyPressMsg{Code: code, Mod: tea.ModCtrl}
 }

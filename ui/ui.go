@@ -182,14 +182,14 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	col := (wscol-Width(title))/2 + 1
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	if title != "" {
-		fmt.Fprintf(os.Stderr, boxcolor+control)
-		fmt.Fprintf(os.Stderr, " "+title+" ")
+		fmt.Fprint(os.Stderr, boxcolor+control)
+		fmt.Fprint(os.Stderr, " "+title+" ")
 	}
 	row = (wsrow-height)/2 + 3
 	if Width(message) <= width-1 {
 		col = ((wscol / 2) - Width(message)/2) + 2
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		fmt.Fprintf(os.Stderr, boxcolor+control+message+"\n")
+		fmt.Fprint(os.Stderr, boxcolor+control+message+"\n")
 		return
 	}
 	// The message is larger than width: wrap it by display width so UTF-8
@@ -197,7 +197,7 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	col = (wscol-width)/2 + 2
 	for _, line := range wrap_text(message, width-1) {
 		control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-		fmt.Fprintf(os.Stderr, boxcolor+control+line+"\n")
+		fmt.Fprint(os.Stderr, boxcolor+control+line+"\n")
 		row++
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
 )
@@ -28,10 +28,10 @@ func TestUpdate(t *testing.T) {
 		cancelled bool
 		quit      bool
 	}{
-		{"enter", tea.KeyMsg{Type: tea.KeyEnter}, false, true},
-		{"escape", tea.KeyMsg{Type: tea.KeyEsc}, true, true},
-		{"ctrl+c", tea.KeyMsg{Type: tea.KeyCtrlC}, true, true},
-		{"other key", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")}, false, false},
+		{"enter", testutil.Key(tea.KeyEnter), false, true},
+		{"escape", testutil.Key(tea.KeyEsc), true, true},
+		{"ctrl+c", testutil.CtrlKey('c'), true, true},
+		{"other key", testutil.KeyText("x"), false, false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

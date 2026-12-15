@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
 	"yoshinon/ui"
@@ -58,21 +58,21 @@ func TestUpdateNavigation(t *testing.T) {
 		yesno    int
 		chosen   string
 	}{
-		{"down", model{cursor: 0, position: 0, yesno: 1}, tea.KeyMsg{Type: tea.KeyDown}, 1, 1, 1, ""},
-		{"down at end", model{cursor: 2, position: 1, yesno: 1}, tea.KeyMsg{Type: tea.KeyDown}, 2, 1, 1, ""},
-		{"down caps position", model{cursor: 1, position: 1, yesno: 1}, tea.KeyMsg{Type: tea.KeyDown}, 2, 1, 1, ""},
-		{"j", model{cursor: 0, position: 0, yesno: 1}, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")}, 1, 1, 1, ""},
-		{"up", model{cursor: 2, position: 1, yesno: 1}, tea.KeyMsg{Type: tea.KeyUp}, 1, 0, 1, ""},
-		{"up at start", model{cursor: 0, position: 0, yesno: 1}, tea.KeyMsg{Type: tea.KeyUp}, 0, 0, 1, ""},
-		{"k", model{cursor: 1, position: 1, yesno: 1}, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")}, 0, 0, 1, ""},
-		{"tab", model{yesno: 1}, tea.KeyMsg{Type: tea.KeyTab}, 0, 0, 2, ""},
-		{"tab to 3", model{yesno: 2}, tea.KeyMsg{Type: tea.KeyTab}, 0, 0, 3, ""},
-		{"tab wraps", model{yesno: 3}, tea.KeyMsg{Type: tea.KeyTab}, 0, 0, 1, ""},
-		{"down chooses cancel", model{cursor: 1, position: 1, yesno: 2}, tea.KeyMsg{Type: tea.KeyDown}, 1, 1, 3, ""},
-		{"down wraps buttons", model{cursor: 1, position: 1, yesno: 3}, tea.KeyMsg{Type: tea.KeyDown}, 1, 1, 1, ""},
-		{"up chooses ok", model{cursor: 1, position: 1, yesno: 2}, tea.KeyMsg{Type: tea.KeyUp}, 1, 1, 1, ""},
-		{"up from zero", model{cursor: 1, position: 1, yesno: 0}, tea.KeyMsg{Type: tea.KeyUp}, 1, 1, 1, ""},
-		{"enter", model{cursor: 1, yesno: 1}, tea.KeyMsg{Type: tea.KeyEnter}, 1, 0, 1, "b"},
+		{"down", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyDown), 1, 1, 1, ""},
+		{"down at end", model{cursor: 2, position: 1, yesno: 1}, testutil.Key(tea.KeyDown), 2, 1, 1, ""},
+		{"down caps position", model{cursor: 1, position: 1, yesno: 1}, testutil.Key(tea.KeyDown), 2, 1, 1, ""},
+		{"j", model{cursor: 0, position: 0, yesno: 1}, testutil.KeyText("j"), 1, 1, 1, ""},
+		{"up", model{cursor: 2, position: 1, yesno: 1}, testutil.Key(tea.KeyUp), 1, 0, 1, ""},
+		{"up at start", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyUp), 0, 0, 1, ""},
+		{"k", model{cursor: 1, position: 1, yesno: 1}, testutil.KeyText("k"), 0, 0, 1, ""},
+		{"tab", model{yesno: 1}, testutil.Key(tea.KeyTab), 0, 0, 2, ""},
+		{"tab to 3", model{yesno: 2}, testutil.Key(tea.KeyTab), 0, 0, 3, ""},
+		{"tab wraps", model{yesno: 3}, testutil.Key(tea.KeyTab), 0, 0, 1, ""},
+		{"down chooses cancel", model{cursor: 1, position: 1, yesno: 2}, testutil.Key(tea.KeyDown), 1, 1, 3, ""},
+		{"down wraps buttons", model{cursor: 1, position: 1, yesno: 3}, testutil.Key(tea.KeyDown), 1, 1, 1, ""},
+		{"up chooses ok", model{cursor: 1, position: 1, yesno: 2}, testutil.Key(tea.KeyUp), 1, 1, 1, ""},
+		{"up from zero", model{cursor: 1, position: 1, yesno: 0}, testutil.Key(tea.KeyUp), 1, 1, 1, ""},
+		{"enter", model{cursor: 1, yesno: 1}, testutil.Key(tea.KeyEnter), 1, 0, 1, "b"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -94,7 +94,7 @@ func TestUpdateNavigation(t *testing.T) {
 
 func TestUpdateCancel(t *testing.T) {
 	setGlobals()
-	for _, key := range []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyCtrlC}} {
+	for _, key := range []tea.KeyMsg{testutil.Key(tea.KeyEsc), testutil.CtrlKey('c')} {
 		updated, cmd := (model{}).Update(key)
 		if !updated.(model).cancelled || cmd == nil {
 			t.Errorf("key %v did not cancel and quit", key)

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
 )
@@ -35,7 +35,7 @@ func TestInitialModel(t *testing.T) {
 
 func TestUpdate(t *testing.T) {
 	setGlobals()
-	updated, _ := (model{textInput: initialModel().textInput}).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("secret")})
+	updated, _ := (model{textInput: initialModel().textInput}).Update(testutil.KeyText("secret"))
 	if got := updated.(model); !strings.Contains(got.textInput.Value(), "secret") {
 		t.Errorf("typed password was lost: %q", got.textInput.Value())
 	}
@@ -47,14 +47,14 @@ func TestUpdate(t *testing.T) {
 		cancelled bool
 		quit      bool
 	}{
-		{"tab", 0, tea.KeyMsg{Type: tea.KeyTab}, 1, false, false},
-		{"tab again", 1, tea.KeyMsg{Type: tea.KeyTab}, 2, false, false},
-		{"tab to 3", 2, tea.KeyMsg{Type: tea.KeyTab}, 3, false, false},
-		{"tab wraps", 3, tea.KeyMsg{Type: tea.KeyTab}, 1, false, false},
-		{"enter", 0, tea.KeyMsg{Type: tea.KeyEnter}, 0, false, true},
-		{"escape", 0, tea.KeyMsg{Type: tea.KeyEsc}, 0, true, true},
-		{"ctrl+c", 0, tea.KeyMsg{Type: tea.KeyCtrlC}, 0, true, true},
-		{"left", 1, tea.KeyMsg{Type: tea.KeyLeft}, 1, false, false},
+		{"tab", 0, testutil.Key(tea.KeyTab), 1, false, false},
+		{"tab again", 1, testutil.Key(tea.KeyTab), 2, false, false},
+		{"tab to 3", 2, testutil.Key(tea.KeyTab), 3, false, false},
+		{"tab wraps", 3, testutil.Key(tea.KeyTab), 1, false, false},
+		{"enter", 0, testutil.Key(tea.KeyEnter), 0, false, true},
+		{"escape", 0, testutil.Key(tea.KeyEsc), 0, true, true},
+		{"ctrl+c", 0, testutil.CtrlKey('c'), 0, true, true},
+		{"left", 1, testutil.Key(tea.KeyLeft), 1, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			updated, cmd := (model{yesno: test.start, textInput: initialModel().textInput}).Update(test.key)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
 
@@ -121,5 +122,24 @@ func TestRunCommandPTYStartError(t *testing.T) {
 	_, err := RunCommandPTY(t, exec.Command("/definitely/missing"), 24, 80, "", true)
 	if err == nil {
 		t.Fatal("expected a start error")
+	}
+}
+
+func TestKeyHelpers(t *testing.T) {
+	tests := []struct {
+		name string
+		msg  tea.KeyMsg
+		want string
+	}{
+		{"special key", Key(tea.KeyEnter), "enter"},
+		{"text", KeyText("j"), "j"},
+		{"ctrl", CtrlKey('c'), "ctrl+c"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.msg.String(); got != test.want {
+				t.Errorf("String() = %q, want %q", got, test.want)
+			}
+		})
 	}
 }

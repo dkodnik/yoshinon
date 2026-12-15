@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
 )
@@ -51,12 +51,12 @@ func TestUpdate(t *testing.T) {
 		key   tea.KeyMsg
 		want  int
 	}{
-		{"tab", 0, tea.KeyMsg{Type: tea.KeyTab}, 1},
-		{"tab again", 1, tea.KeyMsg{Type: tea.KeyTab}, 2},
-		{"tab to 3", 2, tea.KeyMsg{Type: tea.KeyTab}, 3},
-		{"tab wraps", 3, tea.KeyMsg{Type: tea.KeyTab}, 1},
-		{"left", 1, tea.KeyMsg{Type: tea.KeyLeft}, 1},
-		{"right", 1, tea.KeyMsg{Type: tea.KeyRight}, 1},
+		{"tab", 0, testutil.Key(tea.KeyTab), 1},
+		{"tab again", 1, testutil.Key(tea.KeyTab), 2},
+		{"tab to 3", 2, testutil.Key(tea.KeyTab), 3},
+		{"tab wraps", 3, testutil.Key(tea.KeyTab), 1},
+		{"left", 1, testutil.Key(tea.KeyLeft), 1},
+		{"right", 1, testutil.Key(tea.KeyRight), 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestUpdate(t *testing.T) {
 
 func TestUpdateTextAndQuit(t *testing.T) {
 	setGlobals()
-	updated, _ := (model{textInput: initialModel().textInput}).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("hello")})
+	updated, _ := (model{textInput: initialModel().textInput}).Update(testutil.KeyText("hello"))
 	if got := updated.(model); !strings.Contains(got.textInput.Value(), "hello") {
 		t.Errorf("typed text was lost: %q", got.textInput.Value())
 	}
@@ -79,9 +79,9 @@ func TestUpdateTextAndQuit(t *testing.T) {
 		key       tea.KeyMsg
 		cancelled bool
 	}{
-		{"enter", tea.KeyMsg{Type: tea.KeyEnter}, false},
-		{"escape", tea.KeyMsg{Type: tea.KeyEsc}, true},
-		{"ctrl+c", tea.KeyMsg{Type: tea.KeyCtrlC}, true},
+		{"enter", testutil.Key(tea.KeyEnter), false},
+		{"escape", testutil.Key(tea.KeyEsc), true},
+		{"ctrl+c", testutil.CtrlKey('c'), true},
 	} {
 		updated, cmd := (model{textInput: initialModel().textInput}).Update(test.key)
 		if cmd == nil {
