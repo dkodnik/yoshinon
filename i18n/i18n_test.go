@@ -147,6 +147,25 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
+func TestDateNames(t *testing.T) {
+	old := current
+	defer func() { current = old }()
+	current = &Translator{Lang: "ru"}
+	if got := WeekdayShort(1); got != "Пн" {
+		t.Errorf("WeekdayShort(1) = %q", got)
+	}
+	if got := MonthName(3); got != "Март" {
+		t.Errorf("MonthName(3) = %q", got)
+	}
+	current = &Translator{Lang: "en"}
+	if got := WeekdayShort(0); got != "Sun" {
+		t.Errorf("WeekdayShort(0) = %q", got)
+	}
+	if got := MonthName(12); got != "December" {
+		t.Errorf("MonthName(12) = %q", got)
+	}
+}
+
 func TestTranslatorLookup(t *testing.T) {
 	old := current
 	defer func() { current = old }()

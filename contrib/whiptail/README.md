@@ -28,11 +28,14 @@ output conventions of the original tools.
 - `--infobox` returns immediately instead of waiting for Enter.
 - `--gauge` input is paced and terminated with `100`, so fast producers and
   pipes that close early work.
+- Every Stage 2 box is forwarded natively: `--textbox`, `--scrolltext` (as a
+  whiptail-compatible flag), `--form`, `--fselect`, `--dselect`, `--calendar`,
+  `--timebox`, `--pause` and `--progressbox`. `--date-format` and
+  `--time-format` are forwarded to yoshinon as well.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
   to yoshinon as the message text. This currently includes `--backtitle`,
   `--fb`, `--aspect`, `--sleep`, `--begin`, `--input-fd`, `--tab-len`,
-  `--help-label`, `--date-format`, `--time-format` and
-  `--column-separator`.
+  `--help-label` and `--column-separator`.
 - Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
   and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
 
@@ -94,11 +97,16 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 ## Known limitations
 
 - Options not implemented by yoshinon (for example `--backtitle`, `--fb`,
-  `--aspect`, `--sleep`, `--begin`, `--column-separator`, `--help-label`,
-  `--date-format` and `--time-format`) are accepted and ignored.
+  `--aspect`, `--sleep`, `--begin`, `--column-separator` and `--help-label`)
+  are accepted and ignored.
 - `--infobox` is handled by the wrapper: it prints the message immediately
   instead of drawing a full box.
 - `--gauge` is paced by the wrapper and always terminated with `100`.
+- `--progressbox` forwards stdin to yoshinon and exits when stdin reaches EOF;
+  `--pause` uses its own countdown and ignores `--timeout`. `--calendar` and
+  `--timebox` honor `--date-format`/`--time-format` (`strftime` directives),
+  and `--form` returns editable field values one per line (or separated by
+  `--output-separator`) with a trailing separator.
 - `--separate-widget` is forwarded, but yoshinon runs one box per invocation,
   so chained-widget separator behavior is not emulated.
 - Esc/Ctrl+C and `--timeout` expiry exit with code 255, Cancel/No with 1, and

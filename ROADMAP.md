@@ -45,17 +45,21 @@ the full test suite (`go test ./...`) passes.
 - Unit and PTY/subprocess coverage for all of the above, plus updated help and
   documentation.
 
-## Stage 2 — New essential boxes (planned)
+## Stage 2 — New essential boxes (complete)
 
-Add the remaining everyday `dialog`/`whiptail` widgets with consistent
+Added the remaining everyday `dialog`/`whiptail` widgets with consistent
 themes, i18n, auto-fit and result conventions:
 
-- `--textbox` / `--scrolltext` file viewer.
-- `--form` multi-field input form with labels and initial values.
+- `--textbox` / `--scrolltext` file viewer with horizontal/vertical scrolling
+  and vi/arrow/PageUp/PageDown/Home/End navigation.
+- `--form` multi-field input form with labels, initial values, read-only
+  fields and editable-value result output.
 - `--fselect` and `--dselect` file/directory selectors.
-- `--calendar` and `--timebox` date/time pickers.
-- `--pause` and `--progressbox` helpers.
-- Wrapper forwarding and compatibility tests for each new box.
+- `--calendar` and `--timebox` date/time pickers with `--date-format` and
+  `--time-format` `strftime` support.
+- `--pause` countdown and `--progressbox` stdin viewer helpers.
+- Wrapper forwarding and compatibility tests for each new box, plus updated
+  `--help` output, README, wrapper documentation and `AGENTS.md` notes.
 
 ## Stage 3 — Advanced compatibility features (planned)
 

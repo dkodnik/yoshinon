@@ -56,8 +56,9 @@ go test ./...
 The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
-checklist quoting/separators and wrapper forwarding). Tests that launch a box
-always use a PTY helper; do not run interactive boxes directly in automation.
+checklist quoting/separators, Stage 2 boxes, date/time formats and wrapper
+forwarding). Tests that launch a box always use a PTY helper; do not run
+interactive boxes directly in automation.
 
 ## 2. Install
 
@@ -273,6 +274,27 @@ forwarded by the wrapper:
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
   `--stdout`
+- date/time display: `--date-format` and `--time-format` (`strftime`
+  directives)
+- `--scrolltext`/`--scrollbar` accepted as whiptail-compatible flags
+
+Stage 2 boxes are available natively and through the wrapper:
+
+- `--textbox FILE HEIGHT WIDTH` (also `--scrolltext`) shows a scrollable file;
+  Enter/OK exits 0, Esc/Ctrl+C exits 255 and unreadable files exit 1.
+- `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...`
+  repeating 8-token items; only `FLEN > 0` fields are editable and printed
+  (one per line with trailing separator, or `--output-separator`).
+- `--fselect FILEPATH HEIGHT WIDTH` / `--dselect DIRECTORY HEIGHT WIDTH` select
+  a file or directory path (`--dselect` lists directories only); Tab cycles
+  focus, Space chooses a list entry, OK returns the path.
+- `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and
+  `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current
+  date/time; defaults are `dd/mm/yyyy` and `hh:mm:ss`.
+- `--pause TEXT HEIGHT WIDTH SECONDS` ignores `--timeout` and exits 0 on
+  countdown/OK, 1 on Cancel and 255 on Esc.
+- `--progressbox [TEXT] HEIGHT WIDTH` reads stdin lines, exits 0 at EOF and has
+  no OK button.
 
 Native yoshinon syntax still puts the box type first, then options, then
 positional arguments (`yoshinon --menu --title T "Pick" 10 40 3 a Alpha`). The

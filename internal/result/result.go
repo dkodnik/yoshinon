@@ -122,6 +122,29 @@ func (f Format) Checklist(tags []string) string {
 	return b.String()
 }
 
+// Values formats multi-field results such as form values.  Like dialog's
+// form and timebox output, values are written one per separator (newline by
+// default) with a trailing separator.  --quoted quotes each value.
+func (f Format) Values(values []string) string {
+	sep := "\n"
+	if f.SeparateOutput {
+		sep = "\n"
+	}
+	if f.OutputSeparator != "" {
+		sep = f.OutputSeparator
+	}
+	var b strings.Builder
+	for _, value := range values {
+		if f.Quoted {
+			b.WriteString(Quote(value, f.SingleQuoted))
+		} else {
+			b.WriteString(value)
+		}
+		b.WriteString(sep)
+	}
+	return b.String()
+}
+
 // Write writes s to the given file descriptor, retrying short writes.
 func Write(fd int, s string) error {
 	data := []byte(s)
