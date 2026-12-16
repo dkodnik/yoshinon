@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+package timebox
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"yoshinon/internal/testutil"
+	. "yoshinon/ui"
+)
+
+func setGlobals() {
+	height = 10
+	width = 50
+	message = "Pick time"
+	title = "Time"
+	border = "rounded"
+	ok_label = ""
+	cancel_label = ""
+	no_cancel = false
+	default_no = false
+	time_format = ""
+	timeout_secs = 0
+	bgcolor = "\033[1;48;2;1;2;3m"
+	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
+	cursorcolor = "\033[1;48;2;10;11;12m"
+}
+
+func TestWrap(t *testing.T) {
+	if got := wrap(24, 24); got != 0 {
+		t.Errorf("wrap(24,24) = %d", got)
+	}
+	if got := wrap(-1, 60); got != 59 {
+		t.Errorf("wrap(-1,60) = %d", got)
+	}
+	if got := wrap(5, 0); got != 0 {
+		t.Errorf("wrap max 0 = %d", got)
+	}
+}
+
+func TestUpdateAndView(t *testing.T) {
+	setGlobals()
+	m := model{hour: 12, minute: 34, second: 56}
+	updated, _ := m.Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model); got.hour != 13 {
+		t.Errorf("right did not increment hour: %+v", got)
+	}
+	updated, _ = m.Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model); got.focus != 1 {
+		t.Errorf("tab focus = %d", got.focus)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model); got.minute != 35 {
+		t.Errorf("minute up = %+v", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyDown))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyLeft))
+	updated, _ = updated.(model).Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	updated, _ = updated.(model).Update(testutil.KeyText("-"))
+	if got := updated.(model); got.hour != 11 {
+		t.Errorf("minus = %+v", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.chosen || got.focus != 3 {
+		t.Errorf("enter on OK = %+v", got)
+	}
+	m.focus = 3
+	updated, _ = m.Update(testutil.Key(tea.KeyTab))
+	updated, cmd := updated.(model).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.cancel || got.cancelCode != 1 || cmd == nil {
+		t.Errorf("cancel = %+v", got)
+	}
+	updated, _ = m.Update(testutil.Key(tea.KeyEsc))
+	if got := updated.(model); !got.cancel || got.cancelCode != 255 {
+		t.Errorf("esc = %+v", got)
+	}
+	timeout_secs = 1
+	updated, _ = m.Update(testutil.KeyText("x"))
+	seq := updated.(model).timeoutSeq
+	updated, _ = updated.(model).Update(TimeoutMsg{Seq: seq})
+	if got := updated.(model); !got.cancel || got.cancelCode != 255 {
+		t.Errorf("timeout = %+v", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+		m.Init()
+	})
+	for _, want := range []string{"Pick time", "Time", "12", "34", "56", "<OK>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q", want)
+		}
+	}
+}

@@ -124,6 +124,67 @@ func TestWrapperForwardsCommonCompatibilityOptions(t *testing.T) {
 		"Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
 }
 
+func TestWrapperForwardsStage2BoxesAndFormats(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{
+			name: "textbox",
+			args: []string{"--title", "T", "--textbox", "/tmp/file", "10", "40"},
+			want: []string{"--textbox", "--title", "T", "/tmp/file", "10", "40"},
+		},
+		{
+			name: "scrolltext flag with textbox",
+			args: []string{"--scrolltext", "--textbox", "/tmp/file", "10", "40"},
+			want: []string{"--textbox", "--scrolltext", "/tmp/file", "10", "40"},
+		},
+		{
+			name: "form",
+			args: []string{"--form", "Fill", "12", "50", "3", "Name:", "1", "1", "", "1", "10", "8", "8"},
+			want: []string{"--form", "Fill", "12", "50", "3", "Name:", "1", "1", "", "1", "10", "8", "8"},
+		},
+		{
+			name: "fselect",
+			args: []string{"--title", "Files", "--fselect", "/tmp/path", "12", "50"},
+			want: []string{"--fselect", "--title", "Files", "/tmp/path", "12", "50"},
+		},
+		{
+			name: "dselect",
+			args: []string{"--dselect", "/tmp", "12", "50"},
+			want: []string{"--dselect", "/tmp", "12", "50"},
+		},
+		{
+			name: "calendar date format",
+			args: []string{"--date-format", "%Y-%m-%d", "--calendar", "Pick", "12", "50", "15", "6", "2026"},
+			want: []string{"--calendar", "--date-format", "%Y-%m-%d", "Pick", "12", "50", "15", "6", "2026"},
+		},
+		{
+			name: "timebox time format",
+			args: []string{"--time-format", "%H:%M", "--timebox", "Pick", "12", "50", "12", "34", "56"},
+			want: []string{"--timebox", "--time-format", "%H:%M", "Pick", "12", "50", "12", "34", "56"},
+		},
+		{
+			name: "pause",
+			args: []string{"--pause", "Wait", "8", "40", "2"},
+			want: []string{"--pause", "Wait", "8", "40", "2"},
+		},
+		{
+			name: "progressbox",
+			args: []string{"--title", "Progress", "--progressbox", "Working", "8", "40"},
+			want: []string{"--progressbox", "--title", "Progress", "Working", "8", "40"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			res := runWrapper(t, test.args...)
+			requireCode(t, res.code, 0)
+			requireArgs(t, res.log, test.want...)
+		})
+	}
+}
+
 func TestWrapperKeepsThemeAndLanguageFlags(t *testing.T) {
 	res := runWrapper(t, "--theme=dark", "--lang=ru", "--i18n-dir", "/tmp/locale", "--no-i18n", "--yesno", "Q", "8", "40")
 	requireArgs(t, res.log, "--yesno", "--theme=dark", "--lang=ru", "--i18n-dir", "/tmp/locale", "--no-i18n", "Q", "8", "40")

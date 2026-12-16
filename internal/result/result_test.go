@@ -80,6 +80,24 @@ func TestChecklistSeparators(t *testing.T) {
 	}
 }
 
+func TestValues(t *testing.T) {
+	plain := New(dialogopt.Options{})
+	if got := plain.Values([]string{"one", "two"}); got != "one\ntwo\n" {
+		t.Errorf("Values = %q", got)
+	}
+	quoted := New(dialogopt.Options{Quoted: true})
+	if got := quoted.Values([]string{"one two", "x"}); got != "\"one two\"\nx\n" {
+		t.Errorf("quoted Values = %q", got)
+	}
+	sep := New(dialogopt.Options{OutputSeparator: "|"})
+	if got := sep.Values([]string{"a", "b"}); got != "a|b|" {
+		t.Errorf("separator Values = %q", got)
+	}
+	if got := plain.Values(nil); got != "" {
+		t.Errorf("empty Values = %q", got)
+	}
+}
+
 func TestWrite(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "result")
 	if err != nil {

@@ -12,6 +12,15 @@ Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
 Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
+`--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` is accepted as a compatibility flag.
+The Stage 2 boxes follow the same result and exit-code conventions:
+
+- `--textbox FILE HEIGHT WIDTH` shows a file with arrow/vi/PageUp/PageDown/Home/End scrolling and an `<OK>` button. Enter/OK exits `0`, Esc/Ctrl+C exits `255`, and unreadable files exit `1` with a localized error.
+- `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...` takes repeating 8-token field descriptions. Fields with `FLEN > 0` are editable (initialized from `ITEM`); fields with `FLEN <= 0` are read-only and omitted from the result. Enter accepts from any field or button. Editable values are emitted one per line with a trailing separator (or separated by `--output-separator`), quoted when `--quoted` is active.
+- `--fselect FILEPATH HEIGHT WIDTH` and `--dselect DIRECTORY HEIGHT WIDTH` combine an editable path entry with a directory/file list (directories only for `--dselect`). Tab cycles between the path, list, OK and Cancel; Space chooses the highlighted list entry; Enter on OK returns the path.
+- `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current date/time. `--date-format` and `--time-format` accept `strftime` formats; the defaults are `dd/mm/yyyy` and `hh:mm:ss`.
+- `--pause TEXT HEIGHT WIDTH SECONDS` shows a countdown bar and ignores `--timeout`. Finishing the countdown or pressing OK/Enter exits `0`, Cancel exits `1` and Esc/Ctrl+C exits `255`.
+- `--progressbox [TEXT] HEIGHT WIDTH` (also `--progressbox TEXT HEIGHT WIDTH`) reads lines from stdin inside a scrolling box and exits `0` at EOF without an OK button.
 ## Usage:
 ```
 Box options:
@@ -25,6 +34,14 @@ Box options:
   --checklist   [options] <text> <height> <width> <listheight> [tag item status]...
   --radiolist   [options] <text> <height> <width> <listheight> [tag item status]...
   --gauge       [options] <text> <height> <width>
+  --textbox     [options] <file> <height> <width>   (--scrolltext alias)
+  --form        [options] <text> <height> <width> <formheight> [label y x item y x flen ilen]...
+  --fselect     [options] <filepath> <height> <width>
+  --dselect     [options] <directory> <height> <width>
+  --calendar    [options] <text> <height> <width> [day month year]
+  --timebox     [options] <text> <height> <width> [hour minute second]
+  --pause       [options] <text> <height> <width> <seconds>
+  --progressbox [options] <text> <height> <width>
 
 Options:
 
@@ -44,6 +61,8 @@ Options:
   --default-item <tag>      initially selected menu/checklist/radiolist tag
   --max-input   <n>         maximum input length for inputbox/passwordbox
   --timeout     <seconds>   close after N seconds without input (0 disables)
+  --date-format <fmt>       strftime format for the calendar result
+  --time-format <fmt>       strftime format for the timebox result
   --separate-output         print checklist results one per line
   --output-separator <str>  string separating result items (--separator alias)
   --separate-widget <str>   string separating chained widgets
@@ -76,6 +95,10 @@ type for legacy scripts.
 - `--max-input N` limits the number of characters accepted by input boxes.
 - `--timeout N` resets the inactivity timer on every key press. Expiry acts
   like Esc/Cancel and exits with status `255`; `0` disables the timer.
+  `--pause` ignores `--timeout` because it has its own countdown.
+- `--date-format` and `--time-format` use `strftime` directives for
+  `--calendar` and `--timebox`. `--scrolltext`/`--scrollbar` are accepted for
+  whiptail compatibility.
 - `--separate-output` emits one checklist tag per line (raw unless `--quoted`),
   and `--output-separator` (or `--separator`) overrides the separator. Joined
   checklist output uses dialog's quoting rules. `--quoted`/`--single-quoted`
@@ -223,3 +246,6 @@ uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in
 
 ## License:
 Yoshinon is licensed under the [MIT License](LICENSE).
+Project repository: <https://github.com/dkodnik/yoshinon>. Issues:
+<https://github.com/dkodnik/yoshinon/issues>. Pull requests:
+<https://github.com/dkodnik/yoshinon/pulls>.

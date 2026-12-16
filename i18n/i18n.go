@@ -119,6 +119,33 @@ func Label(override, key string) string {
 	return Button(key)
 }
 
+var weekdayKeys = [7]string{
+	MsgDaySun, MsgDayMon, MsgDayTue, MsgDayWed, MsgDayThu, MsgDayFri, MsgDaySat,
+}
+
+var monthKeys = [12]string{
+	MsgMonthJan, MsgMonthFeb, MsgMonthMar, MsgMonthApr, MsgMonthMay, MsgMonthJun,
+	MsgMonthJul, MsgMonthAug, MsgMonthSep, MsgMonthOct, MsgMonthNov, MsgMonthDec,
+}
+
+// WeekdayShort returns the localized short weekday name (0 = Sunday).
+func WeekdayShort(day int) string {
+	day %= 7
+	if day < 0 {
+		day += 7
+	}
+	return T(weekdayKeys[day])
+}
+
+// MonthName returns the localized month name (1 = January).
+func MonthName(month int) string {
+	month = (month - 1) % 12
+	if month < 0 {
+		month += 12
+	}
+	return T(monthKeys[month])
+}
+
 // PrintLanguages writes the supported languages to stdout.
 func PrintLanguages() {
 	for _, lang := range Languages {

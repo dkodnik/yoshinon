@@ -37,6 +37,10 @@ type Options struct {
 	MaxInput    int
 	Timeout     int // seconds; 0 disables the timeout
 
+	// Date/time formatting for calendar and timebox results.
+	DateFormat string
+	TimeFormat string
+
 	// Result formatting options.
 	OutputFD        int // file descriptor, defaults to stdout (1)
 	SeparateOutput  bool
@@ -155,6 +159,9 @@ func Parse(args []string, defaults Options) (Options, []string, error) {
 			}
 			opts.NoLabel = value
 			i = next
+		case "--scrolltext", "--scrollbar":
+			// Accepted for compatibility with dialog/whiptail; textbox
+			// already scrolls its contents.
 		case "--defaultno":
 			opts.DefaultNo = true
 		case "--no-cancel", "--nocancel":
@@ -187,6 +194,20 @@ func Parse(args []string, defaults Options) (Options, []string, error) {
 				return opts, nil, err
 			}
 			opts.Timeout = n
+			i = next
+		case "--date-format":
+			value, next, err := optionValue(args, i, "--date-format")
+			if err != nil {
+				return opts, nil, err
+			}
+			opts.DateFormat = value
+			i = next
+		case "--time-format":
+			value, next, err := optionValue(args, i, "--time-format")
+			if err != nil {
+				return opts, nil, err
+			}
+			opts.TimeFormat = value
 			i = next
 		case "--separate-output":
 			opts.SeparateOutput = true

@@ -63,6 +63,9 @@ func boxFirst(args ...string) []string {
 		"--msgbox": true, "--yesno": true, "--infobox": true,
 		"--inputbox": true, "--passwordbox": true, "--menu": true,
 		"--checklist": true, "--radiolist": true, "--gauge": true,
+		"--textbox": true, "--scrolltext": true, "--form": true,
+		"--fselect": true, "--dselect": true, "--calendar": true,
+		"--timebox": true, "--pause": true, "--progressbox": true,
 	}
 	box := -1
 	for i, arg := range args {
@@ -135,8 +138,17 @@ func TestMissingArgumentsExit(t *testing.T) {
 		{"menu", []string{"--menu", "pick", "10", "40", "3", "a"}},
 		{"checklist", []string{"--checklist", "pick", "10", "40", "3", "a", "Alpha"}},
 		{"radiolist", []string{"--radiolist", "pick", "10", "40", "3", "a", "Alpha"}},
+		{"textbox", []string{"--textbox", "file"}},
+		{"form", []string{"--form", "fill", "10", "40"}},
+		{"fselect", []string{"--fselect", "path", "10"}},
+		{"calendar", []string{"--calendar", "pick", "10"}},
+		{"timebox", []string{"--timebox", "pick", "10"}},
+		{"pause", []string{"--pause", "wait", "10", "40"}},
+		{"progressbox", []string{"--progressbox", "10"}},
 		{"option value", []string{"--msgbox", "--title"}},
 		{"theme value", []string{"--theme"}},
+		{"date format value", []string{"--calendar", "--date-format"}},
+		{"time format value", []string{"--timebox", "--time-format"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -269,6 +281,9 @@ func TestInvalidNumbersExit(t *testing.T) {
 		{"--menu", "pick", "x", "40", "3"},
 		{"--checklist", "pick", "10", "x", "3"},
 		{"--radiolist", "pick", "10", "40", "x"},
+		{"--calendar", "pick", "10", "40", "bad"},
+		{"--timebox", "pick", "10", "40", "bad"},
+		{"--form", "fill", "10", "40", "3", "a", "bad", "1", "v", "1", "1", "5", "5"},
 	}
 	for _, args := range tests {
 		_, stderr, err := testutil.RunCommand(t, helperCommand(t, boxFirst(args...)...), "")
@@ -286,6 +301,7 @@ func TestBrokenListExit(t *testing.T) {
 		{"--menu", "pick", "10", "40", "3", "a", "Alpha", "b"},
 		{"--checklist", "pick", "10", "40", "3", "a", "Alpha"},
 		{"--radiolist", "pick", "10", "40", "3", "a", "Alpha", "ON", "b"},
+		{"--form", "fill", "10", "40", "3", "a", "1", "1", "v", "1", "1", "5"},
 	}
 	for _, args := range tests {
 		_, stderr, err := testutil.RunCommand(t, helperCommand(t, boxFirst(args...)...), "")
@@ -358,14 +374,18 @@ func TestResultOutput(t *testing.T) {
 }
 
 type ptyOutputSignal struct {
-	bytes.Buffer
+	buf   bytes.Buffer
 	once  sync.Once
 	ready chan struct{}
 }
 
 func (w *ptyOutputSignal) Write(p []byte) (int, error) {
 	w.once.Do(func() { close(w.ready) })
-	return w.Buffer.Write(p)
+	return w.buf.Write(p)
+}
+
+func (w *ptyOutputSignal) String() string {
+	return w.buf.String()
 }
 
 // runCommandPTYCaptured runs cmd with stdin/stderr on a PTY and stdout
@@ -540,6 +560,31 @@ func TestWrapperNativeOptionsEndToEnd(t *testing.T) {
 	}
 }
 
+func TestWrapperStage2EndToEnd(t *testing.T) {
+	yoshinon, err := filepath.Abs("yoshinon")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(yoshinon); err != nil {
+		t.Skip("yoshinon binary is not built")
+	}
+	wrapper, err := filepath.Abs("contrib/whiptail/yoshinon-wrapper.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", wrapper,
+		"--stdout", "--date-format", "%Y-%m-%d",
+		"--calendar", "Pick", "12", "50", "15", "6", "2026")
+	cmd.Env = append(os.Environ(), "YOSHINON="+yoshinon, "YOSHINON_LANG=en", "YOSHINON_THEME=default")
+	_, stdout, err := runCommandPTYCaptured(t, cmd, 24, 80, "\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("wrapper calendar exit = %d, want 0", got)
+	}
+	if stdout != "2026-06-15" {
+		t.Errorf("wrapper calendar result = %q, want 2026-06-15", stdout)
+	}
+}
+
 func TestDefaultNoAndNoCancelExitCodes(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -680,6 +725,9 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--yes-label", "--no-label", "--default-item", "--max-input",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
+		"--date-format", "--time-format", "--textbox", "--scrolltext",
+		"--form", "--fselect", "--dselect", "--calendar", "--timebox",
+		"--pause", "--progressbox",
 	} {
 		if !strings.Contains(stdout, option) {
 			t.Errorf("--help does not mention %s", option)
@@ -1010,4 +1058,380 @@ func TestRunFunctionsInProcess(t *testing.T) {
 			}
 		}
 	})
+}
+
+func writeTestFile(t *testing.T, dir, name string, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	content := strings.Join(lines, "\n")
+	if len(lines) > 0 {
+		content += "\n"
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestStage2TextboxInteractiveAndScroll(t *testing.T) {
+	dir := t.TempDir()
+	path := writeTestFile(t, dir, "notes.txt",
+		"first line", "second line", "third line", "fourth line",
+		"fifth line", "sixth line")
+	before, after, err := runCommandPTYBeforeInput(t, helperCommand(t,
+		boxFirst("--title", "Notes", "--textbox", path, "6", "30")...), 24, 80, 500*time.Millisecond, "j\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("exit = %d, want 0\n%s", got, after)
+	}
+	for _, want := range []string{"Notes", "first line", "<OK>"} {
+		if !strings.Contains(before, want) {
+			t.Errorf("initial textbox output does not contain %q:\n%s", want, before)
+		}
+	}
+	if strings.Contains(before, "fourth line") {
+		t.Errorf("fourth line was unexpectedly visible before scrolling:\n%s", before)
+	}
+	if !strings.Contains(after, "fourth line") {
+		t.Errorf("scrolling down did not reveal the fourth line:\n%s", after)
+	}
+
+	_, stdout, err := runCommandPTYCaptured(t, helperCommand(t,
+		boxFirst("--textbox", path, "8", "40")...), 24, 80, "\x1b")
+	if got := exitCode(t, err); got != 255 {
+		t.Errorf("Esc exit = %d, want 255", got)
+	}
+	if stdout != "" {
+		t.Errorf("textbox wrote a result on Esc: %q", stdout)
+	}
+
+	missing := filepath.Join(dir, "missing.txt")
+	_, stderr, err := testutil.RunCommand(t, helperCommand(t,
+		"--textbox", missing, "8", "40"), "")
+	if got := exitCode(t, err); got != 1 {
+		t.Errorf("missing file exit = %d, want 1", got)
+	}
+	if !strings.Contains(stderr, missing) || !strings.Contains(strings.ToLower(stderr), "cannot read") {
+		t.Errorf("missing file error is unclear: %q", stderr)
+	}
+}
+
+func TestStage2FormInteractive(t *testing.T) {
+	args := []string{
+		"--form", "Profile", "14", "50", "4",
+		"Name:", "1", "1", "Alice", "1", "10", "10", "10",
+		"Readonly:", "2", "1", "fixed", "2", "10", "0", "0",
+		"Age:", "3", "1", "30", "3", "10", "5", "5",
+	}
+	ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+	}
+	for _, want := range []string{"Profile", "Name:", "Alice", "Readonly:", "fixed", "<OK>", "<Cancel>"} {
+		if !strings.Contains(ttyOut, want) {
+			t.Errorf("form output does not contain %q:\n%s", want, ttyOut)
+		}
+	}
+	if stdout != "Alice\n30\n" {
+		t.Errorf("form result = %q, want Alice\\n30\\n", stdout)
+	}
+
+	// Typing in a field and pressing Enter accepts the form; --output-separator
+	// replaces the per-field newline and values still end with a separator.
+	formArgs := boxFirst(
+		"--output-separator", "|",
+		"--form", "Fill", "12", "50", "2",
+		"Name:", "1", "1", "", "1", "10", "8", "8",
+		"Count:", "2", "1", "7", "2", "10", "4", "4",
+	)
+	_, stdout, err = runCommandPTYCaptured(t, helperCommand(t, formArgs...), 24, 80, "Bob\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("edited form exit = %d, want 0", got)
+	}
+	if stdout != "Bob|7|" {
+		t.Errorf("form separator result = %q, want Bob|7|", stdout)
+	}
+
+	cancelArgs := boxFirst(
+		"--defaultno",
+		"--form", "Cancel me", "12", "50", "2",
+		"Name:", "1", "1", "Alice", "1", "10", "8", "8",
+	)
+	_, stdout, err = runCommandPTYCaptured(t, helperCommand(t, cancelArgs...), 24, 80, "\r")
+	if got := exitCode(t, err); got != 1 {
+		t.Errorf("--defaultno form exit = %d, want 1", got)
+	}
+	if stdout != "" {
+		t.Errorf("--defaultno form wrote a result: %q", stdout)
+	}
+
+	_, stdout, err = runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "\x1b")
+	if got := exitCode(t, err); got != 255 {
+		t.Errorf("Esc form exit = %d, want 255", got)
+	}
+	if stdout != "" {
+		t.Errorf("Esc form wrote a result: %q", stdout)
+	}
+}
+
+func TestStage2FileSelectorsInteractive(t *testing.T) {
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "dirA", "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(base, "dirB"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "zzz.txt"), []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	selected := filepath.Join(base, "zzz.txt")
+	_, stdout, err := runCommandPTYCaptured(t, helperCommand(t,
+		boxFirst("--fselect", selected, "12", "50")...), 24, 80, "\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("fselect direct exit = %d, want 0", got)
+	}
+	if stdout != selected {
+		t.Errorf("fselect direct result = %q, want %q", stdout, selected)
+	}
+
+	// Tab to the directory list, Space selects dirA, Tab moves to OK and Enter
+	// accepts the resulting path.
+	ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t,
+		boxFirst("--title", "Files", "--fselect", filepath.Join(base, "zzz.txt"), "12", "50")...),
+		24, 80, "\t \t\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("fselect list exit = %d, want 0\n%s", got, ttyOut)
+	}
+	wantDir := filepath.Join(base, "dirA") + string(os.PathSeparator)
+	if stdout != wantDir {
+		t.Errorf("fselect list result = %q, want %q", stdout, wantDir)
+	}
+	for _, want := range []string{"Files", "zzz.txt", "dirA/", "<OK>", "<Cancel>"} {
+		if !strings.Contains(ttyOut, want) {
+			t.Errorf("fselect output does not contain %q:\n%s", want, ttyOut)
+		}
+	}
+
+	// dselect only lists directories and returns the selected directory path.
+	dselectBase := base + string(os.PathSeparator)
+	ttyOut, stdout, err = runCommandPTYCaptured(t, helperCommand(t,
+		boxFirst("--dselect", dselectBase, "12", "50")...), 24, 80, "\t \t\r")
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("dselect exit = %d, want 0\n%s", got, ttyOut)
+	}
+	if stdout != wantDir {
+		t.Errorf("dselect result = %q, want %q", stdout, wantDir)
+	}
+	if strings.Contains(ttyOut, "zzz.txt") {
+		t.Errorf("dselect listed a regular file:\n%s", ttyOut)
+	}
+
+	_, stdout, err = runCommandPTYCaptured(t, helperCommand(t,
+		boxFirst("--fselect", selected, "12", "50")...), 24, 80, "\x1b")
+	if got := exitCode(t, err); got != 255 {
+		t.Errorf("fselect Esc exit = %d, want 255", got)
+	}
+	if stdout != "" {
+		t.Errorf("fselect Esc wrote a result: %q", stdout)
+	}
+}
+
+func TestStage2CalendarAndTimeboxInteractive(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		input string
+		code  int
+		want  string
+	}{
+		{
+			name:  "calendar default format",
+			args:  []string{"--calendar", "Pick date", "12", "50", "15", "6", "2026"},
+			input: "\r", code: 0, want: "15/06/2026",
+		},
+		{
+			name:  "calendar navigation and format",
+			args:  []string{"--date-format", "%Y-%m-%d", "--calendar", "Pick date", "12", "50", "15", "6", "2026"},
+			input: "l\r", code: 0, want: "2026-06-16",
+		},
+		{
+			name:  "calendar defaultno cancels",
+			args:  []string{"--defaultno", "--calendar", "Pick date", "12", "50", "15", "6", "2026"},
+			input: "\r", code: 1, want: "",
+		},
+		{
+			name:  "calendar esc cancels",
+			args:  []string{"--calendar", "Pick date", "12", "50", "15", "6", "2026"},
+			input: "\x1b", code: 255, want: "",
+		},
+		{
+			name:  "timebox default format",
+			args:  []string{"--timebox", "Pick time", "12", "50", "12", "34", "56"},
+			input: "\r", code: 0, want: "12:34:56",
+		},
+		{
+			name:  "timebox navigation and format",
+			args:  []string{"--time-format", "%H-%M", "--timebox", "Pick time", "12", "50", "12", "34", "56"},
+			input: "\tl\r", code: 0, want: "12-35",
+		},
+		{
+			name:  "timebox defaultno cancels",
+			args:  []string{"--defaultno", "--timebox", "Pick time", "12", "50", "12", "34", "56"},
+			input: "\r", code: 1, want: "",
+		},
+		{
+			name:  "timebox esc cancels",
+			args:  []string{"--timebox", "Pick time", "12", "50", "12", "34", "56"},
+			input: "\x1b", code: 255, want: "",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(test.args...)...), 24, 80, test.input)
+			if got := exitCode(t, err); got != test.code {
+				t.Fatalf("exit = %d, want %d", got, test.code)
+			}
+			if stdout != test.want {
+				t.Errorf("result = %q, want %q", stdout, test.want)
+			}
+		})
+	}
+}
+
+func TestStage2PauseInteractive(t *testing.T) {
+	out, err := testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--pause", "Wait", "8", "40", "5")...), 24, 80, "\r", true)
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("pause OK exit = %d, want 0\n%s", got, out)
+	}
+	for _, want := range []string{"Wait", "<OK>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("pause output does not contain %q:\n%s", want, out)
+		}
+	}
+
+	out, err = testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--pause", "Wait", "8", "40", "5")...), 24, 80, "\x1b", true)
+	if got := exitCode(t, err); got != 255 {
+		t.Errorf("pause Esc exit = %d, want 255\n%s", got, out)
+	}
+
+	out, err = testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--defaultno", "--pause", "Wait", "8", "40", "5")...), 24, 80, "\r", true)
+	if got := exitCode(t, err); got != 1 {
+		t.Errorf("pause defaultno exit = %d, want 1\n%s", got, out)
+	}
+
+	// --pause ignores --timeout: it keeps counting down for its own duration
+	// and exits with OK when the countdown finishes.
+	start := time.Now()
+	out, err = testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--timeout", "1", "--pause", "Countdown", "8", "40", "2")...), 24, 80, "", true)
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("pause countdown exit = %d, want 0\n%s", got, out)
+	}
+	if elapsed := time.Since(start); elapsed < 1500*time.Millisecond {
+		t.Errorf("pause countdown finished too early: %v", elapsed)
+	}
+	if !strings.Contains(out, "Countdown") {
+		t.Errorf("pause countdown output is missing its message:\n%s", out)
+	}
+}
+
+func TestStage2ProgressboxReadsStdin(t *testing.T) {
+	out, err := testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--progressbox", "Working", "8", "40")...), 24, 80,
+		"alpha\nbeta\ngamma\n", false)
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("progressbox exit = %d, want 0\n%s", got, out)
+	}
+	for _, want := range []string{"Working", "alpha", "beta", "gamma"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("progressbox output does not contain %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "<OK>") {
+		t.Errorf("progressbox should not display an OK button:\n%s", out)
+	}
+
+	out, err = testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--progressbox", "8", "40")...), 24, 80,
+		"one\ntwo\n", false)
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("progressbox without text exit = %d, want 0\n%s", got, out)
+	}
+	for _, want := range []string{"one", "two"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("progressbox output does not contain %q:\n%s", want, out)
+		}
+	}
+
+	out, err = testutil.RunCommandPTY(t, helperCommand(t,
+		boxFirst("--progressbox", "Empty stream", "8", "40")...), 24, 80, "", false)
+	if got := exitCode(t, err); got != 0 {
+		t.Errorf("empty progressbox exit = %d, want 0\n%s", got, out)
+	}
+	if !strings.Contains(out, "Empty stream") {
+		t.Errorf("empty progressbox did not render its message:\n%s", out)
+	}
+}
+
+func TestStage2TooSmallWindowExit(t *testing.T) {
+	dir := t.TempDir()
+	textFile := writeTestFile(t, dir, "small.txt", "hello")
+	tests := [][]string{
+		{"--textbox", textFile, "20", "80"},
+		{"--form", "fill", "20", "80", "3", "Name:", "1", "1", "", "1", "10", "8", "8"},
+		{"--fselect", dir, "20", "80"},
+		{"--dselect", dir, "20", "80"},
+		{"--calendar", "pick", "20", "80", "1", "1", "2026"},
+		{"--timebox", "pick", "20", "80", "1", "2", "3"},
+		{"--pause", "wait", "20", "80", "1"},
+		{"--progressbox", "20", "80"},
+	}
+	for _, args := range tests {
+		t.Run(args[0], func(t *testing.T) {
+			out, err := testutil.RunCommandPTY(t, helperCommand(t, boxFirst(args...)...), 8, 20, "\r", true)
+			if got := exitCode(t, err); got != 1 {
+				t.Fatalf("exit = %d, want 1\n%s", got, out)
+			}
+			if !strings.Contains(strings.ToLower(out), "window") {
+				t.Errorf("small-window error is missing: %q", out)
+			}
+		})
+	}
+}
+
+func TestStage2AutoFitSmallTerminal(t *testing.T) {
+	dir := t.TempDir()
+	textFile := writeTestFile(t, dir, "fits.txt", "hello", "world")
+	tests := []struct {
+		name  string
+		args  []string
+		input string
+		stdin bool
+		want  []string
+	}{
+		{"textbox", []string{"--textbox", textFile, "20", "80"}, "\r", true, []string{"hello", "<OK>"}},
+		{"form", []string{"--form", "Fill", "20", "80", "3", "Name:", "1", "1", "abc", "1", "10", "8", "8"}, "\r", true, []string{"Fill", "Name:", "abc"}},
+		{"fselect", []string{"--fselect", dir, "20", "80"}, "\r", true, []string{"<OK>"}},
+		{"dselect", []string{"--dselect", dir, "20", "80"}, "\r", true, []string{"<OK>"}},
+		{"calendar", []string{"--calendar", "Pick", "20", "80", "1", "1", "2026"}, "\r", true, []string{"Pick"}},
+		{"timebox", []string{"--timebox", "Pick", "20", "80", "1", "2", "3"}, "\r", true, []string{"Pick"}},
+		{"pause", []string{"--pause", "Wait", "20", "80", "5"}, "\r", true, []string{"Wait"}},
+		{"progressbox", []string{"--progressbox", "20", "80"}, "line\n", false, []string{"line"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			out, err := testutil.RunCommandPTY(t, helperCommand(t, boxFirst(test.args...)...), 10, 20, test.input, test.stdin)
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, out)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("output does not contain %q:\n%s", want, out)
+				}
+			}
+		})
+	}
 }

@@ -139,6 +139,8 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		"--separate-widget", ",",
 		"--quoted",
 		"--single-quoted",
+		"--date-format", "%Y-%m-%d",
+		"--time-format", "%H:%M:%S",
 		"--output-fd", "3",
 		"Message",
 	}, Options{})
@@ -161,6 +163,8 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		SeparateWidget:  ",",
 		Quoted:          true,
 		SingleQuoted:    true,
+		DateFormat:      "%Y-%m-%d",
+		TimeFormat:      "%H:%M:%S",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Parse = %+v, want %+v", got, want)

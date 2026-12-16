@@ -10,9 +10,12 @@
 #    By default we swap stdout/stderr around yoshinon, so legacy scripts work.
 #  * --output-fd N / --stdout are honoured.
 #  * Compatibility options such as --defaultno, --no-cancel, custom button
-#    labels, --default-item, --max-input, --timeout and result formatting
-#    options (--separate-output, --output-separator, --quoted, ...) are
-#    forwarded natively to yoshinon.
+#    labels, --default-item, --max-input, --timeout, --date-format,
+#    --time-format, --scrolltext and result formatting options
+#    (--separate-output, --output-separator, --quoted, ...) are forwarded
+#    natively to yoshinon.
+#  * Stage 2 boxes (--textbox, --form, --fselect, --dselect, --calendar,
+#    --timebox, --pause, --progressbox) are forwarded to yoshinon.
 #  * --infobox is non-blocking here (yoshinon has no infobox).
 #  * --gauge input is paced and terminated with 100, so fast producers and
 #    pipes that close early do not hang/error.
@@ -34,7 +37,7 @@ YOSHINON=$(command -v "$YOSHINON" 2>/dev/null) || {
 }
 [ -x "$YOSHINON" ] || { echo "yoshinon-wrapper: $YOSHINON not found" >&2; exit 127; }
 
-BOXES=(--msgbox --yesno --infobox --inputbox --passwordbox --menu --checklist --radiolist --gauge)
+BOXES=(--msgbox --yesno --infobox --inputbox --passwordbox --menu --checklist --radiolist --gauge --textbox --form --fselect --dselect --calendar --timebox --pause --progressbox)
 
 is_box() {
     local b
@@ -74,6 +77,7 @@ while (( i < n )); do
         --ok-label|--ok-button|--cancel-label|--cancel-button|\
         --yes-label|--yes-button|--no-label|--no-button|\
         --default-item|--max-input|--timeout|\
+        --date-format|--time-format|\
         --output-separator|--separator|--separate-widget)
             if (( i + 1 < n )); then
                 opts+=("$a" "${args[i+1]}")
@@ -101,7 +105,7 @@ while (( i < n )); do
             ((i++))
             ;;
         --defaultno|--no-cancel|--nocancel|--separate-output|\
-        --quoted|--single-quoted|--no-i18n|--list-langs)
+        --quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
             opts+=("$a")
             ((i++))
             ;;
@@ -112,7 +116,7 @@ while (( i < n )); do
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.
         --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len|\
-        --help-label|--date-format|--time-format|--column-separator)
+        --help-label|--column-separator)
             ((i += 2))
             ;;
         # Any other long option: unsupported switch, drop it.

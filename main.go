@@ -36,8 +36,11 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	. "yoshinon/calendar"
 	. "yoshinon/checklist"
 	. "yoshinon/error"
+	. "yoshinon/form"
+	. "yoshinon/fselect"
 	. "yoshinon/gauge"
 	. "yoshinon/help"
 	i18n "yoshinon/i18n"
@@ -47,8 +50,12 @@ import (
 	. "yoshinon/menu"
 	. "yoshinon/msgbox"
 	. "yoshinon/passwordbox"
+	. "yoshinon/pause"
+	. "yoshinon/progressbox"
 	. "yoshinon/radiolist"
+	. "yoshinon/textbox"
 	themes "yoshinon/theme"
+	. "yoshinon/timebox"
 	. "yoshinon/version"
 	. "yoshinon/yesno"
 )
@@ -323,6 +330,170 @@ func run_infobox(args []string) {
 	m.Title = i18n.TextCtx(common.Title, "title")
 	Infobox(m)
 }
+func run_textbox(args []string) {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Textbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, Timeout: common.Timeout,
+	}
+	m.File = rest[0]
+	if len(rest) > 1 {
+		m.Height = to_int(rest[1])
+	}
+	if len(rest) > 2 {
+		m.Width = to_int(rest[2])
+	}
+	m.Title = i18n.TextCtx(common.Title, "title")
+	Textbox(m)
+}
+func run_form(args []string) string {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 4)
+	m := Form_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.FormHeight = to_int(rest[3])
+	fields := rest[4:]
+	if len(fields)%8 != 0 {
+		Error(i18n.T(i18n.MsgFormBroken))
+	}
+	m.Items = make([]FormItem, len(fields)/8)
+	for j := 0; j < len(fields); j += 8 {
+		item := FormItem{
+			Label:    fields[j],
+			LabelY:   to_int(fields[j+1]),
+			LabelX:   to_int(fields[j+2]),
+			Value:    fields[j+3],
+			ItemY:    to_int(fields[j+4]),
+			ItemX:    to_int(fields[j+5]),
+			FieldLen: to_int(fields[j+6]),
+			InputLen: to_int(fields[j+7]),
+		}
+		m.Items[j/8] = item
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	for j := range m.Items {
+		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
+	}
+	values := Form(m)
+	return result.New(common).Values(values)
+}
+func run_fselect(args []string, dselect bool) string {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Fselect_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, Dselect: dselect,
+	}
+	m.Path = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return result.New(common).String(Fselect(m))
+}
+func run_calendar(args []string) string {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Calendar_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, DateFormat: common.DateFormat,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	if len(rest) > 3 {
+		m.Day = to_int(rest[3])
+	}
+	if len(rest) > 4 {
+		m.Month = to_int(rest[4])
+	}
+	if len(rest) > 5 {
+		m.Year = to_int(rest[5])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Calendar(m)
+}
+func run_timebox(args []string) string {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Timebox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, TimeFormat: common.TimeFormat,
+		Hour: -1, Minute: -1, Second: -1,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	if len(rest) > 3 {
+		m.Hour = to_int(rest[3])
+	}
+	if len(rest) > 4 {
+		m.Minute = to_int(rest[4])
+	}
+	if len(rest) > 5 {
+		m.Second = to_int(rest[5])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Timebox(m)
+}
+func run_pause(args []string) {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 4)
+	m := Pause_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.Seconds = to_int(rest[3])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	Pause(m)
+}
+func run_progressbox(args []string) {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 2)
+	m := Progressbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+	}
+	if len(rest) >= 3 {
+		m.Message = rest[0]
+		m.Height = to_int(rest[1])
+		m.Width = to_int(rest[2])
+	} else {
+		m.Height = to_int(rest[0])
+		m.Width = to_int(rest[1])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	Progressbox(m)
+}
+
 func run_yesno(args []string) int {
 	common, rest := parse_common_options(args)
 	need_args(rest, 0, 3)
@@ -385,6 +556,27 @@ func main() {
 		run_infobox(args)
 	case "--gauge":
 		run_gauge(args)
+	case "--textbox", "--scrolltext":
+		run_textbox(args)
+	case "--form":
+		ret := run_form(args)
+		write_result(ret)
+	case "--fselect":
+		ret := run_fselect(args, false)
+		write_result(ret)
+	case "--dselect":
+		ret := run_fselect(args, true)
+		write_result(ret)
+	case "--calendar":
+		ret := run_calendar(args)
+		write_result(ret)
+	case "--timebox":
+		ret := run_timebox(args)
+		write_result(ret)
+	case "--pause":
+		run_pause(args)
+	case "--progressbox":
+		run_progressbox(args)
 	case "--yesno":
 		os.Exit(run_yesno(args))
 	case "--version", "-v":
