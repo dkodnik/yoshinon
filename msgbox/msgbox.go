@@ -43,14 +43,16 @@ import (
 )
 
 var (
-	width       int
-	height      int
-	message     string
-	title       string
-	border      string
-	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;48;2;152;245;225m"
-	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width        int
+	height       int
+	message      string
+	title        string
+	border       string
+	ok_label     string
+	timeout_secs int
+	bgcolor      = "\033[1;48;2;100;149;237m"
+	cursorcolor  = "\033[1;48;2;152;245;225m"
+	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Msgbox_config struct {
@@ -62,21 +64,31 @@ type Msgbox_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	OKLabel     string
+	Timeout     int
 }
 
 type model struct {
-	cancelled bool
+	cancelled  bool
+	timeoutSeq int
 }
 
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
-	return nil
+	return TimeoutCmd(timeout_secs, 0)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case TimeoutMsg:
+		if msg.Seq == m.timeoutSeq {
+			m.cancelled = true
+			return m, tea.Quit
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.timeoutSeq++
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
@@ -84,6 +96,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelled = true
 			return m, tea.Quit
 		}
+		return m, TimeoutCmd(timeout_secs, m.timeoutSeq)
 	}
 	return m, nil
 }
@@ -103,9 +116,10 @@ func (m model) View() tea.View {
 	// See ui.go
 	Show_message(message, title, boxcolor, width, height)
 	row = (wsrow-height)/2 + height
-	col = (wscol-2)/2 + 1
+	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m")
+	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, 0, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
@@ -127,6 +141,8 @@ func Msgbox(m Msgbox_config) {
 		m.Border = "rounded"
 	}
 	border = m.Border
+	ok_label = m.OKLabel
+	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {

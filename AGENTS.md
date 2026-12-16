@@ -3,8 +3,9 @@
 This file is a non-interactive runbook for AI and automation agents that need
 to build Yoshinon, install it, and configure it as a `dialog`/`whiptail`
 replacement on Linux. Run commands from the repository root. For the complete
-option and behavior reference, see [README.md](README.md) and
-[contrib/whiptail/README.md](contrib/whiptail/README.md).
+option and behavior reference, see [README.md](README.md),
+[contrib/whiptail/README.md](contrib/whiptail/README.md) and the staged plan in
+[ROADMAP.md](ROADMAP.md).
 
 ## Rules for automated agents
 
@@ -51,6 +52,12 @@ suite after changes:
 ```sh
 go test ./...
 ```
+
+The suite includes unit tests plus PTY/subprocess tests for the real exit
+codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
+`--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
+checklist quoting/separators and wrapper forwarding). Tests that launch a box
+always use a PTY helper; do not run interactive boxes directly in automation.
 
 ## 2. Install
 
@@ -252,6 +259,27 @@ export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
   `dialog`/`whiptail` calls. The wrapper also forwards `--theme`, `--lang` /
   `--language`, `--i18n-dir`, `--i18n-domain`, `--no-i18n`, and
   `--list-langs`.
+
+## 4.1 Compatibility options
+
+The common compatibility options are implemented natively by yoshinon and
+forwarded by the wrapper:
+
+- `--defaultno`, `--no-cancel`/`--nocancel`
+- custom button labels: `--ok-label`, `--cancel-label`, `--yes-label`,
+  `--no-label` and the `--ok-button`/`--cancel-button`/`--yes-button`/
+  `--no-button` aliases
+- `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
+- result formatting: `--separate-output`, `--output-separator`/`--separator`,
+  `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
+  `--stdout`
+
+Native yoshinon syntax still puts the box type first, then options, then
+positional arguments (`yoshinon --menu --title T "Pick" 10 40 3 a Alpha`). The
+wrapper reorders global options found before the box type. A `--timeout`
+expiry acts like Esc/Cancel and exits with status `255`; `0` disables it.
+`--separate-widget` is accepted for compatibility but has no effect across
+separate yoshinon invocations.
 
 ## 5. Verify the installation
 

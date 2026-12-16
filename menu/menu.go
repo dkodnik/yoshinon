@@ -45,18 +45,24 @@ import (
 )
 
 var (
-	tags        []string
-	items       []string
-	width       int
-	height      int
-	listheight  int
-	listwidth   int
-	message     string
-	title       string
-	border      string
-	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;48;2;152;245;225m"
-	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	tags         []string
+	items        []string
+	width        int
+	height       int
+	listheight   int
+	listwidth    int
+	message      string
+	title        string
+	border       string
+	ok_label     string
+	cancel_label string
+	no_cancel    bool
+	default_no   bool
+	default_item string
+	timeout_secs int
+	bgcolor      = "\033[1;48;2;100;149;237m"
+	cursorcolor  = "\033[1;48;2;152;245;225m"
+	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Menu_config struct {
@@ -71,6 +77,12 @@ type Menu_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	OKLabel     string
+	CancelLabel string
+	NoCancel    bool
+	DefaultNo   bool
+	DefaultItem string
+	Timeout     int
 }
 type model struct {
 	// Current chosen choice.
@@ -82,7 +94,8 @@ type model struct {
 	// For returned value.
 	chosen string
 	// Set when Esc/Ctrl+C is pressed.
-	cancelled bool
+	cancelled  bool
+	timeoutSeq int
 }
 
 func (m model) Init() tea.Cmd {
@@ -106,21 +119,40 @@ func (m model) Init() tea.Cmd {
 	if listwidth > maxListWidth {
 		listwidth = maxListWidth
 	}
-	return nil
+	return TimeoutCmd(timeout_secs, 0)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case TimeoutMsg:
+		if msg.Seq == m.timeoutSeq {
+			m.cancelled = true
+			return m, tea.Quit
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
 		switch msg.String() {
 		case "enter":
-			m.chosen = tags[m.cursor]
+			if default_no && !no_cancel && m.yesno == 1 {
+				m.yesno = 3
+			}
+			if m.yesno != 3 {
+				m.chosen = tags[m.cursor]
+			}
 			return m, tea.Quit
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		case "tab":
-			if m.yesno < 3 {
+			if no_cancel {
+				if m.yesno == 1 {
+					m.yesno = 2
+				} else {
+					m.yesno = 1
+				}
+			} else if m.yesno < 3 {
 				m.yesno++
 			} else {
 				m.yesno = 1
@@ -132,6 +164,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				if m.position < listheight-1 {
 					m.position++
+				}
+			} else if no_cancel {
+				if m.yesno == 1 {
+					m.yesno = 2
+				} else {
+					m.yesno = 1
 				}
 			} else {
 				if m.yesno < 3 {
@@ -148,6 +186,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.position > 0 {
 					m.position--
 				}
+			} else if no_cancel {
+				if m.yesno == 1 {
+					m.yesno = 2
+				} else {
+					m.yesno = 1
+				}
 			} else {
 				if m.yesno > 1 {
 					m.yesno--
@@ -156,6 +200,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		return m, timer
 	}
 	return m, nil
 }
@@ -195,17 +240,28 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	space := ""
-	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
-		space += " "
+	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if !no_cancel {
+		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
-	if m.yesno == 2 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
-	} else if m.yesno == 3 {
-		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
+	active := -1
+	if no_cancel {
+		if m.yesno == 2 {
+			active = 0
+		}
 	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel))
+		switch m.yesno {
+		case 2:
+			active = 0
+		case 3:
+			active = 1
+		default:
+			if default_no {
+				active = 1
+			}
+		}
 	}
+	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
@@ -236,6 +292,13 @@ func Menu(m Menu_config) string {
 		m.Border = "rounded"
 	}
 	border = m.Border
+	ok_label = m.OKLabel
+	cancel_label = m.CancelLabel
+	no_cancel = m.NoCancel
+	default_no = m.DefaultNo
+	default_item = m.DefaultItem
+	timeout_secs = m.Timeout
+	listwidth = 0
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -249,7 +312,28 @@ func Menu(m Menu_config) string {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(model{yesno: 1})
+	cursor := 0
+	if default_item != "" {
+		for i, tag := range tags {
+			if tag == default_item {
+				cursor = i
+				break
+			}
+		}
+	}
+	lh := listheight
+	if lh > len(items) {
+		lh = len(items)
+	}
+	lh = FitListHeight(height, lh)
+	position := 0
+	if lh > 0 {
+		position = cursor
+		if position >= lh {
+			position = lh - 1
+		}
+	}
+	p := NewProgram(model{cursor: cursor, position: position, yesno: 1})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

@@ -22,6 +22,12 @@ func setGlobals() {
 	message = "Pick one"
 	title = "Radiolist"
 	border = "rounded"
+	ok_label = ""
+	cancel_label = ""
+	no_cancel = false
+	default_no = false
+	default_item = ""
+	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -113,6 +119,61 @@ func TestUpdateSpaceAndQuit(t *testing.T) {
 		if !updated.(model).cancelled || cmd == nil {
 			t.Errorf("key %v did not cancel and quit", key)
 		}
+	}
+}
+
+func TestUpdateOptions(t *testing.T) {
+	setGlobals()
+	default_no = true
+	updated, _ := (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.yesno != 3 {
+		t.Errorf("defaultno enter from content: yesno = %d, want 3", got.yesno)
+	}
+	setGlobals()
+	default_no = true
+	updated, _ = (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	updated, cmd := updated.(model).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.yesno != 2 || got.cancelled || cmd == nil {
+		t.Errorf("tab to OK then enter: %+v, cmd %v", got, cmd)
+	}
+	setGlobals()
+	no_cancel = true
+	updated, _ = (model{yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("no-cancel tab from content = %d, want 2", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("no-cancel second tab = %d, want 1", got)
+	}
+	setGlobals()
+	ok_label = "Save"
+	no_cancel = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "<Save>") {
+		t.Errorf("custom OK label missing: %q", out)
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("hidden Cancel label still rendered: %q", out)
+	}
+}
+
+func TestTimeoutUpdate(t *testing.T) {
+	setGlobals()
+	m := model{cursor: 0, position: 0, yesno: 1}
+	updated, cmd := m.Update(ui.TimeoutMsg{Seq: 0})
+	if !updated.(model).cancelled || cmd == nil {
+		t.Error("timeout did not cancel and quit")
+	}
+	updated, _ = m.Update(testutil.KeyText("j"))
+	if got := updated.(model); got.timeoutSeq != 1 {
+		t.Errorf("key did not advance timeout sequence: %d", got.timeoutSeq)
+	}
+	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 0})
+	if got := updated.(model); got.cancelled || cmd != nil {
+		t.Errorf("stale timeout should be ignored: %+v, cmd %v", got, cmd)
 	}
 }
 

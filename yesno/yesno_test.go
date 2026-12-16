@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
+	"yoshinon/ui"
 )
 
 func setGlobals() {
@@ -16,6 +17,9 @@ func setGlobals() {
 	message = "Continue?"
 	title = "Question"
 	border = "rounded"
+	yes_label = ""
+	no_label = ""
+	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -72,6 +76,43 @@ func TestUpdateQuit(t *testing.T) {
 	}
 }
 
+func TestDefaultNoAndCustomLabels(t *testing.T) {
+	setGlobals()
+	yes_label = "Sure"
+	no_label = "Nope"
+	for _, status := range []int{0, 1} {
+		out := testutil.CaptureStderr(t, 24, 80, func() {
+			(model{status: status}).View()
+		})
+		for _, want := range []string{"<Sure>", "<Nope>"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("status %d: View output does not contain %q", status, want)
+			}
+		}
+	}
+}
+
+func TestTimeoutUpdate(t *testing.T) {
+	setGlobals()
+	updated, cmd := (model{}).Update(ui.TimeoutMsg{Seq: 0})
+	if !updated.(model).cancelled || cmd == nil {
+		t.Error("timeout did not cancel and quit")
+	}
+	// A key press advances the timer generation, so a stale timeout is ignored.
+	updated, cmd = (model{}).Update(testutil.KeyText("x"))
+	if got := updated.(model); got.timeoutSeq != 1 || got.cancelled || cmd != nil {
+		t.Errorf("key did not advance timer without a timeout: %+v, cmd=%v", got, cmd)
+	}
+	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 0})
+	if got := updated.(model); got.cancelled || cmd != nil {
+		t.Errorf("stale timeout should be ignored: %+v, cmd=%v", got, cmd)
+	}
+	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 1})
+	if !updated.(model).cancelled || cmd == nil {
+		t.Error("current timeout did not cancel and quit")
+	}
+}
+
 func TestInit(t *testing.T) {
 	setGlobals()
 	out := testutil.CaptureStderr(t, 24, 80, func() {
@@ -90,7 +131,7 @@ func TestView(t *testing.T) {
 		out := testutil.CaptureStderr(t, 24, 80, func() {
 			(model{status: status}).View()
 		})
-		for _, want := range []string{"Continue?", "Question", "<OK>", "<Cancel>"} {
+		for _, want := range []string{"Continue?", "Question", "<Yes>", "<No>"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("status %d: View output does not contain %q", status, want)
 			}

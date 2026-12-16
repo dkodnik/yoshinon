@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
+	"yoshinon/ui"
 )
 
 func setGlobals() {
@@ -16,6 +17,8 @@ func setGlobals() {
 	message = "Hello, world"
 	title = "Title"
 	border = "rounded"
+	ok_label = ""
+	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -44,6 +47,29 @@ func TestUpdate(t *testing.T) {
 				t.Errorf("quit command = %v, want %v", cmd != nil, test.quit)
 			}
 		})
+	}
+}
+
+func TestTimeoutAndCustomLabel(t *testing.T) {
+	setGlobals()
+	ok_label = "Got it"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if !strings.Contains(out, "<Got it>") {
+		t.Errorf("custom OK label missing: %q", out)
+	}
+	updated, cmd := (model{}).Update(ui.TimeoutMsg{Seq: 0})
+	if !updated.(model).cancelled || cmd == nil {
+		t.Error("timeout did not cancel and quit")
+	}
+	updated, _ = (model{}).Update(testutil.KeyText("x"))
+	if got := updated.(model); got.timeoutSeq != 1 {
+		t.Errorf("timeoutSeq = %d, want 1", got.timeoutSeq)
+	}
+	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 0})
+	if got := updated.(model); got.cancelled || cmd != nil {
+		t.Errorf("stale timeout should be ignored: %+v, cmd %v", got, cmd)
 	}
 }
 

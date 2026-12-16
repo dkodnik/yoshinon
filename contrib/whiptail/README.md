@@ -16,14 +16,23 @@ output conventions of the original tools.
 
   The UI is drawn on `/dev/tty` when available, so redirecting stdout/stderr
   in the calling script does not break rendering.
-- `--output-fd N` and `--stdout`.
-- `--separate-output` for checklists (one unquoted tag per line).
+- `--output-fd N` and `--stdout` (forwarded natively while the wrapper routes
+  legacy stdout/stderr conventions).
+- `--defaultno`, `--no-cancel` (`--nocancel`), custom button labels
+  (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
+  `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
+  `--default-item`, `--max-input`, `--timeout` and `--separate-output`,
+  `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
+  `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
 - `--infobox` returns immediately instead of waiting for Enter.
 - `--gauge` input is paced and terminated with `100`, so fast producers and
   pipes that close early work.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
-  to yoshinon as the message text.
+  to yoshinon as the message text. This currently includes `--backtitle`,
+  `--fb`, `--aspect`, `--sleep`, `--begin`, `--input-fd`, `--tab-len`,
+  `--help-label`, `--date-format`, `--time-format` and
+  `--column-separator`.
 - Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
   and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
 
@@ -84,8 +93,14 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 
 ## Known limitations
 
-- `--defaultno` is not emulated; Enter still selects OK.
-- `--nocancel` is ignored.
-- Box buttons keep yoshinon's look (localised `<OK>`/`<Cancel>`) rather
-  than whiptail's `<Yes>`/`<No>`.
-- Esc/Ctrl+C exit with code 255, Cancel with 1, OK/Yes with 0.
+- Options not implemented by yoshinon (for example `--backtitle`, `--fb`,
+  `--aspect`, `--sleep`, `--begin`, `--column-separator`, `--help-label`,
+  `--date-format` and `--time-format`) are accepted and ignored.
+- `--infobox` is handled by the wrapper: it prints the message immediately
+  instead of drawing a full box.
+- `--gauge` is paced by the wrapper and always terminated with `100`.
+- `--separate-widget` is forwarded, but yoshinon runs one box per invocation,
+  so chained-widget separator behavior is not emulated.
+- Esc/Ctrl+C and `--timeout` expiry exit with code 255, Cancel/No with 1, and
+  OK/Yes with 0. Yes/No and OK/Cancel labels are localized unless overridden
+  with the custom-label options.

@@ -36,6 +36,7 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/mattn/go-runewidth"
@@ -98,6 +99,62 @@ func FitListHeight(height, listheight int) int {
 		listheight = maxHeight
 	}
 	return listheight
+}
+
+// TimeoutMsg is delivered by TimeoutCmd when the inactivity timeout expires.
+// Seq identifies the timer generation so stale ticks are ignored after a key
+// press resets the timer.
+type TimeoutMsg struct {
+	Seq int
+}
+
+// TimeoutCmd schedules a TimeoutMsg after seconds of inactivity.  A value of
+// zero or less disables the timer and returns nil.
+func TimeoutCmd(seconds, seq int) tea.Cmd {
+	if seconds <= 0 {
+		return nil
+	}
+	return tea.Tick(time.Duration(seconds)*time.Second, func(time.Time) tea.Msg {
+		return TimeoutMsg{Seq: seq}
+	})
+}
+
+// RenderButtons lays out a row of already-bracketed button labels inside the
+// box.  active is the index of the selected button, or a negative value when
+// no button is focused (the content area is active).
+func RenderButtons(width int, labels []string, active int, boxcolor, cursorcolor string) string {
+	if len(labels) == 0 {
+		return ""
+	}
+	total := 0
+	for _, label := range labels {
+		total += Width(label)
+	}
+	gap := width - 2 - total
+	if gap < 0 {
+		gap = 0
+	}
+	draw := func(b *strings.Builder, i int, label string) {
+		if i == active {
+			b.WriteString(cursorcolor + label + "\033[0m" + boxcolor)
+		} else {
+			b.WriteString(boxcolor + label)
+		}
+	}
+	if len(labels) == 1 {
+		var b strings.Builder
+		b.WriteString(strings.Repeat(" ", gap/2))
+		draw(&b, 0, labels[0])
+		return b.String()
+	}
+	var b strings.Builder
+	for i, label := range labels {
+		if i > 0 {
+			b.WriteString(strings.Repeat(" ", gap))
+		}
+		draw(&b, i, label)
+	}
+	return b.String()
 }
 
 // Clip truncates s to at most width terminal cells.  It does not append an

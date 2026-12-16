@@ -9,7 +9,10 @@
 #    fd-swap idiom), while yoshinon writes the result to stdout.
 #    By default we swap stdout/stderr around yoshinon, so legacy scripts work.
 #  * --output-fd N / --stdout are honoured.
-#  * --separate-output for checklists is emulated.
+#  * Compatibility options such as --defaultno, --no-cancel, custom button
+#    labels, --default-item, --max-input, --timeout and result formatting
+#    options (--separate-output, --output-separator, --quoted, ...) are
+#    forwarded natively to yoshinon.
 #  * --infobox is non-blocking here (yoshinon has no infobox).
 #  * --gauge input is paced and terminated with 100, so fast producers and
 #    pipes that close early do not hang/error.
@@ -54,7 +57,7 @@ box=""
 opts=()
 pos=()
 output_fd=""
-separate_output=0
+has_output_fd=0
 i=0
 
 while (( i < n )); do
@@ -67,7 +70,11 @@ while (( i < n )); do
     case "$a" in
         # Options yoshinon supports and that take a value: keep as-is.
         --title|--bgcolor|--boxcolor|--cursorcolor|--border|--theme|\
-        --lang|--language|--i18n-dir|--i18n-domain)
+        --lang|--language|--i18n-dir|--i18n-domain|\
+        --ok-label|--ok-button|--cancel-label|--cancel-button|\
+        --yes-label|--yes-button|--no-label|--no-button|\
+        --default-item|--max-input|--timeout|\
+        --output-separator|--separator|--separate-widget)
             if (( i + 1 < n )); then
                 opts+=("$a" "${args[i+1]}")
                 ((i += 2))
@@ -75,10 +82,13 @@ while (( i < n )); do
                 ((i++))
             fi
             ;;
-        # Result destination options.
+        # Result destination options are forwarded and also used to route
+        # the compatibility wrapper's stdout/stderr swap.
         --output-fd)
             if (( i + 1 < n )); then
                 output_fd=${args[i+1]}
+                has_output_fd=1
+                opts+=("$a" "$output_fd")
                 ((i += 2))
             else
                 ((i++))
@@ -86,13 +96,12 @@ while (( i < n )); do
             ;;
         --stdout)
             output_fd=1
+            has_output_fd=1
+            opts+=("$a")
             ((i++))
             ;;
-        --separate-output)
-            separate_output=1
-            ((i++))
-            ;;
-        --no-i18n|--list-langs)
+        --defaultno|--no-cancel|--nocancel|--separate-output|\
+        --quoted|--single-quoted|--no-i18n|--list-langs)
             opts+=("$a")
             ((i++))
             ;;
@@ -102,10 +111,8 @@ while (( i < n )); do
             ((i++))
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.
-        --backtitle|--cancel-button|--ok-button|--fb|--aspect|--sleep|--timeout|\
-        --begin|--default-item|--input-fd|--tab-len|--max-input|\
-        --help-label|--date-format|--time-format|--output-separator|\
-        --column-separator)
+        --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len|\
+        --help-label|--date-format|--time-format|--column-separator)
             ((i += 2))
             ;;
         # Any other long option: unsupported switch, drop it.
@@ -147,37 +154,6 @@ if [ "$box" = "--infobox" ]; then
     exit 0
 fi
 
-# --separate-output: one unquoted tag per line.
-if [ "$separate_output" = 1 ] && [ "$box" = "--checklist" ]; then
-    tmp=$(mktemp) || exit 1
-    if [ -n "$output_fd" ]; then
-        # UI to the terminal, raw result to a temp file.
-        if [ -n "$tty_fd" ]; then
-            "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" >"$tmp" 2>&"$tty_fd"
-        else
-            "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" >"$tmp"
-        fi
-        rc=$?
-        if [ "$rc" -eq 0 ]; then
-            xargs -r -n1 printf '%s\n' <"$tmp" >&"$output_fd"
-        fi
-    else
-        # UI to the terminal, raw result to a temp file; print the separated
-        # result to stderr (where whiptail puts it).
-        if [ -n "$tty_fd" ]; then
-            "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" >"$tmp" 2>&"$tty_fd"
-        else
-            "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 3>&1 1>"$tmp" 2>&3
-        fi
-        rc=$?
-        if [ "$rc" -eq 0 ]; then
-            xargs -r -n1 printf '%s\n' <"$tmp" >&2
-        fi
-    fi
-    rm -f "$tmp"
-    exit "$rc"
-fi
-
 # --gauge: feed lines slowly (yoshinon uses a fresh buffered reader per line)
 # and make sure the stream ends with 100 so it exits successfully.
 if [ "$box" = "--gauge" ]; then
@@ -191,7 +167,7 @@ if [ "$box" = "--gauge" ]; then
 fi
 
 # Default: emit the result on stderr like whiptail/dialog do.
-if [ -n "$output_fd" ]; then
+if [ "$has_output_fd" = 1 ]; then
     if [ -n "$tty_fd" ]; then
         exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 1>&"$output_fd" 2>&"$tty_fd"
     else

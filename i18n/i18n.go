@@ -110,6 +110,15 @@ func Button(key string) string {
 	return "<" + T(key) + ">"
 }
 
+// Label renders a custom button label when override is non-empty, or the
+// localized built-in label for key otherwise.
+func Label(override, key string) string {
+	if override != "" {
+		return "<" + override + ">"
+	}
+	return Button(key)
+}
+
 // PrintLanguages writes the supported languages to stdout.
 func PrintLanguages() {
 	for _, lang := range Languages {
