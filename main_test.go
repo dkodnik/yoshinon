@@ -357,6 +357,17 @@ func TestResultOutput(t *testing.T) {
 	}
 }
 
+type ptyOutputSignal struct {
+	bytes.Buffer
+	once  sync.Once
+	ready chan struct{}
+}
+
+func (w *ptyOutputSignal) Write(p []byte) (int, error) {
+	w.once.Do(func() { close(w.ready) })
+	return w.Buffer.Write(p)
+}
+
 // runCommandPTYCaptured runs cmd with stdin/stderr on a PTY and stdout
 // captured separately.  It returns the terminal output and stdout.
 func runCommandPTYCaptured(t *testing.T, cmd *exec.Cmd, rows, cols uint16, input string) (ttyOut, stdout string, err error) {
@@ -372,16 +383,20 @@ func runCommandPTYCaptured(t *testing.T, cmd *exec.Cmd, rows, cols uint16, input
 		t.Fatalf("start command: %v", err)
 	}
 	_ = slave.Close()
-	if input != "" {
-		time.Sleep(250 * time.Millisecond)
-		_, _ = master.WriteString(input)
-	}
-	var tty bytes.Buffer
+	tty := &ptyOutputSignal{ready: make(chan struct{})}
 	done := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(&tty, master)
+		_, _ = io.Copy(tty, master)
 		close(done)
 	}()
+	if input != "" {
+		select {
+		case <-tty.ready:
+			time.Sleep(20 * time.Millisecond)
+		case <-time.After(2 * time.Second):
+		}
+		_, _ = master.WriteString(input)
+	}
 	err = cmd.Wait()
 	<-done
 	_ = master.Close()

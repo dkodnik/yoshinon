@@ -11,12 +11,49 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"golang.org/x/sys/unix"
 )
+
+// outputSignal wraps a buffer and closes ready the first time data is
+// written to it.  PTY tests wait for the initial render before sending
+// keystrokes, so the input is not swallowed while the terminal is still in
+// canonical mode.
+type outputSignal struct {
+	buf   bytes.Buffer
+	once  sync.Once
+	ready chan struct{}
+}
+
+func newOutputSignal() *outputSignal {
+	return &outputSignal{ready: make(chan struct{})}
+}
+
+func (w *outputSignal) Write(p []byte) (int, error) {
+	w.once.Do(func() { close(w.ready) })
+	return w.buf.Write(p)
+}
+
+func (w *outputSignal) String() string {
+	return w.buf.String()
+}
+
+// waitForOutput waits until the command has produced its first output (which
+// means it has entered raw mode and drawn its UI) or the fallback timeout
+// expires.
+func waitForOutput(ready <-chan struct{}) {
+	select {
+	case <-ready:
+		// Give the application a moment to finish reading its initial
+		// terminal query responses before we send keystrokes.
+		time.Sleep(20 * time.Millisecond)
+	case <-time.After(2 * time.Second):
+	}
+}
 
 // OpenPTY opens a pseudo-terminal with the requested window size.
 func OpenPTY(t testing.TB, rows, cols uint16) (*os.File, *os.File) {
@@ -169,22 +206,20 @@ func RunCommandPTY(t testing.TB, cmd *exec.Cmd, rows, cols uint16, input string,
 		return "", err
 	}
 	_ = slave.Close()
-	if stdinPTY && input != "" {
-		// Give the child time to put the terminal into raw mode; otherwise
-		// the line discipline may consume or buffer the keystrokes.
-		time.Sleep(250 * time.Millisecond)
-		_, _ = master.WriteString(input)
-	}
-	var buf bytes.Buffer
+	signal := newOutputSignal()
 	done := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(&buf, master)
+		_, _ = io.Copy(signal, master)
 		close(done)
 	}()
+	if stdinPTY && input != "" {
+		waitForOutput(signal.ready)
+		_, _ = master.WriteString(input)
+	}
 	err := cmd.Wait()
 	<-done
 	_ = master.Close()
-	return buf.String(), err
+	return signal.String(), err
 }
 
 // RunCommand runs cmd with captured stdout and stderr and returns both.
@@ -237,10 +272,10 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 	oldStdin, oldStderr := os.Stdin, os.Stderr
 	os.Stdin, os.Stderr = slave, slave
 
-	var buf bytes.Buffer
+	signal := newOutputSignal()
 	readDone := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(&buf, master)
+		_, _ = io.Copy(signal, master)
 		close(readDone)
 	}()
 
@@ -248,7 +283,7 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 	if input != "" {
 		go func() {
 			defer close(writeDone)
-			time.Sleep(250 * time.Millisecond)
+			waitForOutput(signal.ready)
 			_, _ = master.WriteString(input)
 		}()
 	} else {
@@ -265,7 +300,7 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 		<-writeDone
 		<-readDone
 		_ = master.Close()
-		out = buf.String()
+		out = signal.String()
 	}()
 
 	fn()
