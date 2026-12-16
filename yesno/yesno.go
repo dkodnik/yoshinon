@@ -43,14 +43,17 @@ import (
 )
 
 var (
-	width       int
-	height      int
-	message     string
-	title       string
-	border      string
-	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;48;2;152;245;225m"
-	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width        int
+	height       int
+	message      string
+	title        string
+	border       string
+	yes_label    string
+	no_label     string
+	timeout_secs int
+	bgcolor      = "\033[1;48;2;100;149;237m"
+	cursorcolor  = "\033[1;48;2;152;245;225m"
+	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Yesno_config struct {
@@ -62,22 +65,34 @@ type Yesno_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	YesLabel    string
+	NoLabel     string
+	DefaultNo   bool
+	Timeout     int
 }
 
 type model struct {
-	status    int
-	cancelled bool
+	status     int
+	cancelled  bool
+	timeoutSeq int
 }
 
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
-	return nil
+	return TimeoutCmd(timeout_secs, 0)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case TimeoutMsg:
+		if msg.Seq == m.timeoutSeq {
+			m.cancelled = true
+			return m, tea.Quit
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.timeoutSeq++
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
@@ -99,6 +114,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelled = true
 			return m, tea.Quit
 		}
+		return m, TimeoutCmd(timeout_secs, m.timeoutSeq)
 	}
 	return m, nil
 }
@@ -120,15 +136,12 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	space := ""
-	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
-		space += " "
+	labels := []string{i18n.Label(yes_label, i18n.MsgYes), i18n.Label(no_label, i18n.MsgNo)}
+	active := 0
+	if m.status != 0 {
+		active = 1
 	}
-	if m.status == 0 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
-	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
-	}
+	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
@@ -150,6 +163,9 @@ func Yesno(m Yesno_config) int {
 	}
 	border = m.Border
 	title = m.Title
+	yes_label = m.YesLabel
+	no_label = m.NoLabel
+	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -163,7 +179,11 @@ func Yesno(m Yesno_config) int {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(model{status: 0})
+	start := 0
+	if m.DefaultNo {
+		start = 1
+	}
+	p := NewProgram(model{status: start})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

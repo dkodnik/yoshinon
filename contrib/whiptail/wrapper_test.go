@@ -100,8 +100,28 @@ func TestWrapperReordersGlobalOptions(t *testing.T) {
 }
 
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
-	res := runWrapper(t, "--backtitle", "X", "--cancel-button", "No", "--msgbox", "Hello", "8", "40")
+	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")
+}
+
+func TestWrapperForwardsCommonCompatibilityOptions(t *testing.T) {
+	res := runWrapper(t,
+		"--defaultno", "--no-cancel", "--ok-button", "Save", "--cancel-button", "Back",
+		"--yes-label", "Sure", "--no-label", "Nope",
+		"--default-item", "b", "--max-input", "12", "--timeout", "5",
+		"--separate-output", "--output-separator", "|", "--separate-widget", ",",
+		"--quoted", "--single-quoted",
+		"--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--checklist",
+		"--defaultno", "--no-cancel",
+		"--ok-button", "Save", "--cancel-button", "Back",
+		"--yes-label", "Sure", "--no-label", "Nope",
+		"--default-item", "b", "--max-input", "12", "--timeout", "5",
+		"--separate-output", "--output-separator", "|", "--separate-widget", ",",
+		"--quoted", "--single-quoted",
+		"Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
 }
 
 func TestWrapperKeepsThemeAndLanguageFlags(t *testing.T) {
@@ -177,13 +197,33 @@ func TestWrapperSeparateOutput(t *testing.T) {
 	mock := writeMock(t, dir)
 	logPath := filepath.Join(dir, "args.log")
 	cmd := exec.Command("bash", wrapperPath(t), "--separate-output", "--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
-	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a b")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a\nb\n")
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
-	if !strings.Contains(stderr.String(), "a\nb\n") {
-		t.Errorf("separate output is wrong: stderr=%q", stderr.String())
+	if stderr.String() != "a\nb\n" {
+		t.Errorf("separate output was modified: stderr=%q", stderr.String())
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	found := false
+	for _, arg := range args {
+		if arg == "--separate-output" {
+			found = true
+		}
+	}
+	if !found {
+		withXargs := false
+		for _, arg := range args {
+			if arg == "xargs" {
+				withXargs = true
+			}
+		}
+		t.Errorf("--separate-output not forwarded (xargs=%v): %v", withXargs, args)
 	}
 }
 
@@ -197,7 +237,7 @@ func TestWrapperSeparateOutputFD(t *testing.T) {
 	}
 	defer out.Close()
 	cmd := exec.Command("bash", wrapperPath(t), "--separate-output", "--output-fd", "3", "--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
-	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a b")
+	cmd.Env = append(os.Environ(), "YOSHINON="+mock, "MOCK_LOG="+logPath, "MOCK_OUTPUT=a\nb\n")
 	cmd.ExtraFiles = []*os.File{out}
 	requireCode(t, exitCodeOf(t, cmd.Run()), 0)
 	out.Close()
@@ -207,6 +247,13 @@ func TestWrapperSeparateOutputFD(t *testing.T) {
 	}
 	if string(data) != "a\nb\n" {
 		t.Errorf("fd 3 received %q, want a\\nb\\n", data)
+	}
+	logged, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(logged), "--separate-output\n") || !strings.Contains(string(logged), "--output-fd\n3\n") {
+		t.Errorf("options were not forwarded natively: %q", logged)
 	}
 }
 

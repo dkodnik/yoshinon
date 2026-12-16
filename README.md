@@ -10,7 +10,8 @@ Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for
 
 `--infobox` draws the message and returns immediately (it does not wait for a key press).
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
-Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No and `255` when Esc or Ctrl+C is pressed.
+Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No and `255` when Esc, Ctrl+C or a `--timeout` expires.
+Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
 ## Usage:
 ```
 Box options:
@@ -34,11 +35,55 @@ Options:
   --title       <title>
   --theme       <default/dark/light/hacker/name>
   --lang        <code>      interface language
+  --ok-label    <label>     override OK / use --ok-button alias
+  --cancel-label <label>    override Cancel / use --cancel-button alias
+  --yes-label   <label>     override Yes / use --yes-button alias
+  --no-label    <label>     override No / use --no-button alias
+  --defaultno               make No/Cancel the default choice
+  --no-cancel               hide the Cancel button (--nocancel alias)
+  --default-item <tag>      initially selected menu/checklist/radiolist tag
+  --max-input   <n>         maximum input length for inputbox/passwordbox
+  --timeout     <seconds>   close after N seconds without input (0 disables)
+  --separate-output         print checklist results one per line
+  --output-separator <str>  string separating result items (--separator alias)
+  --separate-widget <str>   string separating chained widgets
+  --quoted                  quote string results when needed
+  --single-quoted           use single quotes for quoted results
+  --output-fd   <n>         write the result to file descriptor N
+  --stdout                  write the result to stdout
   --list-themes             print available themes
   --list-langs              list available languages
   --help                    print this message
   --version                 print version information
 ```
+
+### Compatibility options
+
+Yoshinon accepts the box type first, then common options, then positional
+arguments (`yoshinon --menu --title T "Pick" 10 40 3 a Alpha`). The
+`dialog`/`whiptail` wrapper reorders global options that appear before the box
+type for legacy scripts.
+
+- `--defaultno` selects No/Cancel initially. For `inputbox`/`passwordbox` the
+  focus starts on Cancel (or OK with `--no-cancel`); typing is ignored until
+  the input field is focused with Tab. For list boxes Enter from the content
+  area cancels unless you Tab to OK.
+- `--no-cancel` hides Cancel and makes Tab cycle between the content and OK.
+- Custom labels are enclosed in angle brackets, e.g. `--ok-label Save` renders
+  `<Save>`. `--ok-button`/`--cancel-button` are accepted as aliases.
+- `--default-item TAG` matches a list tag exactly and positions the cursor and
+  scroll offset so it is visible initially.
+- `--max-input N` limits the number of characters accepted by input boxes.
+- `--timeout N` resets the inactivity timer on every key press. Expiry acts
+  like Esc/Cancel and exits with status `255`; `0` disables the timer.
+- `--separate-output` emits one checklist tag per line (raw unless `--quoted`),
+  and `--output-separator` (or `--separator`) overrides the separator. Joined
+  checklist output uses dialog's quoting rules. `--quoted`/`--single-quoted`
+  affect menu, radiolist, inputbox, passwordbox and separated checklist items.
+- `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
+  to standard output. The UI itself is drawn on stderr.
+- `--separate-widget` is accepted for compatibility; yoshinon runs a single box
+  per process, so callers separate results themselves.
 
 ## Themes:
 Themes set the window background, box background/text, cursor and border style.
@@ -160,7 +205,8 @@ dialog/whiptail compatibility tools and their limitations.
 
 For an automated, non-interactive setup runbook for AI agents (build,
 install, PATH/alias configuration, verification, troubleshooting and
-uninstall), see [`AGENTS.md`](AGENTS.md).
+uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in
+[`ROADMAP.md`](ROADMAP.md).
 
 ## Thanks:
 [Bubble Tea](https://charm.land/bubbletea)

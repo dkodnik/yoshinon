@@ -72,7 +72,7 @@ func TestYesnoFunctionAutoFitsSmallTerminal(t *testing.T) {
 	if height != 6 || width != 16 {
 		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
 	}
-	for _, want := range []string{"Small?", "Fit", "<OK>", "<Cancel>"} {
+	for _, want := range []string{"Small?", "Fit", "<Yes>", "<No>"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Yesno output does not contain %q", want)
 		}

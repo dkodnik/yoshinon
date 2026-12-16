@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"yoshinon/internal/testutil"
+	"yoshinon/ui"
 )
 
 func setGlobals() {
@@ -18,6 +19,12 @@ func setGlobals() {
 	title = "Input"
 	border = "rounded"
 	_init = ""
+	ok_label = ""
+	cancel_label = ""
+	no_cancel = false
+	default_no = false
+	max_input = 0
+	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -29,8 +36,8 @@ func TestInitialModel(t *testing.T) {
 	if m.textInput.Value() != "" {
 		t.Errorf("unexpected initial value %q", m.textInput.Value())
 	}
-	if m.yesno != 0 {
-		t.Errorf("yesno = %d, want 0", m.yesno)
+	if m.yesno != 1 {
+		t.Errorf("yesno = %d, want 1", m.yesno)
 	}
 	if m.textInput.CharLimit != width-4 {
 		t.Errorf("CharLimit = %d, want %d", m.textInput.CharLimit, width-4)
@@ -40,6 +47,64 @@ func TestInitialModel(t *testing.T) {
 	m = initialModel()
 	if m.textInput.Value() != "preset" {
 		t.Errorf("initial value = %q, want preset", m.textInput.Value())
+	}
+}
+
+func TestInitialStateOptions(t *testing.T) {
+	setGlobals()
+	max_input = 3
+	m := initialModel()
+	if m.textInput.CharLimit != 3 {
+		t.Errorf("CharLimit = %d, want 3", m.textInput.CharLimit)
+	}
+	setGlobals()
+	default_no = true
+	if got := initialModel().yesno; got != 3 {
+		t.Errorf("defaultno initial yesno = %d, want 3 (Cancel)", got)
+	}
+	no_cancel = true
+	if got := initialModel().yesno; got != 2 {
+		t.Errorf("defaultno + no-cancel initial yesno = %d, want 2 (OK)", got)
+	}
+}
+
+func TestNoCancelNavigationAndLabels(t *testing.T) {
+	setGlobals()
+	no_cancel = true
+	ok_label = "Save"
+	m := initialModel()
+	updated, _ := m.Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("tab with no-cancel = %d, want 2", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("second tab with no-cancel = %d, want 1", got)
+	}
+	m.yesno = 2
+	out := testutil.CaptureStderr(t, 24, 80, func() { m.View() })
+	if !strings.Contains(out, "<Save>") {
+		t.Errorf("custom OK label missing: %q", out)
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("hidden Cancel label is still rendered: %q", out)
+	}
+}
+
+func TestTimeoutUpdate(t *testing.T) {
+	setGlobals()
+	m := initialModel()
+	updated, cmd := m.Update(ui.TimeoutMsg{Seq: 0})
+	if !updated.(model).cancelled || cmd == nil {
+		t.Error("timeout did not cancel and quit")
+	}
+	updated, _ = m.Update(testutil.KeyText("x"))
+	if got := updated.(model); got.timeoutSeq != 1 || got.cancelled {
+		t.Errorf("key did not reset timeout: %+v", got)
+	}
+	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 0})
+	if got := updated.(model); got.cancelled || cmd != nil {
+		t.Errorf("stale timeout should be ignored: %+v, cmd=%v", got, cmd)
 	}
 }
 
@@ -68,9 +133,21 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+func TestUpdateIgnoresTypingOutsideContent(t *testing.T) {
+	setGlobals()
+	for _, start := range []int{2, 3} {
+		m := initialModel()
+		m.yesno = start
+		updated, _ := m.Update(testutil.KeyText("x"))
+		if got := updated.(model).textInput.Value(); got != "" {
+			t.Errorf("yesno %d accepted text %q", start, got)
+		}
+	}
+}
+
 func TestUpdateTextAndQuit(t *testing.T) {
 	setGlobals()
-	updated, _ := (model{textInput: initialModel().textInput}).Update(testutil.KeyText("hello"))
+	updated, _ := (model{yesno: 1, textInput: initialModel().textInput}).Update(testutil.KeyText("hello"))
 	if got := updated.(model); !strings.Contains(got.textInput.Value(), "hello") {
 		t.Errorf("typed text was lost: %q", got.textInput.Value())
 	}
@@ -83,7 +160,7 @@ func TestUpdateTextAndQuit(t *testing.T) {
 		{"escape", testutil.Key(tea.KeyEsc), true},
 		{"ctrl+c", testutil.CtrlKey('c'), true},
 	} {
-		updated, cmd := (model{textInput: initialModel().textInput}).Update(test.key)
+		updated, cmd := (model{yesno: 1, textInput: initialModel().textInput}).Update(test.key)
 		if cmd == nil {
 			t.Errorf("%s: expected quit command", test.name)
 		}

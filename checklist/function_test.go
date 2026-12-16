@@ -10,12 +10,12 @@ import (
 
 func TestChecklistFunction(t *testing.T) {
 	setGlobals()
-	var got string
+	var got []string
 	out := testutil.RunWithPTY(t, 24, 80, "\r", func() {
 		got = Checklist(Checklist_config{Height: 10, Width: 40, Listheight: 3, Message: "Choose", Title: "Checklist", Items: items, Tags: tags, Status: status})
 	})
-	if got != "\"a\" " {
-		t.Errorf("Checklist = %q, want quoted tag a", got)
+	if strings.Join(got, ",") != "a" {
+		t.Errorf("Checklist = %v, want [a]", got)
 	}
 	for _, want := range []string{"Choose", "Alpha", "[x]", "<OK>"} {
 		if !strings.Contains(out, want) {
@@ -26,18 +26,18 @@ func TestChecklistFunction(t *testing.T) {
 
 func TestChecklistFunctionSpace(t *testing.T) {
 	setGlobals()
-	var got string
+	var got []string
 	testutil.RunWithPTY(t, 24, 80, "j \r", func() {
 		got = Checklist(Checklist_config{Height: 10, Width: 40, Listheight: 3, Message: "Choose", Title: "Checklist", Items: items, Tags: tags, Status: []int{1, 0, 0}})
 	})
-	if got != "\"a\" \"b\" " {
-		t.Errorf("Checklist after selecting b = %q, want quoted tags a and b", got)
+	if strings.Join(got, ",") != "a,b" {
+		t.Errorf("Checklist after selecting b = %v, want [a b]", got)
 	}
 }
 
 func TestChecklistFunctionColors(t *testing.T) {
 	setGlobals()
-	var got string
+	var got []string
 	out := testutil.RunWithPTY(t, 24, 80, "\r", func() {
 		got = Checklist(Checklist_config{
 			Height: 10, Width: 40, Listheight: 3,
@@ -47,8 +47,8 @@ func TestChecklistFunctionColors(t *testing.T) {
 			Items: items, Tags: tags, Status: status,
 		})
 	})
-	if got != "\"a\" " {
-		t.Errorf("Checklist = %q, want quoted tag a", got)
+	if strings.Join(got, ",") != "a" {
+		t.Errorf("Checklist = %v, want [a]", got)
 	}
 	for _, want := range []string{"20;21;22", "23;24;25", "26;27;28", "╔"} {
 		if !strings.Contains(out, want) {
@@ -59,7 +59,7 @@ func TestChecklistFunctionColors(t *testing.T) {
 
 func TestChecklistFunctionAutoFitsSmallTerminal(t *testing.T) {
 	setGlobals()
-	var got string
+	var got []string
 	out := testutil.RunWithPTY(t, 10, 20, "\r", func() {
 		got = Checklist(Checklist_config{
 			Height: 20, Width: 80, Listheight: 10,
@@ -69,8 +69,8 @@ func TestChecklistFunctionAutoFitsSmallTerminal(t *testing.T) {
 			Status: []int{1, 0, 0},
 		})
 	})
-	if got != "\"a\" " {
-		t.Errorf("Checklist = %q, want quoted tag a", got)
+	if strings.Join(got, ",") != "a" {
+		t.Errorf("Checklist = %v, want [a]", got)
 	}
 	if height != 6 || width != 16 {
 		t.Errorf("fitted size = %dx%d, want 6x16", height, width)

@@ -23,6 +23,10 @@ func TestHelpEnglish(t *testing.T) {
 	options := []string{
 		"--bgcolor", "--boxcolor", "--cursorcolor", "--border", "--title",
 		"--theme", "--lang", "--list-themes", "--list-langs", "--help", "--version",
+		"--ok-label", "--cancel-label", "--yes-label", "--no-label",
+		"--defaultno", "--no-cancel", "--default-item", "--max-input",
+		"--timeout", "--separate-output", "--output-separator",
+		"--separate-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 	}
 	for _, option := range options {
 		if !strings.Contains(out, option) {
@@ -40,7 +44,7 @@ func TestHelpTranslated(t *testing.T) {
 	}
 	defer i18n.Init(i18n.Options{Disable: true})
 	out := testutil.CaptureStdout(t, Help)
-	for _, want := range []string{"Параметры диалога:", "Параметры:", "язык интерфейса", "показать это сообщение"} {
+	for _, want := range []string{"Параметры диалога:", "Параметры:", "язык интерфейса", "показать это сообщение", "сделать выбор «Нет/Отмена» по умолчанию", "записать результат в файловый дескриптор N"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("translated help does not contain %q:\n%s", want, out)
 		}

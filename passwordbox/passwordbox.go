@@ -34,6 +34,7 @@ package passwordbox
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	"unicode/utf8"
 	. "yoshinon/error"
@@ -46,15 +47,21 @@ import (
 )
 
 var (
-	width       int
-	height      int
-	listheight  int
-	message     string
-	title       string
-	border      string
-	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;48;2;152;245;225m"
-	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width        int
+	height       int
+	listheight   int
+	message      string
+	title        string
+	border       string
+	ok_label     string
+	cancel_label string
+	no_cancel    bool
+	default_no   bool
+	max_input    int
+	timeout_secs int
+	bgcolor      = "\033[1;48;2;100;149;237m"
+	cursorcolor  = "\033[1;48;2;152;245;225m"
+	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Passwordbox_config struct {
@@ -67,12 +74,19 @@ type Passwordbox_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	OKLabel     string
+	CancelLabel string
+	NoCancel    bool
+	DefaultNo   bool
+	MaxInput    int
+	Timeout     int
 }
 type model struct {
 	textInput textinput.Model
 	// For yesno buttons.
-	yesno     int
-	cancelled bool
+	yesno      int
+	cancelled  bool
+	timeoutSeq int
 }
 
 func initialModel() model {
@@ -80,41 +94,71 @@ func initialModel() model {
 	ti.Placeholder = ""
 	ti.Prompt = ""
 	ti.Focus()
-	ti.CharLimit = width - 4
+	limit := width - 4
+	if max_input > 0 {
+		limit = max_input
+	}
+	ti.CharLimit = limit
 	ti.SetWidth(20)
+	start := 1
+	if default_no {
+		if no_cancel {
+			start = 2
+		} else {
+			start = 3
+		}
+	}
 	return model{
 		textInput: ti,
-		yesno:     0,
+		yesno:     start,
 	}
 }
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
-	return textinput.Blink
+	return tea.Batch(textinput.Blink, TimeoutCmd(timeout_secs, 0))
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case TimeoutMsg:
+		if msg.Seq == m.timeoutSeq {
+			m.cancelled = true
+			return m, tea.Quit
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
 		switch msg.String() {
 		case "tab":
-			if m.yesno < 3 {
+			if no_cancel {
+				if m.yesno == 2 {
+					m.yesno = 1
+				} else {
+					m.yesno = 2
+				}
+			} else if m.yesno < 3 {
 				m.yesno++
 			} else {
 				m.yesno = 1
 			}
+			return m, timer
 		case "enter":
 			return m, tea.Quit
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		case "left", "right":
-			return m, nil
+			return m, timer
 		}
+		var cmd tea.Cmd
+		if m.yesno == 1 {
+			m.textInput, cmd = m.textInput.Update(msg)
+		}
+		return m, tea.Batch(cmd, timer)
 	}
-	var cmd tea.Cmd
-	m.textInput, cmd = m.textInput.Update(msg)
-	return m, cmd
+	return m, nil
 }
 
 func (m model) View() tea.View {
@@ -134,29 +178,27 @@ func (m model) View() tea.View {
 	row = ((wsrow / 2) - (listheight / 2)) + 2
 	col = ((wscol - width) / 2) + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
+	value := Clip(m.textInput.Value(), width-4)
 	space := ""
-	for i := utf8.RuneCountInString(m.textInput.Value()); i < width-3; i++ {
+	for i := utf8.RuneCountInString(value); i < width-3; i++ {
 		space += " "
 	}
-	block := ""
-	for i := 0; i < utf8.RuneCountInString(m.textInput.Value()); i++ {
-		block += "*"
-	}
+	block := strings.Repeat("*", utf8.RuneCountInString(value))
 	fmt.Fprint(os.Stderr, control+bgcolor+block+cursorcolor+" "+bgcolor+space+boxcolor)
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	space = ""
-	for i := 0; i < width-2-Width(i18n.Button(i18n.MsgOK))-Width(i18n.Button(i18n.MsgCancel)); i++ {
-		space += " "
+	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if !no_cancel {
+		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
+	active := -1
 	if m.yesno == 2 {
-		fmt.Fprint(os.Stderr, cursorcolor+control+i18n.Button(i18n.MsgOK)+"\033[0m"+boxcolor+space+i18n.Button(i18n.MsgCancel))
-	} else if m.yesno == 3 {
-		fmt.Fprint(os.Stderr, "\033[0m"+control+boxcolor+i18n.Button(i18n.MsgOK)+space+cursorcolor+i18n.Button(i18n.MsgCancel))
-	} else {
-		fmt.Fprint(os.Stderr, control+boxcolor+i18n.Button(i18n.MsgOK)+space+i18n.Button(i18n.MsgCancel))
+		active = 0
+	} else if m.yesno == 3 && !no_cancel {
+		active = 1
 	}
+	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
@@ -179,6 +221,12 @@ func Passwordbox(m Passwordbox_config) string {
 	}
 	border = m.Border
 	title = m.Title
+	ok_label = m.OKLabel
+	cancel_label = m.CancelLabel
+	no_cancel = m.NoCancel
+	default_no = m.DefaultNo
+	max_input = m.MaxInput
+	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {

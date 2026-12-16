@@ -31,6 +31,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -41,6 +42,8 @@ import (
 	. "yoshinon/help"
 	i18n "yoshinon/i18n"
 	. "yoshinon/inputbox"
+	"yoshinon/internal/dialogopt"
+	"yoshinon/internal/result"
 	. "yoshinon/menu"
 	. "yoshinon/msgbox"
 	. "yoshinon/passwordbox"
@@ -53,6 +56,7 @@ import (
 var Version_code = "1.1"
 var Commit_id = ""
 var current_theme themes.Theme
+var output_fd = 1
 
 func to_int(s string) int {
 	i, err := strconv.Atoi(s)
@@ -111,324 +115,236 @@ func load_theme(args []string) []string {
 	return rest
 }
 
-func run_gauge(args []string) {
-	m := Gauge_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			break
+// parse_common_options extracts the options shared by every box, applying
+// theme defaults and leaving box-specific positional arguments in rest.
+func parse_common_options(args []string) (dialogopt.Options, []string) {
+	opts, rest, err := dialogopt.Parse(args[1:], dialogopt.Options{
+		Bgcolor:     current_theme.Bgcolor,
+		Boxcolor:    current_theme.Boxcolor,
+		Cursorcolor: current_theme.Cursorcolor,
+		Border:      current_theme.Border,
+	})
+	if err != nil {
+		var missing *dialogopt.MissingValueError
+		if errors.As(err, &missing) {
+			Error(i18n.Tf(i18n.MsgMissingVal, missing.Option))
 		}
+		var invalid *dialogopt.InvalidValueError
+		if errors.As(err, &invalid) {
+			Error(i18n.Tf(i18n.MsgInvalidNum, invalid.Value))
+		}
+		Error(err.Error())
 	}
+	output_fd = opts.OutputFD
+	return opts, rest
+}
+
+func run_gauge(args []string) {
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Gauge_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	Gauge(m)
 }
 func run_passwordbox(args []string) string {
-	m := Passwordbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Passwordbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		MaxInput: common.MaxInput, Timeout: common.Timeout,
 	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
-	return Passwordbox(m)
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return result.New(common).String(Passwordbox(m))
 }
 func run_inputbox(args []string) string {
-	m := Inputbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			if len(args) > i {
-				m.Init = args[i]
-			} else {
-				m.Init = ""
-			}
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Inputbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		MaxInput: common.MaxInput, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	if len(rest) > 3 {
+		m.Init = rest[3]
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
-	return Inputbox(m)
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return result.New(common).String(Inputbox(m))
 }
 func run_menu(args []string) string {
-	m := Menu_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 4)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			m.Listheight = to_int(args[i])
-			i++
-			if (len(args)-i)%2 != 0 {
-				Error(i18n.T(i18n.MsgMenuBroken))
-			}
-			m.Items = make([]string, (len(args)-i)/2)
-			m.Tags = make([]string, (len(args)-i)/2)
-			k := 0
-			for j := i; j < len(args)-1; j++ {
-				m.Tags[k] = args[j]
-				m.Items[k] = args[j+1]
-				j++
-				k++
-			}
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 4)
+	m := Menu_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.Listheight = to_int(rest[3])
+	list := rest[4:]
+	if len(list)%2 != 0 {
+		Error(i18n.T(i18n.MsgMenuBroken))
+	}
+	m.Items = make([]string, len(list)/2)
+	m.Tags = make([]string, len(list)/2)
+	for j := 0; j < len(list); j += 2 {
+		m.Tags[j/2] = list[j]
+		m.Items[j/2] = list[j+1]
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Menu(m)
+	return result.New(common).String(Menu(m))
 }
 func run_radiolist(args []string) string {
-	m := Radiolist_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 4)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			m.Listheight = to_int(args[i])
-			i++
-			if (len(args)-i)%3 != 0 {
-				Error(i18n.T(i18n.MsgListBroken))
-			}
-			m.Items = make([]string, (len(args)-i)/3)
-			m.Tags = make([]string, (len(args)-i)/3)
-			m.Status = make([]int, (len(args)-i)/3)
-			k := 0
-			for j := i; j < len(args); j++ {
-				m.Tags[k] = args[j]
-				m.Items[k] = args[j+1]
-				if strings.EqualFold(args[j+2], "ON") {
-					m.Status[k] = 1
-				} else {
-					m.Status[k] = 0
-				}
-				j += 2
-				k++
-			}
-			break
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 4)
+	m := Radiolist_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.Listheight = to_int(rest[3])
+	list := rest[4:]
+	if len(list)%3 != 0 {
+		Error(i18n.T(i18n.MsgListBroken))
+	}
+	m.Items = make([]string, len(list)/3)
+	m.Tags = make([]string, len(list)/3)
+	m.Status = make([]int, len(list)/3)
+	for j := 0; j < len(list); j += 3 {
+		k := j / 3
+		m.Tags[k] = list[j]
+		m.Items[k] = list[j+1]
+		if strings.EqualFold(list[j+2], "ON") {
+			m.Status[k] = 1
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Radiolist(m)
+	return result.New(common).String(Radiolist(m))
 }
 func run_checklist(args []string) string {
-	m := Checklist_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 4)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			m.Listheight = to_int(args[i])
-			i++
-			if (len(args)-i)%3 != 0 {
-				Error(i18n.T(i18n.MsgListBroken))
-			}
-			m.Items = make([]string, (len(args)-i)/3)
-			m.Tags = make([]string, (len(args)-i)/3)
-			m.Status = make([]int, (len(args)-i)/3)
-			k := 0
-			for j := i; j < len(args); j++ {
-				m.Tags[k] = args[j]
-				m.Items[k] = args[j+1]
-				if strings.EqualFold(args[j+2], "ON") {
-					m.Status[k] = 1
-				} else {
-					m.Status[k] = 0
-				}
-				j += 2
-				k++
-			}
-			break
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 4)
+	m := Checklist_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
+	m.Listheight = to_int(rest[3])
+	list := rest[4:]
+	if len(list)%3 != 0 {
+		Error(i18n.T(i18n.MsgListBroken))
+	}
+	m.Items = make([]string, len(list)/3)
+	m.Tags = make([]string, len(list)/3)
+	m.Status = make([]int, len(list)/3)
+	for j := 0; j < len(list); j += 3 {
+		k := j / 3
+		m.Tags[k] = list[j]
+		m.Items[k] = list[j+1]
+		if strings.EqualFold(list[j+2], "ON") {
+			m.Status[k] = 1
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Checklist(m)
+	return result.New(common).Checklist(Checklist(m))
 }
 func run_msgbox(args []string) {
-	m := Msgbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Msgbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, Timeout: common.Timeout,
 	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	Msgbox(m)
 }
 func run_infobox(args []string) {
-	m := Msgbox_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Msgbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel,
 	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	Infobox(m)
 }
 func run_yesno(args []string) int {
-	m := Yesno_config{Bgcolor: current_theme.Bgcolor, Boxcolor: current_theme.Boxcolor, Cursorcolor: current_theme.Cursorcolor, Border: current_theme.Border}
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--bgcolor" {
-			m.Bgcolor = "\033[1;48;2;" + opt_value(args, &i, "--bgcolor") + "m"
-		} else if args[i] == "--boxcolor" {
-			m.Boxcolor = "\033[1;48;2;" + opt_value(args, &i, "--boxcolor") + "m" + "\033[1;38;2;0;0;0m"
-		} else if args[i] == "--cursorcolor" {
-			m.Cursorcolor = "\033[1;48;2;" + opt_value(args, &i, "--cursorcolor") + "m"
-		} else if args[i] == "--border" {
-			m.Border = opt_value(args, &i, "--border")
-		} else if args[i] == "--title" {
-			m.Title = opt_value(args, &i, "--title")
-		} else {
-			need_args(args, i, 3)
-			m.Message = args[i]
-			i++
-			m.Height = to_int(args[i])
-			i++
-			m.Width = to_int(args[i])
-			i++
-			break
-		}
+	common, rest := parse_common_options(args)
+	need_args(rest, 0, 3)
+	m := Yesno_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		YesLabel: common.YesLabel, NoLabel: common.NoLabel,
+		DefaultNo: common.DefaultNo, Timeout: common.Timeout,
 	}
+	m.Message = rest[0]
+	m.Height = to_int(rest[1])
+	m.Width = to_int(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(m.Title, "title")
+	m.Title = i18n.TextCtx(common.Title, "title")
 	return Yesno(m)
 }
+func write_result(s string) {
+	if err := result.Write(output_fd, s); err != nil {
+		Error(err.Error())
+	}
+}
+
 func main() {
 	parsed, err := i18n.ParseArgs(os.Args[1:])
 	if err != nil {
@@ -450,19 +366,19 @@ func main() {
 	switch args[0] {
 	case "--menu":
 		ret := run_menu(args)
-		fmt.Fprint(os.Stdout, ret)
+		write_result(ret)
 	case "--inputbox":
 		ret := run_inputbox(args)
-		fmt.Fprint(os.Stdout, ret)
+		write_result(ret)
 	case "--passwordbox":
 		ret := run_passwordbox(args)
-		fmt.Fprint(os.Stdout, ret)
+		write_result(ret)
 	case "--checklist":
 		ret := run_checklist(args)
-		fmt.Fprint(os.Stdout, ret)
+		write_result(ret)
 	case "--radiolist":
 		ret := run_radiolist(args)
-		fmt.Fprint(os.Stdout, ret)
+		write_result(ret)
 	case "--msgbox":
 		run_msgbox(args)
 	case "--infobox":

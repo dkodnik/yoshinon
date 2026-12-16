@@ -14,8 +14,8 @@ func TestRadiolistFunction(t *testing.T) {
 	out := testutil.RunWithPTY(t, 24, 80, "\r", func() {
 		got = Radiolist(Radiolist_config{Height: 10, Width: 40, Listheight: 3, Message: "Choose", Title: "Radiolist", Items: items, Tags: tags, Status: status})
 	})
-	if got != "\"a\"" {
-		t.Errorf("Radiolist = %q, want quoted tag a", got)
+	if got != "a" {
+		t.Errorf("Radiolist = %q, want a", got)
 	}
 	for _, want := range []string{"Choose", "Alpha", "(*)", "<OK>"} {
 		if !strings.Contains(out, want) {
@@ -30,8 +30,8 @@ func TestRadiolistFunctionSelect(t *testing.T) {
 	testutil.RunWithPTY(t, 24, 80, "j \r", func() {
 		got = Radiolist(Radiolist_config{Height: 10, Width: 40, Listheight: 3, Message: "Choose", Title: "Radiolist", Items: items, Tags: tags, Status: []int{1, 0, 0}})
 	})
-	if got != "\"b\"" {
-		t.Errorf("Radiolist after selecting b = %q, want quoted tag b", got)
+	if got != "b" {
+		t.Errorf("Radiolist after selecting b = %q, want b", got)
 	}
 }
 
@@ -47,8 +47,8 @@ func TestRadiolistFunctionColors(t *testing.T) {
 			Items: items, Tags: tags, Status: status,
 		})
 	})
-	if got != "\"a\"" {
-		t.Errorf("Radiolist = %q, want quoted tag a", got)
+	if got != "a" {
+		t.Errorf("Radiolist = %q, want a", got)
 	}
 	for _, want := range []string{"20;21;22", "23;24;25", "26;27;28", "╔"} {
 		if !strings.Contains(out, want) {
@@ -69,8 +69,8 @@ func TestRadiolistFunctionAutoFitsSmallTerminal(t *testing.T) {
 			Status: []int{1, 0, 0},
 		})
 	})
-	if got != "\"a\"" {
-		t.Errorf("Radiolist = %q, want quoted tag a", got)
+	if got != "a" {
+		t.Errorf("Radiolist = %q, want a", got)
 	}
 	if height != 6 || width != 16 {
 		t.Errorf("fitted size = %dx%d, want 6x16", height, width)
