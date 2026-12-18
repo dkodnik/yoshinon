@@ -231,6 +231,12 @@ install, PATH/alias configuration, verification, troubleshooting and
 uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in
 [`ROADMAP.md`](ROADMAP.md).
 
+## Contributing
+Contributions are welcome.
+Project repository: <https://github.com/dkodnik/yoshinon>. Issues:
+<https://github.com/dkodnik/yoshinon/issues>. Pull requests:
+<https://github.com/dkodnik/yoshinon/pulls>.
+
 ## Thanks:
 [Bubble Tea](https://charm.land/bubbletea)
 ```
@@ -246,6 +252,3 @@ uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in
 
 ## License:
 Yoshinon is licensed under the [MIT License](LICENSE).
-Project repository: <https://github.com/dkodnik/yoshinon>. Issues:
-<https://github.com/dkodnik/yoshinon/issues>. Pull requests:
-<https://github.com/dkodnik/yoshinon/pulls>.
