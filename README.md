@@ -21,6 +21,12 @@ The Stage 2 boxes follow the same result and exit-code conventions:
 - `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current date/time. `--date-format` and `--time-format` accept `strftime` formats; the defaults are `dd/mm/yyyy` and `hh:mm:ss`.
 - `--pause TEXT HEIGHT WIDTH SECONDS` shows a countdown bar and ignores `--timeout`. Finishing the countdown or pressing OK/Enter exits `0`, Cancel exits `1` and Esc/Ctrl+C exits `255`.
 - `--progressbox [TEXT] HEIGHT WIDTH` (also `--progressbox TEXT HEIGHT WIDTH`) reads lines from stdin inside a scrolling box and exits `0` at EOF without an OK button.
+
+Boxes can be chained in one invocation. A second box option starts the next widget. A plain adjacent widget runs only after the previous widget exited `0` (OK/Yes); `--and-widget` forces the next widget to run after Cancel/No as well, while Esc/Ctrl+C/timeout (`255`) always stops the chain. Common options are reset to the theme defaults for every widget, so options given for one box do not leak into the next. Each successful widget writes its result in plan order, a cancelled widget emits no result, and the process exit status is the status of the last widget that ran.
+
+```sh
+yoshinon --msgbox "Ready?" 8 40 --and-widget --yesno "Continue?" 8 40
+```
 ## Usage:
 ```
 Box options:
@@ -66,6 +72,7 @@ Options:
   --separate-output         print checklist results one per line
   --output-separator <str>  string separating result items (--separator alias)
   --separate-widget <str>   string separating chained widgets
+  --and-widget              run next chained box even after Cancel/No
   --quoted                  quote string results when needed
   --single-quoted           use single quotes for quoted results
   --output-fd   <n>         write the result to file descriptor N
@@ -105,8 +112,11 @@ type for legacy scripts.
   affect menu, radiolist, inputbox, passwordbox and separated checklist items.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
-- `--separate-widget` is accepted for compatibility; yoshinon runs a single box
-  per process, so callers separate results themselves.
+- `--separate-widget` is accepted for compatibility; chained widget results are
+  currently written consecutively without an inserted separator.
+- `--and-widget` continues with the next box in a chain after Cancel/No;
+  Esc/Ctrl+C/timeout (`255`) still stops the chain. Without it, the next box
+  runs only after `0` (OK/Yes).
 
 ## Themes:
 Themes set the window background, box background/text, cursor and border style.

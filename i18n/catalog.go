@@ -76,6 +76,7 @@ const (
 	MsgHelpSeparateOutput = "print checklist results one per line"
 	MsgHelpOutputSep      = "string separating result items"
 	MsgHelpSeparateWidget = "string separating chained widgets"
+	MsgHelpAndWidget      = "run the next box even after Cancel/No (Esc still stops)"
 	MsgHelpQuoted         = "quote all string results as needed"
 	MsgHelpSingleQuoted   = "use single quotes for quoted results"
 	MsgHelpOutputFD       = "write the result to file descriptor N"
@@ -117,7 +118,7 @@ var CoreKeys = []string{
 	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpOkLabel,
 	MsgHelpCancelLabel, MsgHelpYesLabel, MsgHelpNoLabel, MsgHelpDefaultItem,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
-	MsgHelpSeparateWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
+	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
 	MsgHelpStdout, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
 	MsgDaySun, MsgDayMon, MsgDayTue, MsgDayWed, MsgDayThu, MsgDayFri, MsgDaySat,
 	MsgMonthJan, MsgMonthFeb, MsgMonthMar, MsgMonthApr, MsgMonthMay, MsgMonthJun,
@@ -173,6 +174,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "выводить отмеченные пункты по одному в строке",
 		MsgHelpOutputSep:      "строка-разделитель элементов результата",
 		MsgHelpSeparateWidget: "строка-разделитель между окнами",
+		MsgHelpAndWidget:      "выполнить следующее окно даже после «Отмена/Нет» (Esc останавливает)",
 		MsgHelpQuoted:         "при необходимости заключать результаты в кавычки",
 		MsgHelpSingleQuoted:   "использовать одинарные кавычки для результатов",
 		MsgHelpOutputFD:       "записать результат в файловый дескриптор N",
@@ -246,6 +248,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "Checklisten-Ergebnisse zeilenweise ausgeben",
 		MsgHelpOutputSep:      "Trennzeichen zwischen Ergebniselementen",
 		MsgHelpSeparateWidget: "Trennzeichen zwischen verketteten Dialogen",
+		MsgHelpAndWidget:      "nächste Box auch nach Abbrechen/Nein ausführen (Esc stoppt weiterhin)",
 		MsgHelpQuoted:         "alle Zeichenketten-Ergebnisse bei Bedarf in Anführungszeichen setzen",
 		MsgHelpSingleQuoted:   "einfache Anführungszeichen für Ergebnisse verwenden",
 		MsgHelpOutputFD:       "Ergebnis in Dateideskriptor N schreiben",
@@ -319,6 +322,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "stampa i risultati della checklist uno per riga",
 		MsgHelpOutputSep:      "stringa che separa gli elementi del risultato",
 		MsgHelpSeparateWidget: "stringa che separa finestre concatenate",
+		MsgHelpAndWidget:      "esegui la finestra successiva anche dopo Annulla/No (Esc interrompe comunque)",
 		MsgHelpQuoted:         "racchiudi tra virgolette i risultati quando necessario",
 		MsgHelpSingleQuoted:   "usa virgolette singole per i risultati",
 		MsgHelpOutputFD:       "scrivi il risultato sul descrittore di file N",
@@ -392,6 +396,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "mostrar los resultados de la lista de verificación uno por línea",
 		MsgHelpOutputSep:      "cadena que separa los elementos del resultado",
 		MsgHelpSeparateWidget: "cadena que separa diálogos encadenados",
+		MsgHelpAndWidget:      "ejecutar el cuadro siguiente incluso tras Cancelar/No (Esc sigue deteniendo)",
 		MsgHelpQuoted:         "entrecomillar los resultados de texto cuando sea necesario",
 		MsgHelpSingleQuoted:   "usar comillas simples para los resultados",
 		MsgHelpOutputFD:       "escribir el resultado en el descriptor de archivo N",
@@ -465,6 +470,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "afficher les résultats de la liste à cocher un par ligne",
 		MsgHelpOutputSep:      "chaîne séparant les éléments du résultat",
 		MsgHelpSeparateWidget: "chaîne séparant les boîtes enchaînées",
+		MsgHelpAndWidget:      "exécuter la boîte suivante même après Annuler/Non (Échap arrête toujours)",
 		MsgHelpQuoted:         "mettre entre guillemets les résultats textuels si nécessaire",
 		MsgHelpSingleQuoted:   "utiliser des guillemets simples pour les résultats",
 		MsgHelpOutputFD:       "écrire le résultat dans le descripteur de fichier N",
@@ -538,6 +544,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "チェックリストの結果を 1 行ずつ表示",
 		MsgHelpOutputSep:      "結果項目を区切る文字列",
 		MsgHelpSeparateWidget: "連結されたダイアログを区切る文字列",
+		MsgHelpAndWidget:      "キャンセル/いいえの後も次のダイアログを実行 (Esc では停止)",
 		MsgHelpQuoted:         "必要に応じて文字列結果を引用符で囲む",
 		MsgHelpSingleQuoted:   "結果に単一引用符を使う",
 		MsgHelpOutputFD:       "結果をファイル記述子 N に書き込む",
@@ -611,6 +618,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "每行输出一个复选列表结果",
 		MsgHelpOutputSep:      "分隔结果项的字符串",
 		MsgHelpSeparateWidget: "分隔链式对话框的字符串",
+		MsgHelpAndWidget:      "即使选择取消/否也运行下一个对话框（Esc 仍会停止）",
 		MsgHelpQuoted:         "必要时为字符串结果加引号",
 		MsgHelpSingleQuoted:   "对结果使用单引号",
 		MsgHelpOutputFD:       "将结果写入文件描述符 N",
@@ -684,6 +692,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpSeparateOutput: "每行輸出一個勾選清單結果",
 		MsgHelpOutputSep:      "分隔結果項目的字串",
 		MsgHelpSeparateWidget: "分隔串接對話框的字串",
+		MsgHelpAndWidget:      "即使選擇取消/否也執行下一個對話框（Esc 仍會停止）",
 		MsgHelpQuoted:         "必要時為字串結果加上引號",
 		MsgHelpSingleQuoted:   "對結果使用單引號",
 		MsgHelpOutputFD:       "將結果寫入檔案描述元 N",

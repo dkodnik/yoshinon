@@ -224,7 +224,9 @@ func read_lines(path string) []string {
 	return lines
 }
 
-func Textbox(m Textbox_config) {
+// RunTextbox shows the file viewer and returns its dialog exit status
+// (0 OK, 255 Esc/timeout).
+func RunTextbox(m Textbox_config) int {
 	file = m.File
 	height = m.Height
 	width = m.Width
@@ -261,6 +263,13 @@ func Textbox(m Textbox_config) {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return 255
+	}
+	return 0
+}
+
+func Textbox(m Textbox_config) {
+	if code := RunTextbox(m); code != 0 {
+		os.Exit(code)
 	}
 }

@@ -3,9 +3,8 @@
 // Package runner owns box dispatch and plan execution.
 //
 // An invocation is one box with its parsed common options and positional
-// arguments.  A plan is an ordered list of invocations; today every command
-// line produces a plan with a single invocation, which is the foundation for
-// dialog-style widget chaining.
+// arguments.  A plan is an ordered list of invocations parsed from a chained
+// command line; a single-box command line produces a plan of one.
 package runner
 
 import (
@@ -99,9 +98,10 @@ func (e *NotBoxError) Error() string {
 // Invocation is one box with its parsed options.  The result is buffered until
 // the whole plan has run so that results can be written in plan order.
 type Invocation struct {
-	Box     Box
-	Options dialogopt.Options
-	Args    []string
+	Box       Box
+	Options   dialogopt.Options
+	Args      []string
+	AndWidget bool // preceded by --and-widget
 
 	result   string
 	exitCode int
@@ -166,14 +166,140 @@ func RunArgs(box Box, args []string, defaults dialogopt.Options) (Outcome, error
 	return Execute(inv), nil
 }
 
-// BuildPlan turns a command line into a plan.  Stage 3.1 always produces a
-// plan with one invocation; later stages add chained invocations here.
+// BuildPlan parses a command line into an ordered chain of invocations.
+//
+// A box option starts a new invocation; --and-widget marks the next
+// invocation.  Common options before or after a box (up to its positional
+// arguments) apply only to that box; dialog resets them per widget, so the
+// defaults are applied afresh to every invocation.  Like a single-box command,
+// options that follow the positional arguments are data unless they are
+// followed by another box or --and-widget.
 func BuildPlan(args []string, defaults dialogopt.Options) (Plan, error) {
-	inv, err := ParseInvocation(args, defaults)
-	if err != nil {
-		return Plan{}, err
+	if len(args) == 0 {
+		return Plan{}, &NotBoxError{}
 	}
-	return Plan{Invocations: []Invocation{inv}}, nil
+	var plan Plan
+	i := 0
+	pendingAnd := false
+	for i < len(args) {
+		opts := defaults
+		if opts.OutputFD == 0 {
+			opts.OutputFD = 1
+		}
+		var box Box
+		found := false
+		for i < len(args) {
+			if args[i] == "--and-widget" {
+				pendingAnd = true
+				i++
+				continue
+			}
+			if b, ok := ParseBox(args[i]); ok {
+				box = b
+				found = true
+				i++
+				break
+			}
+			next, handled, err := dialogopt.Consume(args, i, &opts)
+			if err != nil {
+				return Plan{}, err
+			}
+			if !handled {
+				return Plan{}, &NotBoxError{Name: args[i]}
+			}
+			i = next
+		}
+		if !found {
+			return Plan{}, &NotBoxError{}
+		}
+		// Common options immediately after the box token.
+		escaped := false
+		for i < len(args) {
+			if args[i] == "--and-widget" {
+				break
+			}
+			if args[i] == "--" {
+				escaped = true
+				i++
+				break
+			}
+			next, handled, err := dialogopt.Consume(args, i, &opts)
+			if err != nil {
+				return Plan{}, err
+			}
+			if !handled {
+				break
+			}
+			i = next
+		}
+		var pos []string
+		if escaped {
+			// "--" ends option parsing: the rest belongs to this widget.
+			pos = append(pos, args[i:]...)
+			i = len(args)
+		} else {
+			for i < len(args) {
+				if args[i] == "--and-widget" {
+					break
+				}
+				if positionalComplete(box, len(pos)) && startsNextWidget(args, i, defaults) {
+					break
+				}
+				pos = append(pos, args[i])
+				i++
+			}
+		}
+		plan.Invocations = append(plan.Invocations, Invocation{
+			Box:       box,
+			Options:   opts,
+			Args:      pos,
+			AndWidget: pendingAnd,
+		})
+		pendingAnd = false
+	}
+	return plan, nil
+}
+
+// minPositional returns how many positional arguments a box needs before a
+// following box option can start the next widget.
+func minPositional(box Box) int {
+	switch box {
+	case BoxProgressbox:
+		return 2
+	case BoxMenu, BoxChecklist, BoxRadiolist, BoxForm, BoxPause:
+		return 4
+	default:
+		return 3
+	}
+}
+
+func positionalComplete(box Box, count int) bool {
+	return count >= minPositional(box)
+}
+
+// startsNextWidget reports whether args[i] begins another invocation: either a
+// box option/--and-widget directly, or a run of common options that is followed
+// by a box option.  A common option that is not followed by a box stays part of
+// the current positional data, preserving single-box behavior.
+func startsNextWidget(args []string, i int, defaults dialogopt.Options) bool {
+	opts := defaults
+	if opts.OutputFD == 0 {
+		opts.OutputFD = 1
+	}
+	for i < len(args) {
+		if args[i] == "--and-widget" {
+			return true
+		}
+		if _, ok := ParseBox(args[i]); ok {
+			return true
+		}
+		next, handled, err := dialogopt.Consume(args, i, &opts)
+		if err != nil || !handled {
+			return false
+		}
+		i = next
+	}
+	return false
 }
 
 // DefaultBoxes returns the production implementations of every box.
@@ -219,14 +345,30 @@ func NewExecutor() *Executor {
 	return &Executor{Boxes: DefaultBoxes(), Write: result.Write}
 }
 
-// Run executes every invocation in order, then writes the non-empty results in
-// the same order.  The exit status is the status of the last invocation.
+// Run executes the invocations in order, stopping according to the chaining
+// rules: Esc/Ctrl+C (255) always stops, a non-zero status stops unless the next
+// invocation was forced with --and-widget, and zero continues.  Non-empty
+// results of the invocations that ran are then written in plan order.  The exit
+// status is the status of the last invocation that ran.
 func (e *Executor) Run(plan Plan) (int, error) {
 	if len(plan.Invocations) == 0 {
 		return 0, nil
 	}
+	ran := 0
+	lastCode := 0
 	for i := range plan.Invocations {
 		inv := &plan.Invocations[i]
+		inv.result = ""
+		inv.exitCode = 0
+		if i > 0 {
+			prev := plan.Invocations[i-1].exitCode
+			if prev == 255 {
+				break
+			}
+			if prev != 0 && !inv.AndWidget {
+				break
+			}
+		}
 		fn := e.Boxes[inv.Box]
 		if fn == nil {
 			return 0, fmt.Errorf("no runner for %s", inv.Box)
@@ -234,8 +376,10 @@ func (e *Executor) Run(plan Plan) (int, error) {
 		out := fn(*inv)
 		inv.result = out.Result
 		inv.exitCode = out.ExitCode
+		lastCode = out.ExitCode
+		ran++
 	}
-	for i := range plan.Invocations {
+	for i := 0; i < ran; i++ {
 		inv := &plan.Invocations[i]
 		if inv.result == "" {
 			continue
@@ -247,5 +391,5 @@ func (e *Executor) Run(plan Plan) (int, error) {
 			return 0, err
 		}
 	}
-	return plan.Invocations[len(plan.Invocations)-1].exitCode, nil
+	return lastCode, nil
 }

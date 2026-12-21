@@ -202,7 +202,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Passwordbox(m Passwordbox_config) string {
+// RunPasswordbox shows the password box and returns its value with the dialog
+// exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunPasswordbox(m Passwordbox_config) (string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -244,10 +246,18 @@ func Passwordbox(m Passwordbox_config) string {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return "", 255
 	}
 	if r.(model).yesno == 3 {
-		os.Exit(1)
+		return "", 1
 	}
-	return r.(model).textInput.Value()
+	return r.(model).textInput.Value(), 0
+}
+
+func Passwordbox(m Passwordbox_config) string {
+	value, code := RunPasswordbox(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

@@ -81,6 +81,7 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--separate-output", i18n.T(i18n.MsgHelpSeparateOutput))
 	fmt.Printf("  %-26s %s\n", "--output-separator <str>", i18n.T(i18n.MsgHelpOutputSep))
 	fmt.Printf("  %-26s %s\n", "--separate-widget <str>", i18n.T(i18n.MsgHelpSeparateWidget))
+	fmt.Printf("  %-26s %s\n", "--and-widget", i18n.T(i18n.MsgHelpAndWidget))
 	fmt.Printf("  %-26s %s\n", "--quoted", i18n.T(i18n.MsgHelpQuoted))
 	fmt.Printf("  %-26s %s\n", "--single-quoted", i18n.T(i18n.MsgHelpSingleQuoted))
 	fmt.Printf("  %-26s %s\n", "--output-fd <n>", i18n.T(i18n.MsgHelpOutputFD))

@@ -265,7 +265,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Menu(m Menu_config) string {
+// RunMenu shows the menu and returns the chosen tag with the dialog exit
+// status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunMenu(m Menu_config) (string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -337,10 +339,18 @@ func Menu(m Menu_config) string {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return "", 255
 	}
 	if r.(model).yesno == 3 {
-		os.Exit(1)
+		return "", 1
 	}
-	return r.(model).chosen
+	return r.(model).chosen, 0
+}
+
+func Menu(m Menu_config) string {
+	value, code := RunMenu(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

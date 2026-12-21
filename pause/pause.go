@@ -156,7 +156,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Pause(m Pause_config) {
+// RunPause shows the countdown and returns its dialog exit status
+// (0 finished/OK, 1 Cancel, 255 Esc).
+func RunPause(m Pause_config) int {
 	height = m.Height
 	width = m.Width
 	message = m.Message
@@ -207,6 +209,13 @@ func Pause(m Pause_config) {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		os.Exit(res.cancelCode)
+		return res.cancelCode
+	}
+	return 0
+}
+
+func Pause(m Pause_config) {
+	if code := RunPause(m); code != 0 {
+		os.Exit(code)
 	}
 }

@@ -4,6 +4,7 @@ package runner
 import (
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -103,6 +104,88 @@ func TestBuildPlanStopsOptionsAtFirstPositional(t *testing.T) {
 	}
 }
 
+func TestBuildPlanAndWidgetChain(t *testing.T) {
+	defaults := dialogopt.Options{Border: "thin", Bgcolor: "theme-bg"}
+	plan, err := BuildPlan([]string{
+		"--msgbox", "--title", "First", "--border", "double", "hello", "8", "40",
+		"--and-widget", "--title", "Second", "--defaultno", "--yesno", "continue?", "8", "40",
+	}, defaults)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if len(plan.Invocations) != 2 {
+		t.Fatalf("len(Invocations) = %d, want 2", len(plan.Invocations))
+	}
+	first := plan.Invocations[0]
+	if first.Box != BoxMsgbox || first.AndWidget {
+		t.Errorf("first = %+v, want msgbox without --and-widget", first)
+	}
+	if first.Options.Title != "First" || first.Options.Border != "double" || first.Options.Bgcolor != "theme-bg" {
+		t.Errorf("first options = %+v", first.Options)
+	}
+	if !reflect.DeepEqual(first.Args, []string{"hello", "8", "40"}) {
+		t.Errorf("first args = %q", first.Args)
+	}
+	second := plan.Invocations[1]
+	if second.Box != BoxYesno || !second.AndWidget {
+		t.Errorf("second = %+v, want forced yesno", second)
+	}
+	// Options must not leak from the first widget, and defaults must be
+	// applied afresh to the second.
+	if second.Options.Title != "Second" || second.Options.Border != "thin" || second.Options.Bgcolor != "theme-bg" {
+		t.Errorf("second options = %+v", second.Options)
+	}
+	if !second.Options.DefaultNo {
+		t.Error("second widget lost --defaultno")
+	}
+	if !reflect.DeepEqual(second.Args, []string{"continue?", "8", "40"}) {
+		t.Errorf("second args = %q", second.Args)
+	}
+}
+
+func TestBuildPlanAdjacentWidgetsAndOptionsBeforeBox(t *testing.T) {
+	plan, err := BuildPlan([]string{
+		"--title", "First", "--msgbox", "hello", "8", "40",
+		"--title", "Second", "--yesno", "continue?", "8", "40",
+	}, dialogopt.Options{})
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if len(plan.Invocations) != 2 {
+		t.Fatalf("len(Invocations) = %d, want 2", len(plan.Invocations))
+	}
+	if plan.Invocations[0].Options.Title != "First" {
+		t.Errorf("first title = %q, want First", plan.Invocations[0].Options.Title)
+	}
+	if plan.Invocations[1].Options.Title != "Second" {
+		t.Errorf("second title = %q, want Second", plan.Invocations[1].Options.Title)
+	}
+	if plan.Invocations[1].AndWidget {
+		t.Error("adjacent widget without --and-widget must not be forced")
+	}
+}
+
+func TestBuildPlanEscapeStopsChaining(t *testing.T) {
+	plan, err := BuildPlan([]string{"--msgbox", "--", "--yesno", "8", "40"}, dialogopt.Options{})
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if len(plan.Invocations) != 1 {
+		t.Fatalf("len(Invocations) = %d, want 1", len(plan.Invocations))
+	}
+	if !reflect.DeepEqual(plan.Invocations[0].Args, []string{"--yesno", "8", "40"}) {
+		t.Errorf("Args = %q", plan.Invocations[0].Args)
+	}
+}
+
+func TestBuildPlanTrailingAndWidgetError(t *testing.T) {
+	_, err := BuildPlan([]string{"--msgbox", "hello", "8", "40", "--and-widget"}, dialogopt.Options{})
+	var notBox *NotBoxError
+	if !errors.As(err, &notBox) {
+		t.Fatalf("err = %v, want NotBoxError", err)
+	}
+}
+
 func TestBuildPlanAlias(t *testing.T) {
 	plan, err := BuildPlan([]string{"--scrolltext", "file.txt", "10", "40"}, dialogopt.Options{})
 	if err != nil {
@@ -181,7 +264,8 @@ func TestExecutorRunsThenWritesInPlanOrder(t *testing.T) {
 	plan := Plan{Invocations: []Invocation{
 		{Box: BoxMsgbox, Options: dialogopt.Options{OutputFD: 1}},
 		{Box: BoxMenu, Options: dialogopt.Options{OutputFD: 7}},
-		{Box: BoxYesno, Options: dialogopt.Options{OutputFD: 1}},
+		// BoxMenu exits 3; --and-widget forces the next widget to run anyway.
+		{Box: BoxYesno, Options: dialogopt.Options{OutputFD: 1}, AndWidget: true},
 	}}
 	code, err := ex.Run(plan)
 	if err != nil {
@@ -278,5 +362,118 @@ func TestExecutorEmptyPlan(t *testing.T) {
 	code, err := ex.Run(Plan{})
 	if err != nil || code != 0 {
 		t.Errorf("Run(empty) = (%d, %v), want (0, nil)", code, err)
+	}
+}
+
+func runExecutorChain(t *testing.T, codes []int, andWidget []bool) (ran []int, writes []string, exitCode int) {
+	t.Helper()
+	boxes := map[Box]BoxFunc{}
+	for i, code := range codes {
+		box := Box(100 + i)
+		exitCode := code
+		boxes[box] = func(inv Invocation) Outcome {
+			index := int(inv.Box) - 100
+			ran = append(ran, index)
+			result := ""
+			if exitCode == 0 {
+				result = "box" + strconv.Itoa(index)
+			}
+			return Outcome{Result: result, ExitCode: exitCode}
+		}
+	}
+	plan := Plan{}
+	for i, code := range codes {
+		_ = code
+		inv := Invocation{Box: Box(100 + i), Options: dialogopt.Options{OutputFD: 1}}
+		if i > 0 && i < len(andWidget) {
+			inv.AndWidget = andWidget[i]
+		}
+		plan.Invocations = append(plan.Invocations, inv)
+	}
+	ex := &Executor{
+		Boxes: boxes,
+		Write: func(fd int, s string) error {
+			writes = append(writes, s)
+			return nil
+		},
+	}
+	code, err := ex.Run(plan)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	return ran, writes, code
+}
+
+func TestExecutorChainingRules(t *testing.T) {
+	tests := []struct {
+		name      string
+		codes     []int
+		andWidget []bool
+		wantRan   []int
+		wantWrite []string
+		wantCode  int
+	}{
+		{
+			name:      "zero continues adjacent widgets",
+			codes:     []int{0, 0, 0},
+			andWidget: []bool{false, false, false},
+			wantRan:   []int{0, 1, 2},
+			wantWrite: []string{"box0", "box1", "box2"},
+			wantCode:  0,
+		},
+		{
+			name:      "cancel stops adjacent chain",
+			codes:     []int{0, 1, 0},
+			andWidget: []bool{false, false, false},
+			wantRan:   []int{0, 1},
+			wantWrite: []string{"box0"},
+			wantCode:  1,
+		},
+		{
+			name:      "and-widget forces next after cancel",
+			codes:     []int{0, 1, 0},
+			andWidget: []bool{false, false, true},
+			wantRan:   []int{0, 1, 2},
+			wantWrite: []string{"box0", "box2"},
+			wantCode:  0,
+		},
+		{
+			name:      "forced widget can be the last status",
+			codes:     []int{0, 1},
+			andWidget: []bool{false, true},
+			wantRan:   []int{0, 1},
+			wantWrite: []string{"box0"},
+			wantCode:  1,
+		},
+		{
+			name:      "esc stops even with and-widget",
+			codes:     []int{0, 255, 0},
+			andWidget: []bool{false, true, true},
+			wantRan:   []int{0, 1},
+			wantWrite: []string{"box0"},
+			wantCode:  255,
+		},
+		{
+			name:      "esc first emits nothing",
+			codes:     []int{255, 0},
+			andWidget: []bool{false, true},
+			wantRan:   []int{0},
+			wantWrite: nil,
+			wantCode:  255,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ran, writes, code := runExecutorChain(t, test.codes, test.andWidget)
+			if !reflect.DeepEqual(ran, test.wantRan) {
+				t.Errorf("ran = %v, want %v", ran, test.wantRan)
+			}
+			if !reflect.DeepEqual(writes, test.wantWrite) {
+				t.Errorf("writes = %q, want %q", writes, test.wantWrite)
+			}
+			if code != test.wantCode {
+				t.Errorf("exit code = %d, want %d", code, test.wantCode)
+			}
+		})
 	}
 }

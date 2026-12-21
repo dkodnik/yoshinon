@@ -87,7 +87,7 @@ widget family or option.
   PTY tests pass unchanged; new unit tests for plan building and execution
   order.
 
-### Stage 3.2 — `--and-widget` chaining
+### Stage 3.2 — `--and-widget` chaining (complete)
 
 - Parse argv into a chain: a second box option starts the next widget; common
   options given before a box apply only to that box (dialog resets them per

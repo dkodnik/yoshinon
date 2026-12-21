@@ -76,7 +76,11 @@ func runPasswordbox(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	return Outcome{Result: result.New(common).String(passwordbox.Passwordbox(m))}
+	value, code := passwordbox.RunPasswordbox(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).String(value)}
 }
 
 func runInputbox(inv Invocation) Outcome {
@@ -98,7 +102,11 @@ func runInputbox(inv Invocation) Outcome {
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	return Outcome{Result: result.New(common).String(inputbox.Inputbox(m))}
+	value, code := inputbox.RunInputbox(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).String(value)}
 }
 
 func runMenu(inv Invocation) Outcome {
@@ -131,7 +139,11 @@ func runMenu(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Outcome{Result: result.New(common).String(menu.Menu(m))}
+	value, code := menu.RunMenu(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).String(value)}
 }
 
 func runRadiolist(inv Invocation) Outcome {
@@ -169,7 +181,11 @@ func runRadiolist(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Outcome{Result: result.New(common).String(radiolist.Radiolist(m))}
+	value, code := radiolist.RunRadiolist(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).String(value)}
 }
 
 func runChecklist(inv Invocation) Outcome {
@@ -207,7 +223,11 @@ func runChecklist(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	return Outcome{Result: result.New(common).Checklist(checklist.Checklist(m))}
+	values, code := checklist.RunChecklist(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).Checklist(values)}
 }
 
 func runMsgbox(inv Invocation) Outcome {
@@ -224,8 +244,7 @@ func runMsgbox(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	msgbox.Msgbox(m)
-	return Outcome{}
+	return Outcome{ExitCode: msgbox.RunMsgbox(m)}
 }
 
 func runInfobox(inv Invocation) Outcome {
@@ -263,8 +282,7 @@ func runTextbox(inv Invocation) Outcome {
 		m.Width = ToInt(rest[2])
 	}
 	m.Title = i18n.TextCtx(common.Title, "title")
-	textbox.Textbox(m)
-	return Outcome{}
+	return Outcome{ExitCode: textbox.RunTextbox(m)}
 }
 
 func runForm(inv Invocation) Outcome {
@@ -305,7 +323,11 @@ func runForm(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
 	}
-	return Outcome{Result: result.New(common).Values(form.Form(m))}
+	values, code := form.RunForm(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).Values(values)}
 }
 
 func runFselect(inv Invocation) Outcome {
@@ -331,7 +353,11 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Title = i18n.TextCtx(common.Title, "title")
-	return Outcome{Result: result.New(common).String(fselect.Fselect(m))}
+	value, code := fselect.RunFselect(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: result.New(common).String(value)}
 }
 
 func runCalendar(inv Invocation) Outcome {
@@ -359,7 +385,11 @@ func runCalendar(inv Invocation) Outcome {
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	return Outcome{Result: calendar.Calendar(m)}
+	value, code := calendar.RunCalendar(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: value}
 }
 
 func runTimebox(inv Invocation) Outcome {
@@ -388,7 +418,11 @@ func runTimebox(inv Invocation) Outcome {
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	return Outcome{Result: timebox.Timebox(m)}
+	value, code := timebox.RunTimebox(m)
+	if code != 0 {
+		return Outcome{ExitCode: code}
+	}
+	return Outcome{Result: value}
 }
 
 func runPause(inv Invocation) Outcome {
@@ -407,8 +441,7 @@ func runPause(inv Invocation) Outcome {
 	m.Seconds = ToInt(rest[3])
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
-	pause.Pause(m)
-	return Outcome{}
+	return Outcome{ExitCode: pause.RunPause(m)}
 }
 
 func runProgressbox(inv Invocation) Outcome {

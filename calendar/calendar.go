@@ -299,7 +299,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Calendar(m Calendar_config) string {
+// RunCalendar shows the calendar and returns the formatted date with the
+// dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunCalendar(m Calendar_config) (string, int) {
 	now := time.Now()
 	year := m.Year
 	if year <= 0 {
@@ -367,7 +369,7 @@ func Calendar(m Calendar_config) string {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		os.Exit(res.cancelCode)
+		return "", res.cancelCode
 	}
 	out := ""
 	if date_format != "" {
@@ -376,5 +378,13 @@ func Calendar(m Calendar_config) string {
 	if out == "" {
 		out = fmt.Sprintf("%02d/%02d/%d", res.date.Day(), int(res.date.Month()), res.date.Year())
 	}
-	return out
+	return out, 0
+}
+
+func Calendar(m Calendar_config) string {
+	value, code := RunCalendar(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

@@ -123,7 +123,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Msgbox(m Msgbox_config) {
+// RunMsgbox shows the message box and returns its dialog exit status
+// (0 OK, 255 Esc/timeout).
+func RunMsgbox(m Msgbox_config) int {
 	height = m.Height
 	width = m.Width
 	message = m.Message
@@ -160,7 +162,14 @@ func Msgbox(m Msgbox_config) {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return 255
+	}
+	return 0
+}
+
+func Msgbox(m Msgbox_config) {
+	if code := RunMsgbox(m); code != 0 {
+		os.Exit(code)
 	}
 }
 
