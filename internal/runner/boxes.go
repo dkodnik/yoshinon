@@ -1,0 +1,452 @@
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"strconv"
+	"strings"
+
+	"yoshinon/calendar"
+	"yoshinon/checklist"
+	yoshinonerror "yoshinon/error"
+	"yoshinon/form"
+	"yoshinon/fselect"
+	"yoshinon/gauge"
+	i18n "yoshinon/i18n"
+	"yoshinon/inputbox"
+	"yoshinon/internal/result"
+	"yoshinon/menu"
+	"yoshinon/msgbox"
+	"yoshinon/passwordbox"
+	"yoshinon/pause"
+	"yoshinon/progressbox"
+	"yoshinon/radiolist"
+	"yoshinon/textbox"
+	"yoshinon/timebox"
+	"yoshinon/yesno"
+)
+
+// ToInt parses a decimal argument and exits with a localized error when the
+// value is not a number.
+func ToInt(s string) int {
+	i, err := strconv.Atoi(s)
+	if err != nil {
+		yoshinonerror.Error(i18n.Tf(i18n.MsgInvalidNum, s))
+	}
+	return i
+}
+
+// NeedArgs exits with a friendly error if fewer than n arguments are left.
+func NeedArgs(args []string, i int, n int) {
+	if len(args)-i < n {
+		yoshinonerror.Error(i18n.T(i18n.MsgMissingArgs))
+	}
+}
+
+func runGauge(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := gauge.Gauge_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	gauge.Gauge(m)
+	return Outcome{}
+}
+
+func runPasswordbox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := passwordbox.Passwordbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		MaxInput: common.MaxInput, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{Result: result.New(common).String(passwordbox.Passwordbox(m))}
+}
+
+func runInputbox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := inputbox.Inputbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		MaxInput: common.MaxInput, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	if len(rest) > 3 {
+		m.Init = rest[3]
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{Result: result.New(common).String(inputbox.Inputbox(m))}
+}
+
+func runMenu(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 4)
+	m := menu.Menu_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Listheight = ToInt(rest[3])
+	list := rest[4:]
+	if len(list)%2 != 0 {
+		yoshinonerror.Error(i18n.T(i18n.MsgMenuBroken))
+	}
+	m.Items = make([]string, len(list)/2)
+	m.Tags = make([]string, len(list)/2)
+	for j := 0; j < len(list); j += 2 {
+		m.Tags[j/2] = list[j]
+		m.Items[j/2] = list[j+1]
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+	}
+	return Outcome{Result: result.New(common).String(menu.Menu(m))}
+}
+
+func runRadiolist(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 4)
+	m := radiolist.Radiolist_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Listheight = ToInt(rest[3])
+	list := rest[4:]
+	if len(list)%3 != 0 {
+		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
+	}
+	m.Items = make([]string, len(list)/3)
+	m.Tags = make([]string, len(list)/3)
+	m.Status = make([]int, len(list)/3)
+	for j := 0; j < len(list); j += 3 {
+		k := j / 3
+		m.Tags[k] = list[j]
+		m.Items[k] = list[j+1]
+		if strings.EqualFold(list[j+2], "ON") {
+			m.Status[k] = 1
+		}
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+	}
+	return Outcome{Result: result.New(common).String(radiolist.Radiolist(m))}
+}
+
+func runChecklist(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 4)
+	m := checklist.Checklist_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Listheight = ToInt(rest[3])
+	list := rest[4:]
+	if len(list)%3 != 0 {
+		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
+	}
+	m.Items = make([]string, len(list)/3)
+	m.Tags = make([]string, len(list)/3)
+	m.Status = make([]int, len(list)/3)
+	for j := 0; j < len(list); j += 3 {
+		k := j / 3
+		m.Tags[k] = list[j]
+		m.Items[k] = list[j+1]
+		if strings.EqualFold(list[j+2], "ON") {
+			m.Status[k] = 1
+		}
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	for j := range m.Items {
+		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+	}
+	return Outcome{Result: result.New(common).Checklist(checklist.Checklist(m))}
+}
+
+func runMsgbox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := msgbox.Msgbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	msgbox.Msgbox(m)
+	return Outcome{}
+}
+
+func runInfobox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := msgbox.Msgbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	msgbox.Infobox(m)
+	return Outcome{}
+}
+
+func runTextbox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := textbox.Textbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, Timeout: common.Timeout,
+	}
+	m.File = rest[0]
+	if len(rest) > 1 {
+		m.Height = ToInt(rest[1])
+	}
+	if len(rest) > 2 {
+		m.Width = ToInt(rest[2])
+	}
+	m.Title = i18n.TextCtx(common.Title, "title")
+	textbox.Textbox(m)
+	return Outcome{}
+}
+
+func runForm(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 4)
+	m := form.Form_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.FormHeight = ToInt(rest[3])
+	fields := rest[4:]
+	if len(fields)%8 != 0 {
+		yoshinonerror.Error(i18n.T(i18n.MsgFormBroken))
+	}
+	m.Items = make([]form.FormItem, len(fields)/8)
+	for j := 0; j < len(fields); j += 8 {
+		item := form.FormItem{
+			Label:    fields[j],
+			LabelY:   ToInt(fields[j+1]),
+			LabelX:   ToInt(fields[j+2]),
+			Value:    fields[j+3],
+			ItemY:    ToInt(fields[j+4]),
+			ItemX:    ToInt(fields[j+5]),
+			FieldLen: ToInt(fields[j+6]),
+			InputLen: ToInt(fields[j+7]),
+		}
+		m.Items[j/8] = item
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	for j := range m.Items {
+		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
+	}
+	return Outcome{Result: result.New(common).Values(form.Form(m))}
+}
+
+func runFselect(inv Invocation) Outcome {
+	return runFileSelect(inv, false)
+}
+
+func runDselect(inv Invocation) Outcome {
+	return runFileSelect(inv, true)
+}
+
+func runFileSelect(inv Invocation, dselect bool) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := fselect.Fselect_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, Dselect: dselect,
+	}
+	m.Path = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{Result: result.New(common).String(fselect.Fselect(m))}
+}
+
+func runCalendar(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := calendar.Calendar_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, DateFormat: common.DateFormat,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	if len(rest) > 3 {
+		m.Day = ToInt(rest[3])
+	}
+	if len(rest) > 4 {
+		m.Month = ToInt(rest[4])
+	}
+	if len(rest) > 5 {
+		m.Year = ToInt(rest[5])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{Result: calendar.Calendar(m)}
+}
+
+func runTimebox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := timebox.Timebox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		Timeout: common.Timeout, TimeFormat: common.TimeFormat,
+		Hour: -1, Minute: -1, Second: -1,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	if len(rest) > 3 {
+		m.Hour = ToInt(rest[3])
+	}
+	if len(rest) > 4 {
+		m.Minute = ToInt(rest[4])
+	}
+	if len(rest) > 5 {
+		m.Second = ToInt(rest[5])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{Result: timebox.Timebox(m)}
+}
+
+func runPause(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 4)
+	m := pause.Pause_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Seconds = ToInt(rest[3])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	pause.Pause(m)
+	return Outcome{}
+}
+
+func runProgressbox(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 2)
+	m := progressbox.Progressbox_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+	}
+	if len(rest) >= 3 {
+		m.Message = rest[0]
+		m.Height = ToInt(rest[1])
+		m.Width = ToInt(rest[2])
+	} else {
+		m.Height = ToInt(rest[0])
+		m.Width = ToInt(rest[1])
+	}
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	progressbox.Progressbox(m)
+	return Outcome{}
+}
+
+func runYesno(inv Invocation) Outcome {
+	common := inv.Options
+	rest := inv.Args
+	NeedArgs(rest, 0, 3)
+	m := yesno.Yesno_config{
+		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		YesLabel: common.YesLabel, NoLabel: common.NoLabel,
+		DefaultNo: common.DefaultNo, Timeout: common.Timeout,
+	}
+	m.Message = rest[0]
+	m.Height = ToInt(rest[1])
+	m.Width = ToInt(rest[2])
+	m.Message = i18n.TextCtx(m.Message, "message")
+	m.Title = i18n.TextCtx(common.Title, "title")
+	return Outcome{ExitCode: yesno.Yesno(m)}
+}

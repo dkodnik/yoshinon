@@ -76,7 +76,7 @@ on 3.1; 3.5 builds on 3.4; 3.7–3.8 build on 3.6; 3.10 builds on 3.4 and 3.6;
 3.19 goes last. Every other substage is independent and only touches its own
 widget family or option.
 
-### Stage 3.1 — Chaining engine refactor (no CLI change)
+### Stage 3.1 — Chaining engine refactor (no CLI change) (complete)
 
 - Move per-box dispatch out of `main()` into an internal `runner` package: an
   invocation is one box with its parsed options, and a plan is an ordered list

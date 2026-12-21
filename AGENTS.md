@@ -303,6 +303,17 @@ expiry acts like Esc/Cancel and exits with status `255`; `0` disables it.
 `--separate-widget` is accepted for compatibility but has no effect across
 separate yoshinon invocations.
 
+### Internals: runner and plans
+
+Per-box dispatch and plan execution live in `internal/runner`, not `main.go`.
+`BuildPlan` parses an argument list into an ordered `Plan` of `Invocation`s;
+each invocation owns its box type, parsed common options, positional arguments
+and result buffer. `Executor.Run` executes invocations in order, then writes
+non-empty results to their `output_fd` in the same order and returns the exit
+status of the last invocation. Today every command line becomes a plan with one
+invocation, so behavior is unchanged. New box or chaining options belong in
+`internal/runner`, with unit tests for plan building and execution order.
+
 ## 5. Verify the installation
 
 Non-blocking checks:
