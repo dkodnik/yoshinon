@@ -232,6 +232,13 @@ uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in
 [`ROADMAP.md`](ROADMAP.md).
 
 ## Contributing
+Box dispatch and plan execution live in `internal/runner`. An `Invocation` is
+one box with its parsed common options and positional arguments; a `Plan` is
+an ordered list of invocations, and the `Executor` runs them in order, buffering
+each invocation's result and writing non-empty results to their `output_fd` in
+plan order. The current CLI builds a single-invocation plan, which is the
+foundation for dialog-style widget chaining in later roadmap substages.
+
 Contributions are welcome.
 Project repository: <https://github.com/dkodnik/yoshinon>. Issues:
 <https://github.com/dkodnik/yoshinon/issues>. Pull requests:
