@@ -50,6 +50,8 @@ var (
 	border       string
 	yes_label    string
 	no_label     string
+	extra_label  string
+	extra_button bool
 	timeout_secs int
 	bgcolor      = "\033[1;48;2;100;149;237m"
 	cursorcolor  = "\033[1;48;2;152;245;225m"
@@ -67,6 +69,8 @@ type Yesno_config struct {
 	Border      string
 	YesLabel    string
 	NoLabel     string
+	ExtraButton bool
+	ExtraLabel  string
 	DefaultNo   bool
 	Timeout     int
 }
@@ -75,6 +79,44 @@ type model struct {
 	status     int
 	cancelled  bool
 	timeoutSeq int
+}
+
+func buttonCount() int {
+	if extra_button {
+		return 3
+	}
+	return 2
+}
+
+func buttonLabels() []string {
+	if extra_button {
+		return []string{
+			i18n.Label(yes_label, i18n.MsgYes),
+			i18n.Label(extra_label, i18n.MsgExtra),
+			i18n.Label(no_label, i18n.MsgNo),
+		}
+	}
+	return []string{
+		i18n.Label(yes_label, i18n.MsgYes),
+		i18n.Label(no_label, i18n.MsgNo),
+	}
+}
+
+func (m model) exitCode() int {
+	if extra_button {
+		switch ClampButtonIndex(m.status, 3) {
+		case 0:
+			return 0
+		case 1:
+			return 3
+		default:
+			return 1
+		}
+	}
+	if ClampButtonIndex(m.status, 2) == 0 {
+		return 0
+	}
+	return 1
 }
 
 func (m model) Init() tea.Cmd {
@@ -96,20 +138,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
-		case "left":
-			if m.status > 0 {
-				m.status = 0
-			}
-		case "right":
-			if m.status < 1 {
-				m.status = 1
-			}
-		case "tab":
-			if m.status > 0 {
-				m.status = 0
-			} else {
-				m.status = 1
-			}
+		case "tab", "shift+tab", "left", "right", "up", "down":
+			m.status, _ = MoveButtonFocus(m.status, buttonCount(), msg.String())
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
@@ -136,11 +166,8 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := []string{i18n.Label(yes_label, i18n.MsgYes), i18n.Label(no_label, i18n.MsgNo)}
-	active := 0
-	if m.status != 0 {
-		active = 1
-	}
+	labels := buttonLabels()
+	active := ClampButtonIndex(m.status, len(labels))
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
@@ -165,6 +192,8 @@ func Yesno(m Yesno_config) int {
 	title = m.Title
 	yes_label = m.YesLabel
 	no_label = m.NoLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -181,7 +210,7 @@ func Yesno(m Yesno_config) int {
 	}
 	start := 0
 	if m.DefaultNo {
-		start = 1
+		start = buttonCount() - 1
 	}
 	p := NewProgram(model{status: start})
 	r, _ := p.Run()
@@ -189,5 +218,5 @@ func Yesno(m Yesno_config) int {
 	if r.(model).cancelled {
 		return 255
 	}
-	return r.(model).status
+	return r.(model).exitCode()
 }

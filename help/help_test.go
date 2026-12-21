@@ -24,6 +24,7 @@ func TestHelpEnglish(t *testing.T) {
 		"--bgcolor", "--boxcolor", "--cursorcolor", "--border", "--title",
 		"--theme", "--lang", "--list-themes", "--list-langs", "--help", "--version",
 		"--ok-label", "--cancel-label", "--yes-label", "--no-label",
+		"--extra-button", "--extra-label",
 		"--defaultno", "--no-cancel", "--default-item", "--max-input",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",

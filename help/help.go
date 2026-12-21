@@ -71,6 +71,8 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--cancel-label <label>", i18n.T(i18n.MsgHelpCancelLabel))
 	fmt.Printf("  %-26s %s\n", "--yes-label <label>", i18n.T(i18n.MsgHelpYesLabel))
 	fmt.Printf("  %-26s %s\n", "--no-label <label>", i18n.T(i18n.MsgHelpNoLabel))
+	fmt.Printf("  %-26s %s\n", "--extra-button", i18n.T(i18n.MsgHelpExtraButton))
+	fmt.Printf("  %-26s %s\n", "--extra-label <label>", i18n.T(i18n.MsgHelpExtraLabel))
 	fmt.Printf("  %-26s %s\n", "--defaultno", i18n.T(i18n.MsgHelpDefaultNo))
 	fmt.Printf("  %-26s %s\n", "--no-cancel", i18n.T(i18n.MsgHelpNoCancel))
 	fmt.Printf("  %-26s %s\n", "--default-item <tag>", i18n.T(i18n.MsgHelpDefaultItem))

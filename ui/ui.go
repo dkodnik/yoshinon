@@ -119,6 +119,44 @@ func TimeoutCmd(seconds, seq int) tea.Cmd {
 	})
 }
 
+// ClampButtonIndex clamps a button index to the valid range [0, count-1].
+func ClampButtonIndex(index, count int) int {
+	if count <= 0 || index < 0 {
+		return 0
+	}
+	if index >= count {
+		return count - 1
+	}
+	return index
+}
+
+// MoveButtonFocus updates the focused button index for a key.  Tab and
+// Shift+Tab wrap around the row; the arrow keys stop at the first/last
+// button.  ok reports whether key was a focus-navigation key.
+func MoveButtonFocus(active, count int, key string) (index int, ok bool) {
+	if count <= 0 {
+		return 0, false
+	}
+	active = ClampButtonIndex(active, count)
+	switch key {
+	case "tab":
+		return (active + 1) % count, true
+	case "shift+tab":
+		return (active - 1 + count) % count, true
+	case "left", "up":
+		if active > 0 {
+			active--
+		}
+		return active, true
+	case "right", "down":
+		if active < count-1 {
+			active++
+		}
+		return active, true
+	}
+	return active, false
+}
+
 // RenderButtons lays out a row of already-bracketed button labels inside the
 // box.  active is the index of the selected button, or a negative value when
 // no button is focused (the content area is active).
@@ -147,10 +185,17 @@ func RenderButtons(width int, labels []string, active int, boxcolor, cursorcolor
 		draw(&b, 0, labels[0])
 		return b.String()
 	}
+	gaps := len(labels) - 1
+	baseGap := gap / gaps
+	extraGap := gap % gaps
 	var b strings.Builder
 	for i, label := range labels {
 		if i > 0 {
-			b.WriteString(strings.Repeat(" ", gap))
+			gapWidth := baseGap
+			if i-1 < extraGap {
+				gapWidth++
+			}
+			b.WriteString(strings.Repeat(" ", gapWidth))
 		}
 		draw(&b, i, label)
 	}

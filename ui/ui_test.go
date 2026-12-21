@@ -265,6 +265,95 @@ func TestClip(t *testing.T) {
 	}
 }
 
+func TestMoveButtonFocus(t *testing.T) {
+	tests := []struct {
+		name   string
+		active int
+		count  int
+		key    string
+		want   int
+		ok     bool
+	}{
+		{"tab forward", 0, 3, "tab", 1, true},
+		{"tab wraps", 2, 3, "tab", 0, true},
+		{"shift+tab backward", 2, 3, "shift+tab", 1, true},
+		{"shift+tab wraps", 0, 3, "shift+tab", 2, true},
+		{"right", 1, 3, "right", 2, true},
+		{"right clamps", 2, 3, "right", 2, true},
+		{"left", 1, 3, "left", 0, true},
+		{"left clamps", 0, 3, "left", 0, true},
+		{"down", 0, 3, "down", 1, true},
+		{"up clamps", 0, 3, "up", 0, true},
+		{"other key", 1, 3, "x", 1, false},
+		{"single button", 0, 1, "tab", 0, true},
+		{"no buttons", 0, 0, "tab", 0, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := MoveButtonFocus(test.active, test.count, test.key)
+			if got != test.want || ok != test.ok {
+				t.Errorf("MoveButtonFocus(%d, %d, %q) = (%d, %v), want (%d, %v)",
+					test.active, test.count, test.key, got, ok, test.want, test.ok)
+			}
+		})
+	}
+}
+
+func TestRenderButtonsLayouts(t *testing.T) {
+	tests := []struct {
+		name   string
+		width  int
+		labels []string
+		active int
+		want   string
+	}{
+		{
+			name:   "single centered",
+			width:  40,
+			labels: []string{"<OK>"},
+			active: 0,
+			want:   strings.Repeat(" ", 17) + "C<OK>\033[0mB",
+		},
+		{
+			name:   "two buttons pixel-identical",
+			width:  40,
+			labels: []string{"<Yes>", "<No>"},
+			active: 0,
+			want:   "C<Yes>\033[0mB" + strings.Repeat(" ", 29) + "B<No>",
+		},
+		{
+			name:   "two buttons second active",
+			width:  40,
+			labels: []string{"<Yes>", "<No>"},
+			active: 1,
+			want:   "B<Yes>" + strings.Repeat(" ", 29) + "C<No>\033[0mB",
+		},
+		{
+			name:   "three buttons",
+			width:  40,
+			labels: []string{"<Yes>", "<Extra>", "<No>"},
+			active: 1,
+			want:   "B<Yes>" + strings.Repeat(" ", 11) + "C<Extra>\033[0mB" + strings.Repeat(" ", 11) + "B<No>",
+		},
+		{
+			name:   "four buttons uneven gap",
+			width:  40,
+			labels: []string{"<A>", "<B>", "<C>", "<D>"},
+			active: 0,
+			want: "C<A>\033[0mB" + strings.Repeat(" ", 9) + "B<B>" +
+				strings.Repeat(" ", 9) + "B<C>" + strings.Repeat(" ", 8) + "B<D>",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := RenderButtons(test.width, test.labels, test.active, "B", "C")
+			if got != test.want {
+				t.Errorf("RenderButtons = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 type noopModel struct{}
 
 func (noopModel) Init() tea.Cmd                         { return nil }

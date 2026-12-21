@@ -29,6 +29,8 @@ type Options struct {
 	CancelLabel string
 	YesLabel    string
 	NoLabel     string
+	ExtraButton bool
+	ExtraLabel  string
 	DefaultNo   bool
 	NoCancel    bool
 
@@ -181,6 +183,16 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.NoLabel = value
+		return next + 1, true, nil
+	case "--extra-button":
+		opts.ExtraButton = true
+		return i + 1, true, nil
+	case "--extra-label":
+		value, next, err := optionValue(args, i, "--extra-label")
+		if err != nil {
+			return i, true, err
+		}
+		opts.ExtraLabel = value
 		return next + 1, true, nil
 	case "--scrolltext", "--scrollbar":
 		// Accepted for compatibility with dialog/whiptail; textbox

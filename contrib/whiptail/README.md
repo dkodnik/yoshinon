@@ -21,7 +21,8 @@ output conventions of the original tools.
 - `--defaultno`, `--no-cancel` (`--nocancel`), custom button labels
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
-  `--default-item`, `--max-input`, `--timeout` and `--separate-output`,
+  `--extra-button`/`--extra-label`, `--default-item`, `--max-input`,
+  `--timeout` and `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
@@ -112,6 +113,7 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--output-separator`) with a trailing separator.
 - `--separate-widget` is forwarded and joins chained widget results (a tab by
   default); widgets using `--separate-output` keep their own separators.
-- Esc/Ctrl+C and `--timeout` expiry exit with code 255, Cancel/No with 1, and
-  OK/Yes with 0. Yes/No and OK/Cancel labels are localized unless overridden
-  with the custom-label options.
+- Esc/Ctrl+C and `--timeout` expiry exit with code 255, Extra with 3, Cancel/No
+  with 1, and OK/Yes with 0. Yes/No, OK/Cancel and Extra labels are localized
+  unless overridden with the custom-label options; `--extra-button` is
+  currently honored by `--yesno` and `--msgbox`.

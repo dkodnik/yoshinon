@@ -237,7 +237,8 @@ func runMsgbox(inv Invocation) Outcome {
 	m := msgbox.Msgbox_config{
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
-		OKLabel: common.OKLabel, Timeout: common.Timeout,
+		OKLabel: common.OKLabel, ExtraButton: common.ExtraButton,
+		ExtraLabel: common.ExtraLabel, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -474,6 +475,7 @@ func runYesno(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		YesLabel: common.YesLabel, NoLabel: common.NoLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		DefaultNo: common.DefaultNo, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]

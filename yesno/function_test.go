@@ -78,3 +78,36 @@ func TestYesnoFunctionAutoFitsSmallTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestYesnoFunctionExtraButton(t *testing.T) {
+	setGlobals()
+	var got int
+	out := testutil.RunWithPTY(t, 24, 80, "\t\r", func() {
+		got = Yesno(Yesno_config{
+			Height: 8, Width: 40, Message: "Extra?", Title: "Yesno",
+			ExtraButton: true, ExtraLabel: "More",
+		})
+	})
+	if got != 3 {
+		t.Errorf("Yesno = %d, want 3", got)
+	}
+	for _, want := range []string{"<Yes>", "<More>", "<No>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Yesno output does not contain %q", want)
+		}
+	}
+}
+
+func TestYesnoFunctionExtraButtonDefaultNo(t *testing.T) {
+	setGlobals()
+	var got int
+	testutil.RunWithPTY(t, 24, 80, "\r", func() {
+		got = Yesno(Yesno_config{
+			Height: 8, Width: 40, Message: "Extra?", Title: "Yesno",
+			ExtraButton: true, DefaultNo: true,
+		})
+	})
+	if got != 1 {
+		t.Errorf("Yesno defaultno = %d, want 1", got)
+	}
+}

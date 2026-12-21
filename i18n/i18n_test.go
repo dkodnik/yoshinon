@@ -30,6 +30,28 @@ func TestCatalogsCoverCoreKeys(t *testing.T) {
 	}
 }
 
+func TestExtraButtonLabelTranslations(t *testing.T) {
+	want := map[string]string{
+		"en":    "Extra",
+		"ru":    "Дополнительно",
+		"de":    "Extra",
+		"it":    "Extra",
+		"es":    "Extra",
+		"fr":    "Extra",
+		"ja":    "拡張",
+		"zh_CN": "附加",
+		"zh_TW": "其他",
+	}
+	old := current
+	defer func() { current = old }()
+	for _, language := range Languages {
+		current = &Translator{Lang: language.Code}
+		if got := T(MsgExtra); got != want[language.Code] {
+			t.Errorf("%s: T(Extra) = %q, want %q", language.Code, got, want[language.Code])
+		}
+	}
+}
+
 func TestNormalizeLang(t *testing.T) {
 	tests := map[string]string{
 		"":            "",

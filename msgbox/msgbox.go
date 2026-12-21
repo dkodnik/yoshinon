@@ -49,6 +49,8 @@ var (
 	title        string
 	border       string
 	ok_label     string
+	extra_label  string
+	extra_button bool
 	timeout_secs int
 	bgcolor      = "\033[1;48;2;100;149;237m"
 	cursorcolor  = "\033[1;48;2;152;245;225m"
@@ -65,12 +67,39 @@ type Msgbox_config struct {
 	Boxcolor    string
 	Border      string
 	OKLabel     string
+	ExtraButton bool
+	ExtraLabel  string
 	Timeout     int
 }
 
 type model struct {
+	status     int
 	cancelled  bool
 	timeoutSeq int
+}
+
+func buttonCount() int {
+	if extra_button {
+		return 2
+	}
+	return 1
+}
+
+func buttonLabels() []string {
+	if extra_button {
+		return []string{
+			i18n.Label(ok_label, i18n.MsgOK),
+			i18n.Label(extra_label, i18n.MsgExtra),
+		}
+	}
+	return []string{i18n.Label(ok_label, i18n.MsgOK)}
+}
+
+func (m model) exitCode() int {
+	if extra_button && ClampButtonIndex(m.status, 2) == 1 {
+		return 3
+	}
+	return 0
 }
 
 func (m model) Init() tea.Cmd {
@@ -92,6 +121,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
+		case "tab", "shift+tab", "left", "right", "up", "down":
+			m.status, _ = MoveButtonFocus(m.status, buttonCount(), msg.String())
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
@@ -118,13 +149,14 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
-	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, 0, boxcolor, cursorcolor))
+	labels := buttonLabels()
+	active := ClampButtonIndex(m.status, len(labels))
+	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
 // RunMsgbox shows the message box and returns its dialog exit status
-// (0 OK, 255 Esc/timeout).
+// (0 OK, 3 Extra, 255 Esc/timeout).
 func RunMsgbox(m Msgbox_config) int {
 	height = m.Height
 	width = m.Width
@@ -144,6 +176,8 @@ func RunMsgbox(m Msgbox_config) int {
 	}
 	border = m.Border
 	ok_label = m.OKLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -164,7 +198,7 @@ func RunMsgbox(m Msgbox_config) int {
 	if r.(model).cancelled {
 		return 255
 	}
-	return 0
+	return r.(model).exitCode()
 }
 
 func Msgbox(m Msgbox_config) {

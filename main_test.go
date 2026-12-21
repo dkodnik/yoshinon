@@ -772,6 +772,147 @@ func TestCustomLabelsRendered(t *testing.T) {
 	}
 }
 
+func TestExtraButtonExitCodesAndLabels(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		input  string
+		code   int
+		want   []string
+		absent []string
+	}{
+		{
+			name:  "yesno extra tab enter",
+			args:  []string{"--extra-button", "--yesno", "Q", "8", "40"},
+			input: "\t\r",
+			code:  3,
+			want:  []string{"<Yes>", "<Extra>", "<No>"},
+		},
+		{
+			name:  "yesno extra custom label",
+			args:  []string{"--extra-button", "--extra-label", "More", "--yesno", "Q", "8", "40"},
+			input: "\t\r",
+			code:  3,
+			want:  []string{"<More>"},
+		},
+		{
+			name:  "yesno extra tab tab selects no",
+			args:  []string{"--extra-button", "--yesno", "Q", "8", "40"},
+			input: "\t\t\r",
+			code:  1,
+		},
+		{
+			name:  "yesno extra defaultno enter selects no",
+			args:  []string{"--extra-button", "--defaultno", "--yesno", "Q", "8", "40"},
+			input: "\r",
+			code:  1,
+		},
+		{
+			name:  "yesno extra defaultno tab wraps to yes",
+			args:  []string{"--extra-button", "--defaultno", "--yesno", "Q", "8", "40"},
+			input: "\t\r",
+			code:  0,
+		},
+		{
+			name:  "yesno extra right arrow",
+			args:  []string{"--extra-button", "--yesno", "Q", "8", "40"},
+			input: "\x1b[C\r",
+			code:  3,
+		},
+		{
+			name:  "msgbox extra tab enter",
+			args:  []string{"--extra-button", "--msgbox", "Hi", "8", "40"},
+			input: "\t\r",
+			code:  3,
+			want:  []string{"<OK>", "<Extra>"},
+		},
+		{
+			name:  "msgbox extra custom label",
+			args:  []string{"--extra-button", "--extra-label", "More", "--msgbox", "Hi", "8", "40"},
+			input: "\t\r",
+			code:  3,
+			want:  []string{"<OK>", "<More>"},
+		},
+		{
+			name:  "yesno extra shift+tab wraps to no",
+			args:  []string{"--extra-button", "--yesno", "Q", "8", "40"},
+			input: "\x1b[Z\r",
+			code:  1,
+		},
+		{
+			name:  "yesno extra escape",
+			args:  []string{"--extra-button", "--yesno", "Q", "8", "40"},
+			input: "\x1b",
+			code:  255,
+		},
+		{
+			name:  "msgbox extra enter selects ok",
+			args:  []string{"--extra-button", "--msgbox", "Hi", "8", "40"},
+			input: "\r",
+			code:  0,
+		},
+		{
+			name:  "msgbox extra escape",
+			args:  []string{"--extra-button", "--msgbox", "Hi", "8", "40"},
+			input: "\x1b",
+			code:  255,
+		},
+		{
+			name:  "msgbox extra right arrow",
+			args:  []string{"--extra-button", "--msgbox", "Hi", "8", "40"},
+			input: "\x1b[C\r",
+			code:  3,
+		},
+		{
+			name:   "extra label alone is ignored",
+			args:   []string{"--extra-label", "More", "--yesno", "Q", "8", "40"},
+			input:  "\r",
+			code:   0,
+			absent: []string{"<More>"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(test.args...)...), 24, 80, test.input)
+			if got := exitCode(t, err); got != test.code {
+				t.Fatalf("exit = %d, want %d\n%s", got, test.code, ttyOut)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(ttyOut, want) {
+					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+				}
+			}
+			for _, absent := range test.absent {
+				if strings.Contains(ttyOut, absent) {
+					t.Errorf("output unexpectedly contains %q:\n%s", absent, ttyOut)
+				}
+			}
+		})
+	}
+}
+
+func TestExtraButtonLocalizedLabel(t *testing.T) {
+	cmd := helperCommand(t, "--extra-button", "--yesno", "Q", "8", "40")
+	for i, env := range cmd.Env {
+		if strings.HasPrefix(env, "YOSHINON_LANG=") {
+			cmd.Env[i] = "YOSHINON_LANG=ru"
+		}
+	}
+	ttyOut, stdout, err := runCommandPTYCaptured(t, cmd, 24, 80, "\t\r")
+	if got := exitCode(t, err); got != 3 {
+		t.Fatalf("exit = %d, want 3\n%s", got, ttyOut)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(ttyOut, "<Дополнительно>") {
+		t.Errorf("Russian extra label missing:\n%s", ttyOut)
+	}
+}
+
 func TestTimeoutExits255(t *testing.T) {
 	start := time.Now()
 	_, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(
@@ -787,6 +928,17 @@ func TestTimeoutExits255(t *testing.T) {
 	}
 }
 
+func TestExtraButtonTimeoutExits255(t *testing.T) {
+	_, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(
+		"--extra-button", "--timeout", "1", "--msgbox", "Waiting", "8", "40")...), 24, 80, "")
+	if got := exitCode(t, err); got != 255 {
+		t.Fatalf("exit = %d, want 255", got)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -794,7 +946,8 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 	}
 	for _, option := range []string{
 		"--defaultno", "--no-cancel", "--ok-label", "--cancel-label",
-		"--yes-label", "--no-label", "--default-item", "--max-input",
+		"--yes-label", "--no-label", "--extra-button", "--extra-label",
+		"--default-item", "--max-input",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
