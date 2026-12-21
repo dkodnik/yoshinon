@@ -46,7 +46,7 @@ func Version(Version_code string, Commit_id string) {
 	fmt.Print("             " + i18n.T(i18n.MsgModernTUI) + "\n")
 	fmt.Print("        " + i18n.T(i18n.MsgMITLicense) + "\n")
 	fmt.Print("          <https://mit-license.org>\n")
-	fmt.Print("        Copyright (C) 2023 Moe-hacker\n")
+	fmt.Print("        Copyright (C) 2023 Moe-hacker, 2026 dkodnik\n")
 	fmt.Print("             yoshinon : " + Version_code + "\n")
 	fmt.Print("            Commit ID : " + Commit_id + "\n")
 	fmt.Print("           " + i18n.T(i18n.MsgPoweredBy) + "\n\033[0m")

@@ -19,7 +19,7 @@ func TestVersionEnglish(t *testing.T) {
 		"yoshinon : 9.9",
 		"Commit ID : abcdef1",
 		"Powered by Bubble Tea",
-		"Copyright (C) 2023 Moe-hacker",
+		"Copyright (C) 2023 Moe-hacker, 2026 dkodnik",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("version output does not contain %q:\n%s", want, out)
