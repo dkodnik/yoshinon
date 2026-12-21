@@ -46,8 +46,11 @@ type Options struct {
 	SeparateOutput  bool
 	OutputSeparator string
 	SeparateWidget  string
-	Quoted          bool
-	SingleQuoted    bool
+	// SeparateWidgetSet records an explicit --separate-widget, including an
+	// empty value, because chained results use a tab when the flag is absent.
+	SeparateWidgetSet bool
+	Quoted            bool
+	SingleQuoted      bool
 }
 
 // MissingValueError reports an option that was not followed by a value.
@@ -248,6 +251,7 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.SeparateWidget = value
+		opts.SeparateWidgetSet = true
 		return next + 1, true, nil
 	case "--quoted":
 		opts.Quoted = true

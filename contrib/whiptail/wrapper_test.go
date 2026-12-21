@@ -120,6 +120,19 @@ func TestWrapperForwardsAdjacentWidgetChain(t *testing.T) {
 		"--checklist", "--title", "Lists", "Pick", "10", "50", "3", "a", "Alpha", "ON")
 }
 
+func TestWrapperForwardsSeparateWidgetInChain(t *testing.T) {
+	res := runWrapper(t,
+		"--separate-widget", "|",
+		"--inputbox", "First", "8", "40",
+		"--and-widget", "--separate-widget", "#",
+		"--inputbox", "Second", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--inputbox", "--separate-widget", "|", "First", "8", "40",
+		"--and-widget",
+		"--inputbox", "--separate-widget", "#", "Second", "8", "40")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

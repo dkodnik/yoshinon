@@ -102,7 +102,7 @@ widget family or option.
   `--and-widget`, exit codes and result stream per widget.
 - Depends on 3.1.
 
-### Stage 3.3 — `--separate-widget` result joining
+### Stage 3.3 — `--separate-widget` result joining (complete)
 
 - Joins the results of widgets in a chain with the given string; without the
   flag a chain uses a tab, as dialog does. A single invocation is unchanged.

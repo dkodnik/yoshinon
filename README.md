@@ -22,7 +22,7 @@ The Stage 2 boxes follow the same result and exit-code conventions:
 - `--pause TEXT HEIGHT WIDTH SECONDS` shows a countdown bar and ignores `--timeout`. Finishing the countdown or pressing OK/Enter exits `0`, Cancel exits `1` and Esc/Ctrl+C exits `255`.
 - `--progressbox [TEXT] HEIGHT WIDTH` (also `--progressbox TEXT HEIGHT WIDTH`) reads lines from stdin inside a scrolling box and exits `0` at EOF without an OK button.
 
-Boxes can be chained in one invocation. A second box option starts the next widget. A plain adjacent widget runs only after the previous widget exited `0` (OK/Yes); `--and-widget` forces the next widget to run after Cancel/No as well, while Esc/Ctrl+C/timeout (`255`) always stops the chain. Common options are reset to the theme defaults for every widget, so options given for one box do not leak into the next. Each successful widget writes its result in plan order, a cancelled widget emits no result, and the process exit status is the status of the last widget that ran.
+Boxes can be chained in one invocation. A second box option starts the next widget. A plain adjacent widget runs only after the previous widget exited `0` (OK/Yes); `--and-widget` forces the next widget to run after Cancel/No as well, while Esc/Ctrl+C/timeout (`255`) always stops the chain. Common options are reset to the theme defaults for every widget, so options given for one box do not leak into the next. Widgets that produce a result contribute to the output stream in plan order: chained results are joined with `--separate-widget` (a tab by default), widgets that produced no result contribute nothing, and checklist results using `--separate-output` keep their own separators. A single invocation is unchanged. A cancelled widget emits no result, and the process exit status is the status of the last widget that ran.
 
 ```sh
 yoshinon --msgbox "Ready?" 8 40 --and-widget --yesno "Continue?" 8 40
@@ -71,7 +71,7 @@ Options:
   --time-format <fmt>       strftime format for the timebox result
   --separate-output         print checklist results one per line
   --output-separator <str>  string separating result items (--separator alias)
-  --separate-widget <str>   string separating chained widgets
+  --separate-widget <str>   string separating chained widgets (default: tab)
   --and-widget              run next chained box even after Cancel/No
   --quoted                  quote string results when needed
   --single-quoted           use single quotes for quoted results
@@ -112,8 +112,11 @@ type for legacy scripts.
   affect menu, radiolist, inputbox, passwordbox and separated checklist items.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
-- `--separate-widget` is accepted for compatibility; chained widget results are
-  currently written consecutively without an inserted separator.
+- `--separate-widget STR` joins the results of chained widgets with `STR`
+  (a tab by default; `--separate-widget ""` disables the separator). A single
+  widget's result is unchanged, widgets that produced no result contribute
+  nothing, and a widget using `--separate-output` keeps its own separators.
+  The last `--separate-widget` on a chain wins.
 - `--and-widget` continues with the next box in a chain after Cancel/No;
   Esc/Ctrl+C/timeout (`255`) still stops the chain. Without it, the next box
   runs only after `0` (OK/Yes).
