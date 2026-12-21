@@ -416,7 +416,9 @@ func rowButton(wsrow, height int) int {
 	return (wsrow-height)/2 + height
 }
 
-func Fselect(m Fselect_config) string {
+// RunFselect shows the file/directory selector and returns the chosen path with
+// the dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunFselect(m Fselect_config) (string, int) {
 	height = m.Height
 	width = m.Width
 	title = m.Title
@@ -459,7 +461,15 @@ func Fselect(m Fselect_config) string {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		os.Exit(res.cancelCode)
+		return "", res.cancelCode
 	}
-	return res.input.Value()
+	return res.input.Value(), 0
+}
+
+func Fselect(m Fselect_config) string {
+	value, code := RunFselect(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

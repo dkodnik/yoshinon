@@ -207,7 +207,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Inputbox(m Inputbox_config) string {
+// RunInputbox shows the input box and returns its value with the dialog exit
+// status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunInputbox(m Inputbox_config) (string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -250,10 +252,18 @@ func Inputbox(m Inputbox_config) string {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return "", 255
 	}
 	if r.(model).yesno == 3 {
-		os.Exit(1)
+		return "", 1
 	}
-	return r.(model).textInput.Value()
+	return r.(model).textInput.Value(), 0
+}
+
+func Inputbox(m Inputbox_config) string {
+	value, code := RunInputbox(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

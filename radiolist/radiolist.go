@@ -273,7 +273,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Radiolist(m Radiolist_config) string {
+// RunRadiolist shows the radiolist and returns the chosen tag with the dialog
+// exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunRadiolist(m Radiolist_config) (string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -349,15 +351,23 @@ func Radiolist(m Radiolist_config) string {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return "", 255
 	}
 	if r.(model).yesno == 3 {
-		os.Exit(1)
+		return "", 1
 	}
 	for i := 0; i < len(tags); i++ {
 		if status[i] == 1 {
-			return tags[i]
+			return tags[i], 0
 		}
 	}
-	return ""
+	return "", 0
+}
+
+func Radiolist(m Radiolist_config) string {
+	value, code := RunRadiolist(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

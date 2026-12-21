@@ -423,6 +423,78 @@ func runCommandPTYCaptured(t *testing.T, cmd *exec.Cmd, rows, cols uint16, input
 	return tty.String(), out.String(), err
 }
 
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *lockedBuffer) Contains(s string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return strings.Contains(b.buf.String(), s)
+}
+
+type ptyStep struct {
+	waitFor string
+	input   string
+}
+
+// runCommandPTYSteps runs cmd on a PTY and sends one input string per step,
+// waiting for each widget's marker text before typing into it.  This keeps
+// chained widgets from losing input to the previous widget's input reader.
+func runCommandPTYSteps(t *testing.T, cmd *exec.Cmd, rows, cols uint16, steps []ptyStep) (ttyOut, stdout string, err error) {
+	t.Helper()
+	master, slave := testutil.OpenPTY(t, rows, cols)
+	cmd.Stdin = slave
+	cmd.Stderr = slave
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if err := cmd.Start(); err != nil {
+		_ = slave.Close()
+		_ = master.Close()
+		t.Fatalf("start command: %v", err)
+	}
+	_ = slave.Close()
+	tty := &lockedBuffer{}
+	done := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(tty, master)
+		close(done)
+	}()
+	for _, step := range steps {
+		deadline := time.Now().Add(5 * time.Second)
+		for step.waitFor != "" && !tty.Contains(step.waitFor) {
+			if time.Now().After(deadline) {
+				_ = master.Close()
+				_ = cmd.Process.Kill()
+				<-done
+				t.Fatalf("timed out waiting for %q in PTY output:\n%s", step.waitFor, tty.String())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(20 * time.Millisecond)
+		if _, writeErr := master.WriteString(step.input); writeErr != nil {
+			t.Fatalf("write PTY input: %v", writeErr)
+		}
+	}
+	err = cmd.Wait()
+	<-done
+	_ = master.Close()
+	return tty.String(), out.String(), err
+}
+
 func TestResultFormattingAndOutputFD(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -724,7 +796,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--defaultno", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--default-item", "--max-input",
 		"--timeout", "--separate-output", "--output-separator",
-		"--separate-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
+		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
 		"--form", "--fselect", "--dselect", "--calendar", "--timebox",
 		"--pause", "--progressbox",
@@ -1373,6 +1445,93 @@ func TestStage2ProgressboxReadsStdin(t *testing.T) {
 	}
 	if !strings.Contains(out, "Empty stream") {
 		t.Errorf("empty progressbox did not render its message:\n%s", out)
+	}
+}
+
+func TestStage32ChainedMsgboxYesno(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--msgbox", "Step one", "8", "40",
+		"--yesno", "Step two", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "Step one", input: "\r"},
+		{waitFor: "Step two", input: "\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("chain exit = %d, want 0\n%s", got, ttyOut)
+	}
+	for _, want := range []string{"Step one", "Step two"} {
+		if !strings.Contains(ttyOut, want) {
+			t.Errorf("chain output does not contain %q:\n%s", want, ttyOut)
+		}
+	}
+	if stdout != "" {
+		t.Errorf("chain stdout = %q, want empty", stdout)
+	}
+}
+
+func TestStage32CancelStopsChain(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--yesno", "Stop here", "8", "40",
+		"--timeout", "1", "--msgbox", "Must not run", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "Stop here", input: "\t\r"},
+	})
+	if got := exitCode(t, err); got != 1 {
+		t.Fatalf("cancel chain exit = %d, want 1\n%s", got, ttyOut)
+	}
+	if strings.Contains(ttyOut, "Must not run") {
+		t.Errorf("next widget ran after Cancel:\n%s", ttyOut)
+	}
+	if stdout != "" {
+		t.Errorf("cancelled chain stdout = %q, want empty", stdout)
+	}
+}
+
+func TestStage32AndWidgetForcesNextAfterCancel(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--yesno", "Ask first", "8", "40",
+		"--and-widget", "--msgbox", "Second runs", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "Ask first", input: "\t\r"},
+		{waitFor: "Second runs", input: "\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("forced chain exit = %d, want 0 (last widget)\n%s", got, ttyOut)
+	}
+	if !strings.Contains(ttyOut, "Second runs") {
+		t.Errorf("forced widget did not run:\n%s", ttyOut)
+	}
+	if stdout != "" {
+		t.Errorf("forced chain stdout = %q, want empty", stdout)
+	}
+}
+
+func TestStage32EscStopsEvenWithAndWidget(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--msgbox", "First Esc", "8", "40",
+		"--and-widget", "--timeout", "1", "--msgbox", "Must not run", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "First Esc", input: "\x1b"},
+	})
+	if got := exitCode(t, err); got != 255 {
+		t.Fatalf("Esc chain exit = %d, want 255\n%s", got, ttyOut)
+	}
+	if strings.Contains(ttyOut, "Must not run") {
+		t.Errorf("next widget ran after Esc:\n%s", ttyOut)
+	}
+	if stdout != "" {
+		t.Errorf("Esc chain stdout = %q, want empty", stdout)
+	}
+}
+
+func TestStage32ChainedResultsInOrder(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--inputbox", "First value", "8", "40",
+		"--and-widget", "--inputbox", "Second value", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "First value", input: "one\r"},
+		{waitFor: "Second value", input: "two\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("result chain exit = %d, want 0\n%s", got, ttyOut)
+	}
+	if stdout != "onetwo" {
+		t.Errorf("chain stdout = %q, want onetwo", stdout)
 	}
 }
 

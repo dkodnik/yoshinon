@@ -214,7 +214,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Timebox(m Timebox_config) string {
+// RunTimebox shows the time picker and returns the formatted time with the
+// dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunTimebox(m Timebox_config) (string, int) {
 	now := time.Now()
 	hour := m.Hour
 	if hour < 0 {
@@ -278,7 +280,7 @@ func Timebox(m Timebox_config) string {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		os.Exit(res.cancelCode)
+		return "", res.cancelCode
 	}
 	out := ""
 	if time_format != "" {
@@ -289,5 +291,13 @@ func Timebox(m Timebox_config) string {
 	if out == "" {
 		out = fmt.Sprintf("%02d:%02d:%02d", res.hour, res.minute, res.second)
 	}
-	return out
+	return out, 0
+}
+
+func Timebox(m Timebox_config) string {
+	value, code := RunTimebox(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return value
 }

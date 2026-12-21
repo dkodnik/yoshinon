@@ -99,6 +99,27 @@ func TestWrapperReordersGlobalOptions(t *testing.T) {
 	requireArgs(t, res.log, "--msgbox", "--title", "T", "Hello", "8", "40")
 }
 
+func TestWrapperForwardsAndWidgetChain(t *testing.T) {
+	res := runWrapper(t,
+		"--title", "One", "--msgbox", "First", "8", "40",
+		"--and-widget", "--title", "Two", "--defaultno", "--yesno", "Second", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--msgbox", "--title", "One", "First", "8", "40",
+		"--and-widget",
+		"--yesno", "--title", "Two", "--defaultno", "Second", "8", "40")
+}
+
+func TestWrapperForwardsAdjacentWidgetChain(t *testing.T) {
+	res := runWrapper(t,
+		"--msgbox", "First", "8", "40",
+		"--title", "Lists", "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "on")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--msgbox", "First", "8", "40",
+		"--checklist", "--title", "Lists", "Pick", "10", "50", "3", "a", "Alpha", "ON")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

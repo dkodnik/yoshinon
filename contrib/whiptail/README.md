@@ -25,6 +25,9 @@ output conventions of the original tools.
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
+- Chained widgets: a second box option starts the next box, `--and-widget` is
+  forwarded, each widget's options are reordered independently, and checklist
+  statuses are normalized per widget.
 - `--infobox` returns immediately instead of waiting for Enter.
 - `--gauge` input is paced and terminated with `100`, so fast producers and
   pipes that close early work.
@@ -107,8 +110,9 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--timebox` honor `--date-format`/`--time-format` (`strftime` directives),
   and `--form` returns editable field values one per line (or separated by
   `--output-separator`) with a trailing separator.
-- `--separate-widget` is forwarded, but yoshinon runs one box per invocation,
-  so chained-widget separator behavior is not emulated.
+- `--separate-widget` is forwarded, but chained result joining is not applied
+  yet: results from chained widgets are written consecutively without a
+  separator.
 - Esc/Ctrl+C and `--timeout` expiry exit with code 255, Cancel/No with 1, and
   OK/Yes with 0. Yes/No and OK/Cancel labels are localized unless overridden
   with the custom-label options.

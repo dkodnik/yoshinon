@@ -3,7 +3,8 @@
 #
 # Compatibility notes:
 #  * dialog/whiptail accept global options (e.g. --title) BEFORE the box type;
-#    yoshinon wants the box type first.  We reorder arguments.
+#    yoshinon wants the box type first.  We reorder arguments, per widget in a
+#    chain.
 #  * dialog/whiptail write the RESULT to stderr (hence the classic
 #        3>&1 1>&2 2>&3
 #    fd-swap idiom), while yoshinon writes the result to stdout.
@@ -24,6 +25,7 @@
 #  * --lang/--language, --i18n-dir, --i18n-domain, --no-i18n and --list-langs
 #    are passed through to yoshinon.  YOSHINON_LANG and the usual locale
 #    variables work without wrapper changes.
+#  * --and-widget is forwarded so chained widgets can run in one invocation.
 #
 # Override the binary with YOSHINON=/path/to/yoshinon if needed.
 set -u
@@ -47,6 +49,14 @@ is_box() {
     return 1
 }
 
+min_positional() {
+    case "$1" in
+        --progressbox) echo 2 ;;
+        --menu|--checklist|--radiolist|--form|--pause) echo 4 ;;
+        *) echo 3 ;;
+    esac
+}
+
 # Prefer the controlling terminal for the UI (like whiptail/dialog do), so
 # redirections of stdout/stderr by the calling script do not break rendering.
 tty_fd=""
@@ -56,20 +66,112 @@ fi
 
 args=("$@")
 n=${#args[@]}
-box=""
-opts=()
-pos=()
 output_fd=""
 has_output_fd=0
-i=0
 
+# Parsed widgets are emitted into out as "box options... positionals...".
+out=()
+seg_boxes=()
+seg_first_pos=()
+
+have_box=0
+cur_box=""
+cur_and=0
+cur_min=0
+cur_opts=()
+cur_pos=()
+pending_opts=()
+pending_pos=()
+next_and=0
+
+append_widget() {
+    if [ "$cur_box" = "--checklist" ] || [ "$cur_box" = "--radiolist" ]; then
+        local j
+        for (( j = 6; j < ${#cur_pos[@]}; j += 3 )); do
+            case "${cur_pos[j]}" in
+                [Oo][Nn]) cur_pos[j]=ON ;;
+                [Oo][Ff][Ff]) cur_pos[j]=OFF ;;
+            esac
+        done
+    fi
+    if [ "$cur_and" = 1 ]; then
+        out+=(--and-widget)
+    fi
+    out+=("$cur_box")
+    if [ "${#cur_opts[@]}" -gt 0 ]; then
+        out+=("${cur_opts[@]}")
+    fi
+    if [ "${#cur_pos[@]}" -gt 0 ]; then
+        out+=("${cur_pos[@]}")
+    fi
+    seg_boxes+=("$cur_box")
+    local first=""
+    if [ "${#cur_pos[@]}" -gt 0 ]; then
+        first=${cur_pos[0]}
+    fi
+    seg_first_pos+=("$first")
+}
+
+add_option_tokens() {
+    # Options directly after a box (before its positional arguments) belong
+    # to that box.  Options after complete positionals are buffered for the
+    # next widget, unless the command ends first (then they stay on the last
+    # widget, preserving legacy anywhere-on-the-command-line behavior).
+    if [ "$have_box" = 1 ] && [ "${#cur_pos[@]}" -lt "$cur_min" ]; then
+        cur_opts+=("$@")
+    else
+        pending_opts+=("$@")
+    fi
+}
+
+i=0
 while (( i < n )); do
     a=${args[i]}
-    if [ -z "$box" ] && is_box "$a"; then
-        box=$a
+    if [ "$a" = "--and-widget" ]; then
+        if [ "$have_box" = 1 ]; then
+            if [ "${#pending_opts[@]}" -gt 0 ]; then
+                cur_opts+=("${pending_opts[@]}")
+                pending_opts=()
+            fi
+            append_widget
+            have_box=0
+            cur_box=""
+            cur_and=0
+            cur_min=0
+            cur_opts=()
+            cur_pos=()
+        fi
+        next_and=1
         ((i++))
         continue
     fi
+    if is_box "$a"; then
+        if [ "$have_box" = 1 ]; then
+            append_widget
+            cur_box=""
+            cur_and=0
+            cur_min=0
+            cur_opts=()
+            cur_pos=()
+        fi
+        cur_box=$a
+        cur_and=$next_and
+        next_and=0
+        cur_min=$(min_positional "$a")
+        if [ "${#pending_opts[@]}" -gt 0 ]; then
+            cur_opts+=("${pending_opts[@]}")
+            pending_opts=()
+        fi
+        if [ "${#pending_pos[@]}" -gt 0 ]; then
+            cur_pos+=("${pending_pos[@]}")
+            pending_pos=()
+        fi
+        have_box=1
+        ((i++))
+        continue
+    fi
+    item=()
+    is_option=0
     case "$a" in
         # Options yoshinon supports and that take a value: keep as-is.
         --title|--bgcolor|--boxcolor|--cursorcolor|--border|--theme|\
@@ -80,11 +182,12 @@ while (( i < n )); do
         --date-format|--time-format|\
         --output-separator|--separator|--separate-widget)
             if (( i + 1 < n )); then
-                opts+=("$a" "${args[i+1]}")
+                item=("$a" "${args[i+1]}")
                 ((i += 2))
             else
                 ((i++))
             fi
+            is_option=1
             ;;
         # Result destination options are forwarded and also used to route
         # the compatibility wrapper's stdout/stderr swap.
@@ -92,64 +195,90 @@ while (( i < n )); do
             if (( i + 1 < n )); then
                 output_fd=${args[i+1]}
                 has_output_fd=1
-                opts+=("$a" "$output_fd")
+                item=("$a" "$output_fd")
                 ((i += 2))
             else
                 ((i++))
             fi
+            is_option=1
             ;;
         --stdout)
             output_fd=1
             has_output_fd=1
-            opts+=("$a")
+            item=("$a")
             ((i++))
+            is_option=1
             ;;
         --defaultno|--no-cancel|--nocancel|--separate-output|\
         --quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
-            opts+=("$a")
+            item=("$a")
             ((i++))
+            is_option=1
             ;;
         # --lang=CODE and similar already-joined options.
         --theme=*|--lang=*|--language=*|--i18n-dir=*|--i18n-domain=*)
-            opts+=("$a")
+            item=("$a")
             ((i++))
+            is_option=1
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.
         --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len|\
         --help-label|--column-separator)
-            ((i += 2))
+            if (( i + 1 < n )); then
+                ((i += 2))
+            else
+                ((i++))
+            fi
+            is_option=1
             ;;
         # Any other long option: unsupported switch, drop it.
         --*)
             ((i++))
+            is_option=1
             ;;
         # Positional argument (message, sizes, tags, items, ...): keep.
         *)
-            pos+=("$a")
             ((i++))
+            is_option=0
             ;;
     esac
+    if [ "$is_option" = 1 ]; then
+        if [ "${#item[@]}" -gt 0 ]; then
+            add_option_tokens "${item[@]}"
+        fi
+    else
+        if [ "$have_box" = 1 ]; then
+            cur_pos+=("$a")
+        else
+            pending_pos+=("$a")
+        fi
+    fi
 done
 
-if [ -z "$box" ]; then
+if [ "$have_box" = 1 ]; then
+    if [ "${#pending_opts[@]}" -gt 0 ]; then
+        cur_opts+=("${pending_opts[@]}")
+        pending_opts=()
+    fi
+    append_widget
+    have_box=0
+fi
+
+if [ "${#seg_boxes[@]}" -eq 0 ]; then
     # No box found: let yoshinon print its help/version/error.
     exec "$YOSHINON" "$@"
 fi
 
-# whiptail/dialog accept lowercase status for checklist/radiolist.
-# Layout: text height width listheight [tag item status]...
-if [ "$box" = "--checklist" ] || [ "$box" = "--radiolist" ]; then
-    for (( j = 6; j < ${#pos[@]}; j += 3 )); do
-        case "${pos[j]}" in
-            [Oo][Nn]) pos[j]=ON ;;
-            [Oo][Ff][Ff]) pos[j]=OFF ;;
-        esac
-    done
+if [ "$next_and" = 1 ]; then
+    out+=(--and-widget)
 fi
 
+box_count=${#seg_boxes[@]}
+first_box=${seg_boxes[0]}
+
 # yoshinon has no --infobox.  Show the text without blocking.
-if [ "$box" = "--infobox" ]; then
-    msg=${pos[0]:-}
+if [ "$box_count" -eq 1 ] && [ "$first_box" = "--infobox" ]; then
+    msg=${seg_first_pos[0]:-}
     if [ -n "$tty_fd" ]; then
         printf '%s\n' "$msg" >&"$tty_fd"
     else
@@ -160,12 +289,12 @@ fi
 
 # --gauge: feed lines slowly (yoshinon uses a fresh buffered reader per line)
 # and make sure the stream ends with 100 so it exits successfully.
-if [ "$box" = "--gauge" ]; then
+if [ "$box_count" -eq 1 ] && [ "$first_box" = "--gauge" ]; then
     if [ -n "$tty_fd" ]; then
-        exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 2>&"$tty_fd" \
+        exec "$YOSHINON" "${out[@]}" 2>&"$tty_fd" \
             < <(while IFS= read -r line; do printf '%s\n' "$line"; sleep 0.02; done; printf '100\n')
     else
-        exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" \
+        exec "$YOSHINON" "${out[@]}" \
             < <(while IFS= read -r line; do printf '%s\n' "$line"; sleep 0.02; done; printf '100\n')
     fi
 fi
@@ -173,14 +302,14 @@ fi
 # Default: emit the result on stderr like whiptail/dialog do.
 if [ "$has_output_fd" = 1 ]; then
     if [ -n "$tty_fd" ]; then
-        exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 1>&"$output_fd" 2>&"$tty_fd"
+        exec "$YOSHINON" "${out[@]}" 1>&"$output_fd" 2>&"$tty_fd"
     else
-        exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 1>&"$output_fd"
+        exec "$YOSHINON" "${out[@]}" 1>&"$output_fd"
     fi
 fi
 
 if [ -n "$tty_fd" ]; then
-    exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 1>&2 2>&"$tty_fd"
+    exec "$YOSHINON" "${out[@]}" 1>&2 2>&"$tty_fd"
 fi
 
-exec "$YOSHINON" "$box" "${opts[@]}" "${pos[@]}" 3>&1 1>&2 2>&3
+exec "$YOSHINON" "${out[@]}" 3>&1 1>&2 2>&3

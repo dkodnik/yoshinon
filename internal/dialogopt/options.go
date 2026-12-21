@@ -92,161 +92,185 @@ func Parse(args []string, defaults Options) (Options, []string, error) {
 	if opts.OutputFD == 0 {
 		opts.OutputFD = 1
 	}
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--":
+	for i := 0; i < len(args); {
+		if args[i] == "--" {
 			return opts, args[i+1:], nil
-		case "--bgcolor":
-			value, next, err := optionValue(args, i, "--bgcolor")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Bgcolor = Background(value)
-			i = next
-		case "--boxcolor":
-			value, next, err := optionValue(args, i, "--boxcolor")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Boxcolor = Box(value)
-			i = next
-		case "--cursorcolor":
-			value, next, err := optionValue(args, i, "--cursorcolor")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Cursorcolor = Cursor(value)
-			i = next
-		case "--border":
-			value, next, err := optionValue(args, i, "--border")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Border = value
-			i = next
-		case "--title":
-			value, next, err := optionValue(args, i, "--title")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Title = value
-			i = next
-		case "--ok-label", "--ok-button":
-			value, next, err := optionValue(args, i, args[i])
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.OKLabel = value
-			i = next
-		case "--cancel-label", "--cancel-button":
-			value, next, err := optionValue(args, i, args[i])
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.CancelLabel = value
-			i = next
-		case "--yes-label", "--yes-button":
-			value, next, err := optionValue(args, i, args[i])
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.YesLabel = value
-			i = next
-		case "--no-label", "--no-button":
-			value, next, err := optionValue(args, i, args[i])
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.NoLabel = value
-			i = next
-		case "--scrolltext", "--scrollbar":
-			// Accepted for compatibility with dialog/whiptail; textbox
-			// already scrolls its contents.
-		case "--defaultno":
-			opts.DefaultNo = true
-		case "--no-cancel", "--nocancel":
-			opts.NoCancel = true
-		case "--default-item":
-			value, next, err := optionValue(args, i, "--default-item")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.DefaultItem = value
-			i = next
-		case "--max-input":
-			value, next, err := optionValue(args, i, "--max-input")
-			if err != nil {
-				return opts, nil, err
-			}
-			n, err := nonNegativeInt(args[i], value)
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.MaxInput = n
-			i = next
-		case "--timeout":
-			value, next, err := optionValue(args, i, "--timeout")
-			if err != nil {
-				return opts, nil, err
-			}
-			n, err := nonNegativeInt("--timeout", value)
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.Timeout = n
-			i = next
-		case "--date-format":
-			value, next, err := optionValue(args, i, "--date-format")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.DateFormat = value
-			i = next
-		case "--time-format":
-			value, next, err := optionValue(args, i, "--time-format")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.TimeFormat = value
-			i = next
-		case "--separate-output":
-			opts.SeparateOutput = true
-		case "--output-separator", "--separator":
-			value, next, err := optionValue(args, i, args[i])
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.OutputSeparator = value
-			i = next
-		case "--separate-widget":
-			value, next, err := optionValue(args, i, "--separate-widget")
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.SeparateWidget = value
-			i = next
-		case "--quoted":
-			opts.Quoted = true
-		case "--single-quoted":
-			opts.SingleQuoted = true
-		case "--stdout":
-			opts.OutputFD = 1
-		case "--output-fd":
-			value, next, err := optionValue(args, i, "--output-fd")
-			if err != nil {
-				return opts, nil, err
-			}
-			n, err := nonNegativeInt("--output-fd", value)
-			if err != nil {
-				return opts, nil, err
-			}
-			opts.OutputFD = n
-			i = next
-		default:
+		}
+		next, handled, err := Consume(args, i, &opts)
+		if err != nil {
+			return opts, nil, err
+		}
+		if !handled {
 			return opts, args[i:], nil
 		}
+		i = next
 	}
 	return opts, nil, nil
+}
+
+// Consume parses the common option at args[i] into opts.  It returns the next
+// index to inspect, whether args[i] was a common option, and any parse error.
+// Unknown options and "--" are not consumed.
+func Consume(args []string, i int, opts *Options) (int, bool, error) {
+	if opts.OutputFD == 0 {
+		opts.OutputFD = 1
+	}
+	switch args[i] {
+	case "--bgcolor":
+		value, next, err := optionValue(args, i, "--bgcolor")
+		if err != nil {
+			return i, true, err
+		}
+		opts.Bgcolor = Background(value)
+		return next + 1, true, nil
+	case "--boxcolor":
+		value, next, err := optionValue(args, i, "--boxcolor")
+		if err != nil {
+			return i, true, err
+		}
+		opts.Boxcolor = Box(value)
+		return next + 1, true, nil
+	case "--cursorcolor":
+		value, next, err := optionValue(args, i, "--cursorcolor")
+		if err != nil {
+			return i, true, err
+		}
+		opts.Cursorcolor = Cursor(value)
+		return next + 1, true, nil
+	case "--border":
+		value, next, err := optionValue(args, i, "--border")
+		if err != nil {
+			return i, true, err
+		}
+		opts.Border = value
+		return next + 1, true, nil
+	case "--title":
+		value, next, err := optionValue(args, i, "--title")
+		if err != nil {
+			return i, true, err
+		}
+		opts.Title = value
+		return next + 1, true, nil
+	case "--ok-label", "--ok-button":
+		value, next, err := optionValue(args, i, args[i])
+		if err != nil {
+			return i, true, err
+		}
+		opts.OKLabel = value
+		return next + 1, true, nil
+	case "--cancel-label", "--cancel-button":
+		value, next, err := optionValue(args, i, args[i])
+		if err != nil {
+			return i, true, err
+		}
+		opts.CancelLabel = value
+		return next + 1, true, nil
+	case "--yes-label", "--yes-button":
+		value, next, err := optionValue(args, i, args[i])
+		if err != nil {
+			return i, true, err
+		}
+		opts.YesLabel = value
+		return next + 1, true, nil
+	case "--no-label", "--no-button":
+		value, next, err := optionValue(args, i, args[i])
+		if err != nil {
+			return i, true, err
+		}
+		opts.NoLabel = value
+		return next + 1, true, nil
+	case "--scrolltext", "--scrollbar":
+		// Accepted for compatibility with dialog/whiptail; textbox
+		// already scrolls its contents.
+		return i + 1, true, nil
+	case "--defaultno":
+		opts.DefaultNo = true
+		return i + 1, true, nil
+	case "--no-cancel", "--nocancel":
+		opts.NoCancel = true
+		return i + 1, true, nil
+	case "--default-item":
+		value, next, err := optionValue(args, i, "--default-item")
+		if err != nil {
+			return i, true, err
+		}
+		opts.DefaultItem = value
+		return next + 1, true, nil
+	case "--max-input":
+		value, next, err := optionValue(args, i, "--max-input")
+		if err != nil {
+			return i, true, err
+		}
+		n, err := nonNegativeInt(args[i], value)
+		if err != nil {
+			return i, true, err
+		}
+		opts.MaxInput = n
+		return next + 1, true, nil
+	case "--timeout":
+		value, next, err := optionValue(args, i, "--timeout")
+		if err != nil {
+			return i, true, err
+		}
+		n, err := nonNegativeInt("--timeout", value)
+		if err != nil {
+			return i, true, err
+		}
+		opts.Timeout = n
+		return next + 1, true, nil
+	case "--date-format":
+		value, next, err := optionValue(args, i, "--date-format")
+		if err != nil {
+			return i, true, err
+		}
+		opts.DateFormat = value
+		return next + 1, true, nil
+	case "--time-format":
+		value, next, err := optionValue(args, i, "--time-format")
+		if err != nil {
+			return i, true, err
+		}
+		opts.TimeFormat = value
+		return next + 1, true, nil
+	case "--separate-output":
+		opts.SeparateOutput = true
+		return i + 1, true, nil
+	case "--output-separator", "--separator":
+		value, next, err := optionValue(args, i, args[i])
+		if err != nil {
+			return i, true, err
+		}
+		opts.OutputSeparator = value
+		return next + 1, true, nil
+	case "--separate-widget":
+		value, next, err := optionValue(args, i, "--separate-widget")
+		if err != nil {
+			return i, true, err
+		}
+		opts.SeparateWidget = value
+		return next + 1, true, nil
+	case "--quoted":
+		opts.Quoted = true
+		return i + 1, true, nil
+	case "--single-quoted":
+		opts.SingleQuoted = true
+		return i + 1, true, nil
+	case "--stdout":
+		opts.OutputFD = 1
+		return i + 1, true, nil
+	case "--output-fd":
+		value, next, err := optionValue(args, i, "--output-fd")
+		if err != nil {
+			return i, true, err
+		}
+		n, err := nonNegativeInt("--output-fd", value)
+		if err != nil {
+			return i, true, err
+		}
+		opts.OutputFD = n
+		return next + 1, true, nil
+	}
+	return i, false, nil
 }
 
 func optionValue(args []string, i int, name string) (string, int, error) {

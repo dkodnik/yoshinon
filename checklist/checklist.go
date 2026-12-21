@@ -274,7 +274,9 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
-func Checklist(m Checklist_config) []string {
+// RunChecklist shows the checklist and returns the selected tags with the
+// dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunChecklist(m Checklist_config) ([]string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -350,10 +352,10 @@ func Checklist(m Checklist_config) []string {
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
-		os.Exit(255)
+		return nil, 255
 	}
 	if r.(model).yesno == 3 {
-		os.Exit(1)
+		return nil, 1
 	}
 	ret := make([]string, 0, len(tags))
 	for i := 0; i < len(tags); i++ {
@@ -361,5 +363,13 @@ func Checklist(m Checklist_config) []string {
 			ret = append(ret, tags[i])
 		}
 	}
-	return ret
+	return ret, 0
+}
+
+func Checklist(m Checklist_config) []string {
+	values, code := RunChecklist(m)
+	if code != 0 {
+		os.Exit(code)
+	}
+	return values
 }

@@ -274,6 +274,7 @@ forwarded by the wrapper:
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
   `--stdout`
+- chaining: `--and-widget` is forwarded and a second box starts the next widget
 - date/time display: `--date-format` and `--time-format` (`strftime`
   directives)
 - `--scrolltext`/`--scrollbar` accepted as whiptail-compatible flags
@@ -298,20 +299,26 @@ Stage 2 boxes are available natively and through the wrapper:
 
 Native yoshinon syntax still puts the box type first, then options, then
 positional arguments (`yoshinon --menu --title T "Pick" 10 40 3 a Alpha`). The
-wrapper reorders global options found before the box type. A `--timeout`
-expiry acts like Esc/Cancel and exits with status `255`; `0` disables it.
-`--separate-widget` is accepted for compatibility but has no effect across
-separate yoshinon invocations.
+wrapper reorders global options found before the box type, per widget in a
+chain, and forwards `--and-widget`. A `--timeout` expiry acts like Esc/Cancel
+and exits with status `255`; `0` disables it. A second box option starts the
+next widget: plain adjacent widgets run only after exit `0`, while
+`--and-widget` continues after Cancel/No but not after Esc/Ctrl+C/timeout.
+`--separate-widget` is forwarded; result joining is not applied yet, so chained
+results are written consecutively without a separator.
 
 ### Internals: runner and plans
 
 Per-box dispatch and plan execution live in `internal/runner`, not `main.go`.
 `BuildPlan` parses an argument list into an ordered `Plan` of `Invocation`s;
 each invocation owns its box type, parsed common options, positional arguments
-and result buffer. `Executor.Run` executes invocations in order, then writes
-non-empty results to their `output_fd` in the same order and returns the exit
-status of the last invocation. Today every command line becomes a plan with one
-invocation, so behavior is unchanged. New box or chaining options belong in
+and result buffer. A second box option starts a new invocation, `--and-widget`
+marks the next invocation as forced, and common options are reset to the theme
+defaults for every invocation. `Executor.Run` executes the chain according to
+dialog's rules (Esc/255 always stops, `--and-widget` continues after Cancel/No,
+plain adjacent widgets continue only after `0`), then writes non-empty results
+of the widgets that ran to their `output_fd` in plan order and returns the exit
+status of the last widget that ran. New box or chaining options belong in
 `internal/runner`, with unit tests for plan building and execution order.
 
 ## 5. Verify the installation

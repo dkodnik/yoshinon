@@ -349,7 +349,9 @@ func (m model) View() tea.View {
 // Form displays the form and returns the edited values of all editable
 // fields (FieldLen > 0) in declaration order.  On Esc/Cancel it exits using
 // the usual dialog status codes.
-func Form(m Form_config) []string {
+// RunForm shows the form and returns its editable values with the dialog exit
+// status (0 OK, 1 Cancel, 255 Esc/timeout).
+func RunForm(m Form_config) ([]string, int) {
 	height = m.Height
 	width = m.Width
 	message = m.Message
@@ -398,13 +400,21 @@ func Form(m Form_config) []string {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		os.Exit(res.cancelCode)
+		return nil, res.cancelCode
 	}
 	values := make([]string, 0, len(items))
 	for i, item := range items {
 		if editable(item) {
 			values = append(values, res.inputs[i].Value())
 		}
+	}
+	return values, 0
+}
+
+func Form(m Form_config) []string {
+	values, code := RunForm(m)
+	if code != 0 {
+		os.Exit(code)
 	}
 	return values
 }
