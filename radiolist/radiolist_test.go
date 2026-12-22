@@ -24,7 +24,9 @@ func setGlobals() {
 	border = "rounded"
 	ok_label = ""
 	cancel_label = ""
+	extra_label = ""
 	no_cancel = false
+	extra_button = false
 	default_no = false
 	default_item = ""
 	timeout_secs = 0
@@ -192,5 +194,111 @@ func TestView(t *testing.T) {
 				t.Errorf("yesno %d: View output does not contain %q", yesno, want)
 			}
 		}
+	}
+}
+
+func TestExtraButtonNavigationAndView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	updated, _ := (model{cursor: 0, position: 0, yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("tab to OK = %d, want 2", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("tab to Extra = %d, want 3", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("tab to Cancel = %d, want 4", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("tab wrap = %d, want 1", got)
+	}
+	updated, _ = (model{yesno: 1}).Update(testutil.ShiftTabKey())
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("shift+tab wrap = %d, want 4", got)
+	}
+	updated, _ = (model{yesno: 2}).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("down to Extra = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 3}).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("down to Cancel = %d, want 4", got)
+	}
+	updated, _ = (model{yesno: 4}).Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("up to Extra = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 2}).Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("right to Extra = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 3}).Update(testutil.Key(tea.KeyLeft))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("left to OK = %d, want 2", got)
+	}
+	if _, cmd := (model{yesno: 1}).Update(testutil.Key(tea.KeyEnter)); cmd == nil {
+		t.Error("enter did not quit")
+	}
+	if _, cmd := (model{cursor: 1, yesno: 3}).Update(testutil.Key(tea.KeyEnter)); cmd == nil {
+		t.Error("extra enter did not quit")
+	}
+	if _, cmd := (model{cursor: 1, yesno: 4}).Update(testutil.Key(tea.KeyEnter)); cmd == nil {
+		t.Error("cancel enter did not quit")
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 3}).View()
+	})
+	for _, want := range []string{"<OK>", "<More>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+}
+
+func TestExtraButtonNoCancelAndDefaultNo(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	no_cancel = true
+	updated, _ := (model{yesno: 2}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("no-cancel tab from OK = %d, want 3", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("no-cancel tab wrap = %d, want 1", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 3}).View()
+	})
+	for _, want := range []string{"<OK>", "<Extra>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-cancel View output does not contain %q", want)
+		}
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("no-cancel View rendered Cancel")
+	}
+	setGlobals()
+	extra_button = true
+	default_no = true
+	updated, _ = (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.yesno != 4 {
+		t.Errorf("defaultno enter yesno = %d, want cancel state 4", got.yesno)
+	}
+}
+
+func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
+	setGlobals()
+	extra_label = "More"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without extra button")
 	}
 }

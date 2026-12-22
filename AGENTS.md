@@ -271,8 +271,11 @@ forwarded by the wrapper:
   `--no-label` and the `--ok-button`/`--cancel-button`/`--yes-button`/
   `--no-button` aliases
 - `--extra-button`/`--extra-label`: adds a localized Extra button between the
-  affirmative button and Cancel/No in `--yesno` and `--msgbox`; it exits with
-  status `3` and `--extra-label` overrides the label
+  affirmative button and Cancel/No (or after OK with `--no-cancel`) in
+  `--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`, `--inputbox`,
+  `--passwordbox`, `--form`, `--fselect` and `--dselect`; it exits with
+  status `3`, writes its result the same way as OK, and `--extra-label`
+  overrides the label
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,

@@ -57,7 +57,9 @@ var (
 	border       string
 	ok_label     string
 	cancel_label string
+	extra_label  string
 	no_cancel    bool
+	extra_button bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -81,6 +83,8 @@ type Radiolist_config struct {
 	Border      string
 	OKLabel     string
 	CancelLabel string
+	ExtraButton bool
+	ExtraLabel  string
 	NoCancel    bool
 	DefaultNo   bool
 	DefaultItem string
@@ -96,6 +100,53 @@ type model struct {
 	// Set when Esc/Ctrl+C is pressed.
 	cancelled  bool
 	timeoutSeq int
+}
+
+func lastFocusState() int {
+	if extra_button {
+		if no_cancel {
+			return 3
+		}
+		return 4
+	}
+	if no_cancel {
+		return 2
+	}
+	return 3
+}
+
+func extraFocusState() int {
+	return 3
+}
+
+func cancelFocusState() int {
+	if extra_button {
+		return 4
+	}
+	return 3
+}
+
+func cycleFocus(state, delta int) int {
+	last := lastFocusState()
+	if state < 1 || state > last {
+		return 1
+	}
+	state += delta
+	if state > last {
+		state = 1
+	}
+	if state < 1 {
+		state = last
+	}
+	return state
+}
+
+func isExtraFocus(state int) bool {
+	return extra_button && state == extraFocusState()
+}
+
+func isCancelFocus(state int) bool {
+	return !no_cancel && state == cancelFocusState()
 }
 
 func (m model) Init() tea.Cmd {
@@ -138,23 +189,23 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			if default_no && !no_cancel && m.yesno == 1 {
-				m.yesno = 3
+				m.yesno = cancelFocusState()
 			}
 			return m, tea.Quit
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		case "tab":
-			if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
-			} else if m.yesno < 3 {
-				m.yesno++
-			} else {
-				m.yesno = 1
+			m.yesno = cycleFocus(m.yesno, 1)
+		case "shift+tab":
+			m.yesno = cycleFocus(m.yesno, -1)
+		case "right":
+			if extra_button && m.yesno >= 2 {
+				m.yesno = cycleFocus(m.yesno, 1)
+			}
+		case "left":
+			if extra_button && m.yesno >= 2 {
+				m.yesno = cycleFocus(m.yesno, -1)
 			}
 		case "down", "j":
 			if m.yesno == 1 {
@@ -164,18 +215,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.position < listheight-1 {
 					m.position++
 				}
-			} else if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
 			} else {
-				if m.yesno < 3 {
-					m.yesno++
-				} else {
-					m.yesno = 1
-				}
+				m.yesno = cycleFocus(m.yesno, 1)
 			}
 		case "up", "k":
 			if m.yesno == 1 {
@@ -185,18 +226,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.position > 0 {
 					m.position--
 				}
-			} else if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
 			} else {
-				if m.yesno > 1 {
-					m.yesno--
-				} else {
-					m.yesno = 1
-				}
+				m.yesno = cycleFocus(m.yesno, -1)
 			}
 		case " ", "space":
 			for i := 0; i < len(items); i++ {
@@ -249,32 +280,24 @@ func (m model) View() tea.View {
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
 	active := -1
-	if no_cancel {
-		if m.yesno == 2 {
-			active = 0
-		}
-	} else {
-		switch m.yesno {
-		case 2:
-			active = 0
-		case 3:
-			active = 1
-		default:
-			if default_no {
-				active = 1
-			}
-		}
+	if m.yesno >= 2 && m.yesno <= lastFocusState() {
+		active = m.yesno - 2
+	} else if m.yesno == 1 && !no_cancel && default_no {
+		active = len(labels) - 1
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
 // RunRadiolist shows the radiolist and returns the chosen tag with the dialog
-// exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+// exit status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
 func RunRadiolist(m Radiolist_config) (string, int) {
 	height = m.Height
 	width = m.Width
@@ -308,6 +331,8 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	title = m.Title
 	ok_label = m.OKLabel
 	cancel_label = m.CancelLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -350,18 +375,23 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	p := NewProgram(model{cursor: cursor, position: position, yesno: 1})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	if r.(model).cancelled {
+	res := r.(model)
+	if res.cancelled {
 		return "", 255
 	}
-	if r.(model).yesno == 3 {
+	if isCancelFocus(res.yesno) {
 		return "", 1
+	}
+	code := 0
+	if isExtraFocus(res.yesno) {
+		code = 3
 	}
 	for i := 0; i < len(tags); i++ {
 		if status[i] == 1 {
-			return tags[i], 0
+			return tags[i], code
 		}
 	}
-	return "", 0
+	return "", code
 }
 
 func Radiolist(m Radiolist_config) string {
