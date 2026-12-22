@@ -56,7 +56,7 @@ go test ./...
 The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
-checklist quoting/separators, Extra buttons, Stage 2 boxes, date/time formats
+checklist quoting/separators, Extra/Help buttons, Stage 2 boxes, date/time formats
 and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
@@ -275,6 +275,11 @@ forwarded by the wrapper:
   `--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`, `--inputbox`,
   `--passwordbox`, `--form`, `--fselect` and `--dselect`; it exits with
   status `3`, writes its result the same way as OK, and `--extra-label`
+  overrides the label
+- `--help-button`/`--help-label`: adds a localized Help button after
+  OK/Cancel in `--menu`, `--checklist` and `--radiolist`; it exits with
+  status `2`, writes `HELP` followed by the focused item's tag (no ordinary
+  result; the tag is quoted when `--quoted` is active), and `--help-label`
   overrides the label
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,

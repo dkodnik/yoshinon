@@ -120,6 +120,7 @@ func runMenu(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
+		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -143,6 +144,9 @@ func runMenu(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	value, code := menu.RunMenu(m)
+	if code == 2 {
+		return Outcome{Result: result.New(common).Help(value), ExitCode: code}
+	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
@@ -158,6 +162,7 @@ func runRadiolist(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
+		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -186,6 +191,9 @@ func runRadiolist(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	value, code := radiolist.RunRadiolist(m)
+	if code == 2 {
+		return Outcome{Result: result.New(common).Help(value), ExitCode: code}
+	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
@@ -201,6 +209,7 @@ func runChecklist(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
+		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -229,6 +238,13 @@ func runChecklist(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	values, code := checklist.RunChecklist(m)
+	if code == 2 {
+		tag := ""
+		if len(values) > 0 {
+			tag = values[0]
+		}
+		return Outcome{Result: result.New(common).Help(tag), ExitCode: code}
+	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}

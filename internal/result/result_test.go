@@ -47,6 +47,21 @@ func TestString(t *testing.T) {
 	}
 }
 
+func TestHelp(t *testing.T) {
+	plain := New(dialogopt.Options{})
+	if got := plain.Help("a"); got != "HELP a" {
+		t.Errorf("plain Help = %q", got)
+	}
+	quoted := New(dialogopt.Options{Quoted: true})
+	if got := quoted.Help("hello world"); got != "HELP \"hello world\"" {
+		t.Errorf("quoted Help = %q", got)
+	}
+	single := New(dialogopt.Options{Quoted: true, SingleQuoted: true})
+	if got := single.Help("hello world"); got != "HELP 'hello world'" {
+		t.Errorf("single-quoted Help = %q", got)
+	}
+}
+
 func TestChecklistDefaults(t *testing.T) {
 	f := New(dialogopt.Options{})
 	if got := f.Checklist([]string{"a", "hello world", "x$y"}); got != `a "hello world" "x\$y"` {

@@ -25,8 +25,10 @@ func setGlobals() {
 	ok_label = ""
 	cancel_label = ""
 	extra_label = ""
+	help_label = ""
 	no_cancel = false
 	extra_button = false
+	help_button = false
 	default_no = false
 	default_item = ""
 	timeout_secs = 0
@@ -300,5 +302,167 @@ func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
 	})
 	if strings.Contains(out, "<More>") {
 		t.Errorf("extra label rendered without extra button")
+	}
+}
+
+func TestHelpButtonNavigationAndView(t *testing.T) {
+	setGlobals()
+	help_button = true
+	help_label = "Info"
+	updated, _ := (model{cursor: 0, position: 0, yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("tab to OK = %d, want 2", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("tab to Cancel = %d, want 3", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("tab to Help = %d, want 4", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("tab wrap = %d, want 1", got)
+	}
+	updated, _ = (model{yesno: 1}).Update(testutil.ShiftTabKey())
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("shift+tab wrap = %d, want 4", got)
+	}
+	updated, _ = (model{yesno: 2}).Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("right to Cancel = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 3}).Update(testutil.Key(tea.KeyLeft))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("left to OK = %d, want 2", got)
+	}
+	updated, _ = (model{yesno: 2}).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("down to Cancel = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 3}).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("down to Help = %d, want 4", got)
+	}
+	updated, _ = (model{yesno: 4}).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("down wraps to content = %d, want 1", got)
+	}
+	updated, _ = (model{yesno: 4}).Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("up to Cancel = %d, want 3", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 4}).View()
+	})
+	for _, want := range []string{"<OK>", "<Info>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+	updated, cmd := (model{cursor: 1, yesno: 4}).Update(testutil.Key(tea.KeyEnter))
+	got := updated.(model)
+	if cmd == nil || !isHelpFocus(got.yesno) {
+		t.Errorf("help enter: %+v, cmd %v", got, cmd)
+	}
+}
+
+func TestHelpButtonNoCancelAndDefaultNo(t *testing.T) {
+	setGlobals()
+	help_button = true
+	no_cancel = true
+	updated, _ := (model{yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("no-cancel tab to OK = %d, want 2", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("no-cancel tab to Help = %d, want 3", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("no-cancel tab wrap = %d, want 1", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 3}).View()
+	})
+	for _, want := range []string{"<OK>", "<Help>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-cancel Help View output does not contain %q", want)
+		}
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("no-cancel Help View rendered Cancel")
+	}
+
+	setGlobals()
+	help_button = true
+	extra_button = true
+	updated, _ = (model{yesno: 2}).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("extra+help tab to Extra = %d, want 3", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("extra+help tab to Cancel = %d, want 4", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 5 {
+		t.Errorf("extra+help tab to Help = %d, want 5", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("extra+help tab wrap = %d, want 1", got)
+	}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 5}).View()
+	})
+	for _, want := range []string{"<OK>", "<Extra>", "<Cancel>", "<Help>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("extra+help View output does not contain %q", want)
+		}
+	}
+
+	setGlobals()
+	help_button = true
+	extra_button = true
+	no_cancel = true
+	updated, _ = (model{yesno: 1}).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("extra+help+no-cancel tab to Help = %d, want 4", got)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("extra+help+no-cancel tab wrap = %d, want 1", got)
+	}
+
+	setGlobals()
+	help_button = true
+	default_no = true
+	updated, _ = (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.yesno != 3 {
+		t.Errorf("defaultno help enter yesno = %d, want cancel state 3", got.yesno)
+	}
+	setGlobals()
+	help_button = true
+	extra_button = true
+	default_no = true
+	updated, _ = (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.yesno != 4 {
+		t.Errorf("defaultno extra+help enter yesno = %d, want cancel state 4", got.yesno)
+	}
+}
+
+func TestHelpLabelIgnoredWithoutHelpButton(t *testing.T) {
+	setGlobals()
+	help_label = "Info"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if strings.Contains(out, "<Info>") {
+		t.Errorf("help label rendered without help button")
 	}
 }
