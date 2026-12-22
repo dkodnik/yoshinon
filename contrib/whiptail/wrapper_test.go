@@ -133,6 +133,23 @@ func TestWrapperForwardsSeparateWidgetInChain(t *testing.T) {
 		"--inputbox", "--separate-widget", "#", "Second", "8", "40")
 }
 
+func TestWrapperForwardsExtraButton(t *testing.T) {
+	res := runWrapper(t,
+		"--extra-button", "--extra-label", "More",
+		"--yesno", "Q", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--yesno", "--extra-button", "--extra-label", "More", "Q", "8", "40")
+}
+
+func TestWrapperForwardsExtraButtonOnMsgbox(t *testing.T) {
+	res := runWrapper(t,
+		"--msgbox", "--extra-button", "--extra-label", "More", "Hi", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--msgbox", "--extra-button", "--extra-label", "More", "Hi", "8", "40")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

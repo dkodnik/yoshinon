@@ -326,3 +326,8 @@ func KeyText(text string) tea.KeyMsg {
 func CtrlKey(code rune) tea.KeyMsg {
 	return tea.KeyPressMsg{Code: code, Mod: tea.ModCtrl}
 }
+
+// ShiftTabKey returns a Shift+Tab key-press message.
+func ShiftTabKey() tea.KeyMsg {
+	return tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
+}

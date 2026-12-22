@@ -85,3 +85,22 @@ func TestInfoboxFunctionAutoFitsSmallTerminal(t *testing.T) {
 		t.Errorf("Infobox output does not contain the message")
 	}
 }
+
+func TestMsgboxFunctionExtraButton(t *testing.T) {
+	setGlobals()
+	var got int
+	out := testutil.RunWithPTY(t, 24, 80, "\t\r", func() {
+		got = RunMsgbox(Msgbox_config{
+			Height: 8, Width: 40, Message: "Extra?", Title: "Msgbox",
+			ExtraButton: true, ExtraLabel: "More",
+		})
+	})
+	if got != 3 {
+		t.Errorf("RunMsgbox = %d, want 3", got)
+	}
+	for _, want := range []string{"<OK>", "<More>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Msgbox output does not contain %q", want)
+		}
+	}
+}

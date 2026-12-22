@@ -56,8 +56,8 @@ go test ./...
 The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
-checklist quoting/separators, Stage 2 boxes, date/time formats and wrapper
-forwarding). Tests that launch a box always use a PTY helper; do not run
+checklist quoting/separators, Extra buttons, Stage 2 boxes, date/time formats
+and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -270,6 +270,9 @@ forwarded by the wrapper:
 - custom button labels: `--ok-label`, `--cancel-label`, `--yes-label`,
   `--no-label` and the `--ok-button`/`--cancel-button`/`--yes-button`/
   `--no-button` aliases
+- `--extra-button`/`--extra-label`: adds a localized Extra button between the
+  affirmative button and Cancel/No in `--yesno` and `--msgbox`; it exits with
+  status `3` and `--extra-label` overrides the label
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,

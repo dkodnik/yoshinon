@@ -19,6 +19,8 @@ func setGlobals() {
 	border = "rounded"
 	yes_label = ""
 	no_label = ""
+	extra_label = ""
+	extra_button = false
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -26,6 +28,7 @@ func setGlobals() {
 }
 
 func TestUpdateStatus(t *testing.T) {
+	setGlobals()
 	tests := []struct {
 		name   string
 		start  int
@@ -38,6 +41,9 @@ func TestUpdateStatus(t *testing.T) {
 		{"left at start", 0, testutil.Key(tea.KeyLeft), 0},
 		{"tab", 0, testutil.Key(tea.KeyTab), 1},
 		{"tab back", 1, testutil.Key(tea.KeyTab), 0},
+		{"shift+tab", 0, testutil.ShiftTabKey(), 1},
+		{"up at start", 0, testutil.Key(tea.KeyUp), 0},
+		{"down", 0, testutil.Key(tea.KeyDown), 1},
 		{"other", 0, testutil.KeyText("x"), 0},
 	}
 	for _, test := range tests {
@@ -136,5 +142,84 @@ func TestView(t *testing.T) {
 				t.Errorf("status %d: View output does not contain %q", status, want)
 			}
 		}
+	}
+}
+
+func TestUpdateStatusWithExtraButton(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	tests := []struct {
+		name   string
+		start  int
+		key    tea.KeyMsg
+		status int
+	}{
+		{"right", 0, testutil.Key(tea.KeyRight), 1},
+		{"right to no", 1, testutil.Key(tea.KeyRight), 2},
+		{"right at end", 2, testutil.Key(tea.KeyRight), 2},
+		{"left", 2, testutil.Key(tea.KeyLeft), 1},
+		{"left at start", 0, testutil.Key(tea.KeyLeft), 0},
+		{"tab", 0, testutil.Key(tea.KeyTab), 1},
+		{"tab to no", 1, testutil.Key(tea.KeyTab), 2},
+		{"tab wraps", 2, testutil.Key(tea.KeyTab), 0},
+		{"shift+tab wraps", 0, testutil.ShiftTabKey(), 2},
+		{"shift+tab", 2, testutil.ShiftTabKey(), 1},
+		{"down", 0, testutil.Key(tea.KeyDown), 1},
+		{"up at start", 0, testutil.Key(tea.KeyUp), 0},
+		{"other", 1, testutil.KeyText("x"), 1},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			updated, cmd := (model{status: test.start}).Update(test.key)
+			if got := updated.(model); got.status != test.status {
+				t.Errorf("status = %d, want %d", got.status, test.status)
+			}
+			if cmd != nil {
+				t.Errorf("unexpected command: %v", cmd)
+			}
+		})
+	}
+}
+
+func TestExitCode(t *testing.T) {
+	setGlobals()
+	for status, want := range map[int]int{0: 0, 1: 1, 2: 1} {
+		if got := (model{status: status}).exitCode(); got != want {
+			t.Errorf("two buttons status %d: exitCode = %d, want %d", status, got, want)
+		}
+	}
+	extra_button = true
+	for status, want := range map[int]int{0: 0, 1: 3, 2: 1, 3: 1} {
+		if got := (model{status: status}).exitCode(); got != want {
+			t.Errorf("extra button status %d: exitCode = %d, want %d", status, got, want)
+		}
+	}
+}
+
+func TestExtraButtonView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{status: 1}).View()
+	})
+	for _, want := range []string{"<Yes>", "<More>", "<No>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+	if !strings.Contains(out, "<More>") {
+		t.Fatalf("missing custom extra label")
+	}
+}
+
+func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
+	setGlobals()
+	extra_label = "More"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without --extra-button")
 	}
 }

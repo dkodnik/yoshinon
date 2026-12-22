@@ -10,7 +10,7 @@ Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for
 
 `--infobox` draws the message and returns immediately (it does not wait for a key press).
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
-Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No and `255` when Esc, Ctrl+C or a `--timeout` expires.
+Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
 `--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` is accepted as a compatibility flag.
 The Stage 2 boxes follow the same result and exit-code conventions:
@@ -62,6 +62,8 @@ Options:
   --cancel-label <label>    override Cancel / use --cancel-button alias
   --yes-label   <label>     override Yes / use --yes-button alias
   --no-label    <label>     override No / use --no-button alias
+  --extra-button            add an extra button (exit code 3)
+  --extra-label <label>     override the Extra button label
   --defaultno               make No/Cancel the default choice
   --no-cancel               hide the Cancel button (--nocancel alias)
   --default-item <tag>      initially selected menu/checklist/radiolist tag
@@ -97,6 +99,10 @@ type for legacy scripts.
 - `--no-cancel` hides Cancel and makes Tab cycle between the content and OK.
 - Custom labels are enclosed in angle brackets, e.g. `--ok-label Save` renders
   `<Save>`. `--ok-button`/`--cancel-button` are accepted as aliases.
+- `--extra-button` adds an Extra button to `--msgbox` (`<OK>`, `<Extra>`) and
+  `--yesno` (`<Yes>`, `<Extra>`, `<No>`, between Yes and No). Selecting it
+  exits with status `3`. `--extra-label` overrides the localized Extra label;
+  Tab/Shift+Tab wrap across the buttons and the arrow keys move between them.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
 - `--max-input N` limits the number of characters accepted by input boxes.

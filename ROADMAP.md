@@ -110,7 +110,7 @@ widget family or option.
   inside a chain; boxes that produced no result contribute nothing.
 - Depends on 3.1 (first exercised together with 3.2).
 
-### Stage 3.4 — Extra button for yesno and msgbox
+### Stage 3.4 — Extra button for yesno and msgbox (complete)
 
 - `--extra-button` and `--extra-label`: third button placed between OK and
   Cancel (between Yes and No for yesno); pressing it exits with code `3`.

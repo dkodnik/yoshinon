@@ -18,6 +18,8 @@ func setGlobals() {
 	title = "Title"
 	border = "rounded"
 	ok_label = ""
+	extra_label = ""
+	extra_button = false
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -25,6 +27,7 @@ func setGlobals() {
 }
 
 func TestUpdate(t *testing.T) {
+	setGlobals()
 	tests := []struct {
 		name      string
 		key       tea.KeyMsg
@@ -129,5 +132,76 @@ func TestInfoboxCustomColors(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("Infobox output does not contain color %q", want)
 		}
+	}
+}
+
+func TestUpdateStatusWithExtraButton(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	tests := []struct {
+		name   string
+		start  int
+		key    tea.KeyMsg
+		status int
+	}{
+		{"right", 0, testutil.Key(tea.KeyRight), 1},
+		{"right at end", 1, testutil.Key(tea.KeyRight), 1},
+		{"left", 1, testutil.Key(tea.KeyLeft), 0},
+		{"left at start", 0, testutil.Key(tea.KeyLeft), 0},
+		{"tab", 0, testutil.Key(tea.KeyTab), 1},
+		{"tab wraps", 1, testutil.Key(tea.KeyTab), 0},
+		{"shift+tab", 0, testutil.ShiftTabKey(), 1},
+		{"down", 0, testutil.Key(tea.KeyDown), 1},
+		{"up", 1, testutil.Key(tea.KeyUp), 0},
+		{"other", 0, testutil.KeyText("x"), 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			updated, cmd := (model{status: test.start}).Update(test.key)
+			if got := updated.(model); got.status != test.status {
+				t.Errorf("status = %d, want %d", got.status, test.status)
+			}
+			if cmd != nil {
+				t.Errorf("unexpected command: %v", cmd)
+			}
+		})
+	}
+}
+
+func TestExitCode(t *testing.T) {
+	setGlobals()
+	if got := (model{}).exitCode(); got != 0 {
+		t.Errorf("OK exitCode = %d, want 0", got)
+	}
+	extra_button = true
+	for status, want := range map[int]int{0: 0, 1: 3, 2: 3} {
+		if got := (model{status: status}).exitCode(); got != want {
+			t.Errorf("status %d: exitCode = %d, want %d", status, got, want)
+		}
+	}
+}
+
+func TestExtraButtonView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{status: 1}).View()
+	})
+	for _, want := range []string{"<OK>", "<More>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+}
+
+func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
+	setGlobals()
+	extra_label = "More"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without --extra-button")
 	}
 }
