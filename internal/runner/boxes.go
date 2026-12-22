@@ -68,6 +68,7 @@ func runPasswordbox(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		MaxInput: common.MaxInput, Timeout: common.Timeout,
 	}
@@ -77,10 +78,10 @@ func runPasswordbox(inv Invocation) Outcome {
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
 	value, code := passwordbox.RunPasswordbox(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).String(value)}
+	return Outcome{Result: result.New(common).String(value), ExitCode: code}
 }
 
 func runInputbox(inv Invocation) Outcome {
@@ -91,6 +92,7 @@ func runInputbox(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		MaxInput: common.MaxInput, Timeout: common.Timeout,
 	}
@@ -103,10 +105,10 @@ func runInputbox(inv Invocation) Outcome {
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
 	value, code := inputbox.RunInputbox(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).String(value)}
+	return Outcome{Result: result.New(common).String(value), ExitCode: code}
 }
 
 func runMenu(inv Invocation) Outcome {
@@ -117,6 +119,7 @@ func runMenu(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -140,10 +143,10 @@ func runMenu(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	value, code := menu.RunMenu(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).String(value)}
+	return Outcome{Result: result.New(common).String(value), ExitCode: code}
 }
 
 func runRadiolist(inv Invocation) Outcome {
@@ -154,6 +157,7 @@ func runRadiolist(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -182,10 +186,10 @@ func runRadiolist(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	value, code := radiolist.RunRadiolist(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).String(value)}
+	return Outcome{Result: result.New(common).String(value), ExitCode: code}
 }
 
 func runChecklist(inv Invocation) Outcome {
@@ -196,6 +200,7 @@ func runChecklist(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
 	}
@@ -224,10 +229,10 @@ func runChecklist(inv Invocation) Outcome {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
 	values, code := checklist.RunChecklist(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).Checklist(values)}
+	return Outcome{Result: result.New(common).Checklist(values), ExitCode: code}
 }
 
 func runMsgbox(inv Invocation) Outcome {
@@ -294,6 +299,7 @@ func runForm(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		Timeout: common.Timeout,
 	}
@@ -325,10 +331,10 @@ func runForm(inv Invocation) Outcome {
 		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
 	}
 	values, code := form.RunForm(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).Values(values)}
+	return Outcome{Result: result.New(common).Values(values), ExitCode: code}
 }
 
 func runFselect(inv Invocation) Outcome {
@@ -347,6 +353,7 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
+		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		Timeout: common.Timeout, Dselect: dselect,
 	}
@@ -355,10 +362,10 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Title = i18n.TextCtx(common.Title, "title")
 	value, code := fselect.RunFselect(m)
-	if code != 0 {
+	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}
-	return Outcome{Result: result.New(common).String(value)}
+	return Outcome{Result: result.New(common).String(value), ExitCode: code}
 }
 
 func runCalendar(inv Invocation) Outcome {

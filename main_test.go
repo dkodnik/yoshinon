@@ -894,6 +894,147 @@ func TestExtraButtonExitCodesAndLabels(t *testing.T) {
 	}
 }
 
+func TestStage35ExtraButtonWidgets(t *testing.T) {
+	dir := t.TempDir()
+	selected := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(selected, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dirPath := dir + string(os.PathSeparator)
+	cases := []struct {
+		name          string
+		args          []string
+		extraInput    string
+		result        string
+		defaultResult string
+	}{
+		{
+			name:          "menu",
+			args:          []string{"--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"},
+			extraInput:    "\t\t\r",
+			result:        "a",
+			defaultResult: "a",
+		},
+		{
+			name:          "checklist",
+			args:          []string{"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"},
+			extraInput:    "\t\t\r",
+			result:        "a",
+			defaultResult: "a",
+		},
+		{
+			name:          "radiolist",
+			args:          []string{"--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"},
+			extraInput:    "\t\t\r",
+			result:        "a",
+			defaultResult: "a",
+		},
+		{
+			name:          "inputbox",
+			args:          []string{"--inputbox", "Value", "8", "40"},
+			extraInput:    "val\t\t\r",
+			result:        "val",
+			defaultResult: "",
+		},
+		{
+			name:          "passwordbox",
+			args:          []string{"--passwordbox", "Secret", "8", "40"},
+			extraInput:    "secret\t\t\r",
+			result:        "secret",
+			defaultResult: "",
+		},
+		{
+			name:          "form",
+			args:          []string{"--form", "Profile", "12", "50", "2", "Name:", "1", "1", "Alice", "1", "10", "5", "5"},
+			extraInput:    "\t\t\r",
+			result:        "Alice\n",
+			defaultResult: "Alice\n",
+		},
+		{
+			name:          "fselect",
+			args:          []string{"--fselect", selected, "12", "50"},
+			extraInput:    "\t\t\t\r",
+			result:        selected,
+			defaultResult: selected,
+		},
+		{
+			name:          "dselect",
+			args:          []string{"--dselect", dirPath, "12", "50"},
+			extraInput:    "\t\t\t\r",
+			result:        dirPath,
+			defaultResult: dirPath,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"/custom-extra", func(t *testing.T) {
+			args := append([]string{"--extra-button", "--extra-label", "More"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, tc.extraInput)
+			if got := exitCode(t, err); got != 3 {
+				t.Fatalf("exit = %d, want 3\n%s", got, ttyOut)
+			}
+			if stdout != tc.result {
+				t.Errorf("stdout = %q, want %q", stdout, tc.result)
+			}
+			for _, want := range []string{"<OK>", "<More>", "<Cancel>"} {
+				if !strings.Contains(ttyOut, want) {
+					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+				}
+			}
+		})
+		t.Run(tc.name+"/no-cancel", func(t *testing.T) {
+			args := append([]string{"--extra-button", "--no-cancel"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, tc.extraInput)
+			if got := exitCode(t, err); got != 3 {
+				t.Fatalf("exit = %d, want 3\n%s", got, ttyOut)
+			}
+			if stdout != tc.result {
+				t.Errorf("stdout = %q, want %q", stdout, tc.result)
+			}
+			for _, want := range []string{"<OK>", "<Extra>"} {
+				if !strings.Contains(ttyOut, want) {
+					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+				}
+			}
+			if strings.Contains(ttyOut, "<Cancel>") {
+				t.Errorf("no-cancel output contains Cancel:\n%s", ttyOut)
+			}
+		})
+		t.Run(tc.name+"/defaultno-cancels", func(t *testing.T) {
+			args := append([]string{"--extra-button", "--defaultno"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\r")
+			if got := exitCode(t, err); got != 1 {
+				t.Fatalf("exit = %d, want 1\n%s", got, ttyOut)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			if !strings.Contains(ttyOut, "<Extra>") {
+				t.Errorf("output does not contain Extra label:\n%s", ttyOut)
+			}
+		})
+		t.Run(tc.name+"/defaultno-no-cancel", func(t *testing.T) {
+			args := append([]string{"--extra-button", "--defaultno", "--no-cancel"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\r")
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+			}
+			if stdout != tc.defaultResult {
+				t.Errorf("stdout = %q, want %q", stdout, tc.defaultResult)
+			}
+		})
+		t.Run(tc.name+"/escape", func(t *testing.T) {
+			args := append([]string{"--extra-button"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\x1b")
+			if got := exitCode(t, err); got != 255 {
+				t.Fatalf("exit = %d, want 255\n%s", got, ttyOut)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+		})
+	}
+}
+
 func TestExtraButtonLocalizedLabel(t *testing.T) {
 	cmd := helperCommand(t, "--extra-button", "--yesno", "Q", "8", "40")
 	for i, env := range cmd.Env {

@@ -116,4 +116,6 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 - Esc/Ctrl+C and `--timeout` expiry exit with code 255, Extra with 3, Cancel/No
   with 1, and OK/Yes with 0. Yes/No, OK/Cancel and Extra labels are localized
   unless overridden with the custom-label options; `--extra-button` is
-  currently honored by `--yesno` and `--msgbox`.
+  honored by all widgets with OK/Cancel-style buttons (`--yesno`, `--msgbox`,
+  `--menu`, `--checklist`, `--radiolist`, `--inputbox`, `--passwordbox`,
+  `--form` and `--fselect`/`--dselect`).

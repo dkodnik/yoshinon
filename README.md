@@ -96,13 +96,16 @@ type for legacy scripts.
   focus starts on Cancel (or OK with `--no-cancel`); typing is ignored until
   the input field is focused with Tab. For list boxes Enter from the content
   area cancels unless you Tab to OK.
-- `--no-cancel` hides Cancel and makes Tab cycle between the content and OK.
+- `--no-cancel` hides Cancel; Tab cycles through the content and the remaining buttons (OK, and Extra when enabled).
 - Custom labels are enclosed in angle brackets, e.g. `--ok-label Save` renders
   `<Save>`. `--ok-button`/`--cancel-button` are accepted as aliases.
-- `--extra-button` adds an Extra button to `--msgbox` (`<OK>`, `<Extra>`) and
-  `--yesno` (`<Yes>`, `<Extra>`, `<No>`, between Yes and No). Selecting it
-  exits with status `3`. `--extra-label` overrides the localized Extra label;
-  Tab/Shift+Tab wrap across the buttons and the arrow keys move between them.
+- `--extra-button` adds an Extra button between the affirmative button and
+  Cancel/No in `--msgbox`, `--yesno`, `--menu`, `--checklist`, `--radiolist`,
+  `--inputbox`, `--passwordbox`, `--form`, `--fselect` and `--dselect`.
+  Selecting it exits with status `3` and writes the result the same way as OK
+  (for `--msgbox`/`--yesno` there is no result). `--extra-label` overrides the
+  localized Extra label; Tab/Shift+Tab cycle focus including Extra, and the
+  arrow keys move between buttons when Extra is present.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
 - `--max-input N` limits the number of characters accepted by input boxes.

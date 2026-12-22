@@ -119,7 +119,7 @@ widget family or option.
 - Localized default "Extra" label in all nine languages; `--help`, README,
   wrapper and tests.
 
-### Stage 3.5 — Extra button for the remaining widgets
+### Stage 3.5 — Extra button for the remaining widgets (complete)
 
 - `menu`, `checklist`, `radiolist`, `inputbox`, `passwordbox`, `form`,
   `fselect`/`dselect` honor `--extra-button`/`--extra-label`: exit code `3`,
