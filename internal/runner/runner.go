@@ -9,6 +9,7 @@ package runner
 
 import (
 	"fmt"
+	"strings"
 
 	"yoshinon/internal/dialogopt"
 	"yoshinon/internal/result"
@@ -347,9 +348,15 @@ func NewExecutor() *Executor {
 
 // Run executes the invocations in order, stopping according to the chaining
 // rules: Esc/Ctrl+C (255) always stops, a non-zero status stops unless the next
-// invocation was forced with --and-widget, and zero continues.  Non-empty
-// results of the invocations that ran are then written in plan order.  The exit
+// invocation was forced with --and-widget, and zero continues.  The exit
 // status is the status of the last invocation that ran.
+//
+// Non-empty results of the invocations that ran are then written in plan order.
+// Results that share an output descriptor are joined with --separate-widget
+// (a tab by default), matching dialog's chained-widget output.  A widget with
+// --separate-output provides its own separators, so no outer separator is
+// inserted before it; widgets that produced no result contribute nothing.  A
+// single result is written unchanged.
 func (e *Executor) Run(plan Plan) (int, error) {
 	if len(plan.Invocations) == 0 {
 		return 0, nil
@@ -379,15 +386,40 @@ func (e *Executor) Run(plan Plan) (int, error) {
 		lastCode = out.ExitCode
 		ran++
 	}
+	separator := "\t"
+	for i := 0; i < ran; i++ {
+		opts := plan.Invocations[i].Options
+		if opts.SeparateWidgetSet || opts.SeparateWidget != "" {
+			separator = opts.SeparateWidget
+		}
+	}
+	type outputGroup struct {
+		fd  int
+		buf strings.Builder
+	}
+	var groups []*outputGroup
+	byFD := map[int]*outputGroup{}
 	for i := 0; i < ran; i++ {
 		inv := &plan.Invocations[i]
 		if inv.result == "" {
 			continue
 		}
-		if e.Write == nil {
-			continue
+		group := byFD[inv.Options.OutputFD]
+		if group == nil {
+			group = &outputGroup{fd: inv.Options.OutputFD}
+			byFD[inv.Options.OutputFD] = group
+			groups = append(groups, group)
 		}
-		if err := e.Write(inv.Options.OutputFD, inv.result); err != nil {
+		if group.buf.Len() > 0 && !inv.Options.SeparateOutput {
+			group.buf.WriteString(separator)
+		}
+		group.buf.WriteString(inv.result)
+	}
+	if e.Write == nil {
+		return lastCode, nil
+	}
+	for _, group := range groups {
+		if err := e.Write(group.fd, group.buf.String()); err != nil {
 			return 0, err
 		}
 	}

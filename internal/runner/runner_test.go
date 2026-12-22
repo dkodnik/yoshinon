@@ -329,7 +329,7 @@ func TestExecutorWritesToEachInvocationOutputFD(t *testing.T) {
 	want := []struct {
 		fd  int
 		str string
-	}{{9, "three"}, {3, "one"}, {3, "two"}}
+	}{{9, "three"}, {3, "one\ttwo"}}
 	if !reflect.DeepEqual(writes, want) {
 		t.Errorf("writes = %+v, want %+v", writes, want)
 	}
@@ -418,7 +418,7 @@ func TestExecutorChainingRules(t *testing.T) {
 			codes:     []int{0, 0, 0},
 			andWidget: []bool{false, false, false},
 			wantRan:   []int{0, 1, 2},
-			wantWrite: []string{"box0", "box1", "box2"},
+			wantWrite: []string{"box0\tbox1\tbox2"},
 			wantCode:  0,
 		},
 		{
@@ -434,7 +434,7 @@ func TestExecutorChainingRules(t *testing.T) {
 			codes:     []int{0, 1, 0},
 			andWidget: []bool{false, false, true},
 			wantRan:   []int{0, 1, 2},
-			wantWrite: []string{"box0", "box2"},
+			wantWrite: []string{"box0\tbox2"},
 			wantCode:  0,
 		},
 		{
@@ -473,6 +473,125 @@ func TestExecutorChainingRules(t *testing.T) {
 			}
 			if code != test.wantCode {
 				t.Errorf("exit code = %d, want %d", code, test.wantCode)
+			}
+		})
+	}
+}
+
+func runExecutorResults(t *testing.T, invocations []Invocation, results []string) []string {
+	t.Helper()
+	if len(invocations) != len(results) {
+		t.Fatalf("len(invocations) = %d, len(results) = %d", len(invocations), len(results))
+	}
+	boxes := map[Box]BoxFunc{}
+	for i := range invocations {
+		index := i
+		box := Box(200 + i)
+		invocations[i].Box = box
+		boxes[box] = func(Invocation) Outcome {
+			return Outcome{Result: results[index]}
+		}
+	}
+	var writes []string
+	ex := &Executor{
+		Boxes: boxes,
+		Write: func(fd int, s string) error {
+			writes = append(writes, s)
+			return nil
+		},
+	}
+	if _, err := ex.Run(Plan{Invocations: invocations}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	return writes
+}
+
+func TestExecutorSeparateWidgetJoining(t *testing.T) {
+	plain := func() Invocation {
+		return Invocation{Options: dialogopt.Options{OutputFD: 1}}
+	}
+	withSeparator := func(separator string) Invocation {
+		return Invocation{Options: dialogopt.Options{
+			OutputFD:          1,
+			SeparateWidget:    separator,
+			SeparateWidgetSet: true,
+		}}
+	}
+	separateOutput := func() Invocation {
+		return Invocation{Options: dialogopt.Options{OutputFD: 1, SeparateOutput: true}}
+	}
+	tests := []struct {
+		name    string
+		invs    []Invocation
+		results []string
+		want    []string
+	}{
+		{
+			name:    "default tab between chained results",
+			invs:    []Invocation{plain(), plain()},
+			results: []string{"one", "two"},
+			want:    []string{"one\ttwo"},
+		},
+		{
+			name:    "custom separator",
+			invs:    []Invocation{withSeparator("|"), plain()},
+			results: []string{"one", "two"},
+			want:    []string{"one|two"},
+		},
+		{
+			name:    "last separator wins",
+			invs:    []Invocation{withSeparator("|"), withSeparator("#")},
+			results: []string{"one", "two"},
+			want:    []string{"one#two"},
+		},
+		{
+			name:    "explicit empty separator",
+			invs:    []Invocation{withSeparator(""), plain()},
+			results: []string{"one", "two"},
+			want:    []string{"onetwo"},
+		},
+		{
+			name:    "single invocation is unchanged",
+			invs:    []Invocation{withSeparator("|")},
+			results: []string{"one"},
+			want:    []string{"one"},
+		},
+		{
+			name:    "empty results contribute nothing",
+			invs:    []Invocation{plain(), plain(), plain()},
+			results: []string{"one", "", "three"},
+			want:    []string{"one\tthree"},
+		},
+		{
+			name:    "separate output checklist then input",
+			invs:    []Invocation{separateOutput(), plain()},
+			results: []string{"a\nb\n", "hello"},
+			want:    []string{"a\nb\n\thello"},
+		},
+		{
+			name:    "input then separate output checklist",
+			invs:    []Invocation{plain(), separateOutput()},
+			results: []string{"hello", "a\nb\n"},
+			want:    []string{"helloa\nb\n"},
+		},
+		{
+			name:    "two separate output checklists",
+			invs:    []Invocation{separateOutput(), separateOutput()},
+			results: []string{"a\nb\n", "c\nd\n"},
+			want:    []string{"a\nb\nc\nd\n"},
+		},
+		{
+			name:    "output separator does not suppress widget separator",
+			invs:    []Invocation{plain(), plain()},
+			results: []string{"a,b", "c,d"},
+			want:    []string{"a,b\tc,d"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := runExecutorResults(t, test.invs, test.results)
+			if !reflect.DeepEqual(got, test.want) {
+				t.Errorf("writes = %q, want %q", got, test.want)
 			}
 		})
 	}

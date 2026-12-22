@@ -1530,8 +1530,71 @@ func TestStage32ChainedResultsInOrder(t *testing.T) {
 	if got := exitCode(t, err); got != 0 {
 		t.Fatalf("result chain exit = %d, want 0\n%s", got, ttyOut)
 	}
+	if stdout != "one\ttwo" {
+		t.Errorf("chain stdout = %q, want one\\ttwo", stdout)
+	}
+}
+
+func TestStage33CustomWidgetSeparator(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--separate-widget", "|",
+		"--inputbox", "First value", "8", "40",
+		"--and-widget", "--separate-widget", "#",
+		"--inputbox", "Second value", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "First value", input: "one\r"},
+		{waitFor: "Second value", input: "two\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("separator chain exit = %d, want 0\n%s", got, ttyOut)
+	}
+	if stdout != "one#two" {
+		t.Errorf("chain stdout = %q, want one#two (last --separate-widget wins)", stdout)
+	}
+}
+
+func TestStage33EmptyWidgetSeparator(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--separate-widget", "",
+		"--inputbox", "First value", "8", "40",
+		"--and-widget", "--inputbox", "Second value", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "First value", input: "one\r"},
+		{waitFor: "Second value", input: "two\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("empty separator chain exit = %d, want 0\n%s", got, ttyOut)
+	}
 	if stdout != "onetwo" {
 		t.Errorf("chain stdout = %q, want onetwo", stdout)
+	}
+}
+
+func TestStage33SingleWidgetSeparatorUnchanged(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--separate-widget", "|",
+		"--inputbox", "Only value", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "Only value", input: "one\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("single widget exit = %d, want 0\n%s", got, ttyOut)
+	}
+	if stdout != "one" {
+		t.Errorf("single widget stdout = %q, want one", stdout)
+	}
+}
+
+func TestStage33SeparateOutputChecklistInChain(t *testing.T) {
+	ttyOut, stdout, err := runCommandPTYSteps(t, helperCommand(t,
+		"--separate-output",
+		"--checklist", "Pick", "10", "40", "3", "a", "Alpha", "ON", "b", "Bravo", "ON",
+		"--and-widget", "--inputbox", "Value", "8", "40"), 24, 80, []ptyStep{
+		{waitFor: "Pick", input: "\r"},
+		{waitFor: "Value", input: "hello\r"},
+	})
+	if got := exitCode(t, err); got != 0 {
+		t.Fatalf("checklist chain exit = %d, want 0\n%s", got, ttyOut)
+	}
+	if stdout != "a\nb\n\thello" {
+		t.Errorf("checklist chain stdout = %q, want a\\nb\\n\\thello", stdout)
 	}
 }
 

@@ -110,9 +110,8 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--timebox` honor `--date-format`/`--time-format` (`strftime` directives),
   and `--form` returns editable field values one per line (or separated by
   `--output-separator`) with a trailing separator.
-- `--separate-widget` is forwarded, but chained result joining is not applied
-  yet: results from chained widgets are written consecutively without a
-  separator.
+- `--separate-widget` is forwarded and joins chained widget results (a tab by
+  default); widgets using `--separate-output` keep their own separators.
 - Esc/Ctrl+C and `--timeout` expiry exit with code 255, Cancel/No with 1, and
   OK/Yes with 0. Yes/No and OK/Cancel labels are localized unless overridden
   with the custom-label options.

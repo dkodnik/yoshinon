@@ -304,8 +304,9 @@ chain, and forwards `--and-widget`. A `--timeout` expiry acts like Esc/Cancel
 and exits with status `255`; `0` disables it. A second box option starts the
 next widget: plain adjacent widgets run only after exit `0`, while
 `--and-widget` continues after Cancel/No but not after Esc/Ctrl+C/timeout.
-`--separate-widget` is forwarded; result joining is not applied yet, so chained
-results are written consecutively without a separator.
+Chained results are joined with `--separate-widget` (a tab by default) per
+output descriptor; widgets with no result contribute nothing, and
+`--separate-output` checklists keep their own separators.
 
 ### Internals: runner and plans
 
@@ -316,9 +317,13 @@ and result buffer. A second box option starts a new invocation, `--and-widget`
 marks the next invocation as forced, and common options are reset to the theme
 defaults for every invocation. `Executor.Run` executes the chain according to
 dialog's rules (Esc/255 always stops, `--and-widget` continues after Cancel/No,
-plain adjacent widgets continue only after `0`), then writes non-empty results
-of the widgets that ran to their `output_fd` in plan order and returns the exit
-status of the last widget that ran. New box or chaining options belong in
+plain adjacent widgets continue only after `0`), then joins the non-empty
+results of the widgets that ran with `--separate-widget` (tab by default,
+unless `--separate-output` supplies its own separators) and writes them to
+their `output_fd` in plan order, returning the exit status of the last widget
+that ran. A single invocation's result is written unchanged. A
+`SeparateWidgetSet` flag on `dialogopt.Options` distinguishes an explicit empty
+separator from an unset one. New box or chaining options belong in
 `internal/runner`, with unit tests for plan building and execution order.
 
 ## 5. Verify the installation
