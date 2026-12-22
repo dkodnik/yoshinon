@@ -159,6 +159,23 @@ func TestWrapperForwardsHelpButton(t *testing.T) {
 		"--menu", "--help-button", "--help-label", "Info", "Pick", "10", "50", "3", "a", "Alpha")
 }
 
+func TestWrapperForwardsItemHelp(t *testing.T) {
+	res := runWrapper(t,
+		"--item-help",
+		"--menu", "Pick", "10", "50", "3", "a", "Alpha", "Help for Alpha")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--menu", "--item-help", "Pick", "10", "50", "3", "a", "Alpha", "Help for Alpha")
+
+	res = runWrapper(t,
+		"--item-help", "--checklist", "Pick", "10", "50", "3",
+		"a", "Alpha", "on", "Help A", "b", "Bravo", "Off", "Help B")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--checklist", "--item-help", "Pick", "10", "50", "3",
+		"a", "Alpha", "ON", "Help A", "b", "Bravo", "OFF", "Help B")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

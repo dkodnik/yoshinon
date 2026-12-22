@@ -136,7 +136,7 @@ widget family or option.
 - Localized default "Help" label in all nine languages; wrapper, help, docs
   and tests.
 
-### Stage 3.7 — `--item-help`
+### Stage 3.7 — `--item-help` (complete)
 
 - List rows accept an extra help field per item (menu: `tag item help`;
   checklist/radiolist: `tag item status help`); without the flag the existing

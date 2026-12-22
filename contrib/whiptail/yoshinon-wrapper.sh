@@ -12,7 +12,7 @@
 #  * --output-fd N / --stdout are honoured.
 #  * Compatibility options such as --defaultno, --no-cancel, custom button
 #    labels, --extra-button/--extra-label, --help-button/--help-label,
-#    --default-item, --max-input, --timeout, --date-format,
+#    --item-help, --default-item, --max-input, --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
 #    natively to yoshinon.
@@ -87,8 +87,14 @@ next_and=0
 
 append_widget() {
     if [ "$cur_box" = "--checklist" ] || [ "$cur_box" = "--radiolist" ]; then
-        local j
-        for (( j = 6; j < ${#cur_pos[@]}; j += 3 )); do
+        local j step=3 opt has_item_help=0
+        for opt in "${cur_opts[@]}"; do
+            [ "$opt" = "--item-help" ] && has_item_help=1
+        done
+        if [ "$has_item_help" = 1 ]; then
+            step=4
+        fi
+        for (( j = 6; j < ${#cur_pos[@]}; j += step )); do
             case "${cur_pos[j]}" in
                 [Oo][Nn]) cur_pos[j]=ON ;;
                 [Oo][Ff][Ff]) cur_pos[j]=OFF ;;
@@ -211,7 +217,7 @@ while (( i < n )); do
             ((i++))
             is_option=1
             ;;
-        --defaultno|--no-cancel|--nocancel|--extra-button|--help-button|\
+        --defaultno|--no-cancel|--nocancel|--extra-button|--help-button|--item-help|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
             item=("$a")
             ((i++))

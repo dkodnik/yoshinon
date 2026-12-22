@@ -59,9 +59,11 @@ var (
 	cancel_label string
 	extra_label  string
 	help_label   string
+	help_texts   []string
 	no_cancel    bool
 	extra_button bool
 	help_button  bool
+	item_help    bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -92,6 +94,8 @@ type Radiolist_config struct {
 	NoCancel    bool
 	DefaultNo   bool
 	DefaultItem string
+	ItemHelp    bool
+	HelpTexts   []string
 	Timeout     int
 }
 type model struct {
@@ -162,6 +166,26 @@ func isHelpFocus(state int) bool {
 
 func isCancelFocus(state int) bool {
 	return !no_cancel && state == cancelFocusState()
+}
+
+// itemHelpText returns the help text displayed for the focused row.
+func itemHelpText(m model) string {
+	if !item_help || m.cursor < 0 || m.cursor >= len(help_texts) {
+		return ""
+	}
+	return help_texts[m.cursor]
+}
+
+// helpResult returns what the Help exit writes: the item-help text when
+// --item-help is active, otherwise the focused item's tag.
+func helpResult(m model) string {
+	if item_help {
+		return itemHelpText(m)
+	}
+	if m.cursor >= 0 && m.cursor < len(tags) {
+		return tags[m.cursor]
+	}
+	return ""
 }
 
 func (m model) Init() tea.Cmd {
@@ -311,6 +335,9 @@ func (m model) View() tea.View {
 		active = cancelFocusState() - 2
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
+	if item_help {
+		ShowItemHelp(itemHelpText(m), bgcolor, boxcolor)
+	}
 	return tea.NewView(boxcolor)
 }
 
@@ -353,6 +380,9 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	extra_label = m.ExtraLabel
 	help_button = m.HelpButton
 	help_label = m.HelpLabel
+	help_texts = make([]string, len(m.HelpTexts))
+	copy(help_texts, m.HelpTexts)
+	item_help = m.ItemHelp
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -403,11 +433,7 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 		return "", 1
 	}
 	if isHelpFocus(res.yesno) {
-		tag := ""
-		if res.cursor >= 0 && res.cursor < len(tags) {
-			tag = tags[res.cursor]
-		}
-		return tag, 2
+		return helpResult(res), 2
 	}
 	code := 0
 	if isExtraFocus(res.yesno) {

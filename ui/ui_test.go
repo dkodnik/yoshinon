@@ -116,6 +116,28 @@ func TestDrawBordersUsesAbsoluteCursorPositioning(t *testing.T) {
 	}
 }
 
+func TestShowItemHelp(t *testing.T) {
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		ShowItemHelp("Help for Alpha", "\033[1;48;2;1;2;3m", "\033[1;48;2;4;5;6m")
+	})
+	if !strings.Contains(out, "\033[24;1H") {
+		t.Errorf("item help was not positioned on the bottom row:\n%q", out)
+	}
+	if !strings.Contains(out, " Help for Alpha") {
+		t.Errorf("item help text missing:\n%q", out)
+	}
+	if !strings.Contains(out, "48;2;4;5;6") {
+		t.Errorf("item help did not use the box color:\n%q", out)
+	}
+
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		ShowItemHelp("", "\033[1;48;2;1;2;3m", "\033[1;48;2;4;5;6m")
+	})
+	if strings.Contains(out, "Help for Alpha") {
+		t.Errorf("empty item help did not clear stale text:\n%q", out)
+	}
+}
+
 func TestShowMessageFits(t *testing.T) {
 	out := testutil.CaptureStderr(t, 24, 80, func() {
 		Show_message("Hello", "Title", "\033[1m", 40, 10)

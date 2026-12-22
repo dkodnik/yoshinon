@@ -369,6 +369,26 @@ func Show_message(message string, title string, boxcolor string, width int, heig
 	}
 }
 
+// ShowItemHelp draws the --item-help line on the last terminal row, like
+// dialog does.  The row is cleared first so moving between items does not
+// leave stale text behind.
+func ShowItemHelp(text string, bgcolor string, boxcolor string) {
+	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
+	if err != nil {
+		panic(err)
+	}
+	wsrow := int(ws.Row)
+	wscol := int(ws.Col)
+	if wsrow < 1 || wscol < 1 {
+		return
+	}
+	control := fmt.Sprintf("\033[%d;1H", wsrow)
+	fmt.Fprint(os.Stderr, control+bgcolor+strings.Repeat(" ", wscol)+"\033[0m")
+	if text != "" {
+		fmt.Fprint(os.Stderr, control+boxcolor+" "+Clip(text, wscol-1)+"\033[0m"+bgcolor)
+	}
+}
+
 // Width returns the number of terminal columns used by s.  It is used instead
 // of len() for centering and padding, because UTF-8 text and CJK characters
 // do not occupy one column per byte.

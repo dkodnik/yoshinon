@@ -26,9 +26,11 @@ func setGlobals() {
 	cancel_label = ""
 	extra_label = ""
 	help_label = ""
+	help_texts = nil
 	no_cancel = false
 	extra_button = false
 	help_button = false
+	item_help = false
 	default_no = false
 	default_item = ""
 	timeout_secs = 0
@@ -464,5 +466,42 @@ func TestHelpLabelIgnoredWithoutHelpButton(t *testing.T) {
 	})
 	if strings.Contains(out, "<Info>") {
 		t.Errorf("help label rendered without help button")
+	}
+}
+
+func TestItemHelpDisplayAndResult(t *testing.T) {
+	setGlobals()
+	item_help = true
+	help_texts = []string{"Hint Alpha", "Hint Bravo", "Hint Charlie"}
+
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "Hint Alpha") {
+		t.Errorf("View does not show the focused item's help")
+	}
+	if !strings.Contains(out, "\033[24;1H") {
+		t.Errorf("item help is not drawn on the bottom terminal line")
+	}
+
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 1, position: 1, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "Hint Bravo") {
+		t.Errorf("View does not show help for the moved cursor")
+	}
+
+	if got := helpResult(model{cursor: 1}); got != "Hint Bravo" {
+		t.Errorf("helpResult = %q, want Hint Bravo", got)
+	}
+	item_help = false
+	if got := helpResult(model{cursor: 1}); got != "b" {
+		t.Errorf("helpResult without item-help = %q, want tag b", got)
+	}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if strings.Contains(out, "Hint Alpha") {
+		t.Errorf("item help was displayed without --item-help")
 	}
 }

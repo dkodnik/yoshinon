@@ -38,6 +38,7 @@ type Options struct {
 
 	// List and input options.
 	DefaultItem string
+	ItemHelp    bool
 	MaxInput    int
 	Timeout     int // seconds; 0 disables the timeout
 
@@ -223,6 +224,9 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		}
 		opts.DefaultItem = value
 		return next + 1, true, nil
+	case "--item-help":
+		opts.ItemHelp = true
+		return i + 1, true, nil
 	case "--max-input":
 		value, next, err := optionValue(args, i, "--max-input")
 		if err != nil {
