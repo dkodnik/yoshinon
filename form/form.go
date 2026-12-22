@@ -29,6 +29,7 @@ type Item struct {
 	ItemX    int
 	FieldLen int
 	InputLen int
+	Help     string
 }
 
 // FormItem is an alias for Item, provided for symmetry with other configs.
@@ -49,6 +50,10 @@ type Form_config struct {
 	CancelLabel string
 	ExtraButton bool
 	ExtraLabel  string
+	HelpButton  bool
+	HelpLabel   string
+	ItemHelp    bool
+	HelpTags    bool
 	NoCancel    bool
 	DefaultNo   bool
 	Timeout     int
@@ -63,8 +68,12 @@ var (
 	ok_label     string
 	cancel_label string
 	extra_label  string
+	help_label   string
 	no_cancel    bool
 	extra_button bool
+	help_button  bool
+	item_help    bool
+	help_tags    bool
 	default_no   bool
 	timeout_secs int
 	bgcolor      = "\033[1;48;2;100;149;237m"
@@ -76,8 +85,10 @@ type model struct {
 	items      []Item
 	inputs     []textinput.Model
 	focus      int
+	choice     int
 	chosen     bool
 	extra      bool
+	help       bool
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
@@ -136,6 +147,7 @@ func initialModel(items []Item) model {
 	}
 	if m.focus < len(items) {
 		m.inputs[m.focus].Focus()
+		m.choice = m.focus
 	}
 	return m
 }
@@ -155,6 +167,7 @@ func (m *model) focusField(idx int) {
 	m.focus = idx
 	if idx < len(m.items) {
 		m.inputs[idx].Focus()
+		m.choice = idx
 	}
 }
 
@@ -164,6 +177,9 @@ func (m model) buttonCount() int {
 		n++
 	}
 	if !no_cancel {
+		n++
+	}
+	if help_button {
 		n++
 	}
 	return n
@@ -177,7 +193,25 @@ func (m model) cancelIndex() int {
 	if no_cancel {
 		return -1
 	}
-	return len(m.items) + m.buttonCount() - 1
+	idx := len(m.items) + 1
+	if extra_button {
+		idx++
+	}
+	return idx
+}
+
+func (m model) helpIndex() int {
+	if !help_button {
+		return -1
+	}
+	idx := len(m.items) + 1
+	if extra_button {
+		idx++
+	}
+	if !no_cancel {
+		idx++
+	}
+	return idx
 }
 
 func (m model) isExtraFocus() bool {
@@ -186,6 +220,31 @@ func (m model) isExtraFocus() bool {
 
 func (m model) isCancelFocus() bool {
 	return !no_cancel && m.focus == m.cancelIndex()
+}
+
+func (m model) isHelpFocus() bool {
+	return help_button && m.focus == m.helpIndex()
+}
+
+// itemHelpText returns the help text displayed for the focused form item.
+func itemHelpText(m model) string {
+	if !item_help || m.choice < 0 || m.choice >= len(m.items) {
+		return ""
+	}
+	return m.items[m.choice].Help
+}
+
+// helpResult returns what the Help exit writes: the item-help text when
+// --item-help is active, otherwise the focused item's label.  With
+// --help-tags the label is always used, even when --item-help is set.
+func helpResult(m model) string {
+	if m.choice < 0 || m.choice >= len(m.items) {
+		return ""
+	}
+	if item_help && !help_tags {
+		return itemHelpText(m)
+	}
+	return m.items[m.choice].Label
 }
 
 func (m *model) moveFocus(delta int) {
@@ -233,6 +292,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if m.isExtraFocus() {
 				m.chosen = true
 				m.extra = true
+			} else if m.isHelpFocus() {
+				m.chosen = true
+				m.help = true
 			} else if m.focus == len(m.items) || no_cancel {
 				m.chosen = true
 			}
@@ -244,7 +306,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.moveFocus(-1)
 			return m, timer
 		case "left", "right":
-			if extra_button && m.focus >= len(m.items) {
+			if (extra_button || help_button) && m.focus >= len(m.items) {
 				delta := 1
 				if key == "left" {
 					delta = -1
@@ -377,11 +439,17 @@ func (m model) View() tea.View {
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
+	if help_button {
+		labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+	}
 	active := -1
 	if m.focus >= len(m.items) && m.focus < len(m.items)+m.buttonCount() {
 		active = m.focus - len(m.items)
 	}
 	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", row, col)+RenderButtons(width, labels, active, boxcolor, cursorcolor))
+	if item_help {
+		ShowItemHelp(itemHelpText(m), bgcolor, boxcolor)
+	}
 	return tea.NewView(boxcolor)
 }
 
@@ -391,6 +459,13 @@ func (m model) View() tea.View {
 // RunForm shows the form and returns its editable values with the dialog exit
 // status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
 func RunForm(m Form_config) ([]string, int) {
+	values, _, _, code := RunFormState(m)
+	return values, code
+}
+
+// RunFormState is RunForm plus the focused item's Help result and the current
+// editable values, used to format --help-status and ItemHelp exits.
+func RunFormState(m Form_config) ([]string, string, []string, int) {
 	height = m.Height
 	width = m.Width
 	message = m.Message
@@ -412,6 +487,10 @@ func RunForm(m Form_config) ([]string, int) {
 	cancel_label = m.CancelLabel
 	extra_button = m.ExtraButton
 	extra_label = m.ExtraLabel
+	help_button = m.HelpButton
+	help_label = m.HelpLabel
+	item_help = m.ItemHelp
+	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	timeout_secs = m.Timeout
@@ -441,7 +520,7 @@ func RunForm(m Form_config) ([]string, int) {
 		if res.cancelCode == 0 {
 			res.cancelCode = 255
 		}
-		return nil, res.cancelCode
+		return nil, "", nil, res.cancelCode
 	}
 	values := make([]string, 0, len(items))
 	for i, item := range items {
@@ -449,11 +528,14 @@ func RunForm(m Form_config) ([]string, int) {
 			values = append(values, res.inputs[i].Value())
 		}
 	}
+	if res.help {
+		return nil, helpResult(res), values, 2
+	}
 	code := 0
 	if res.extra {
 		code = 3
 	}
-	return values, code
+	return values, "", nil, code
 }
 
 func Form(m Form_config) []string {

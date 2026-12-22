@@ -1305,6 +1305,126 @@ func TestStage37ItemHelpListWidgets(t *testing.T) {
 	}
 }
 
+func TestStage38HelpTagsAndHelpStatus(t *testing.T) {
+	listCases := []struct {
+		name    string
+		args    []string
+		helpTab string
+	}{
+		{
+			name:    "menu",
+			args:    []string{"--menu", "Pick", "10", "50", "3", "a", "Alpha", "Hint Alpha", "b", "Bravo", "Hint Bravo"},
+			helpTab: "j\t\t\t\r",
+		},
+		{
+			name:    "checklist",
+			args:    []string{"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "Hint Alpha", "b", "Bravo", "ON", "Hint Bravo"},
+			helpTab: "j\t\t\t\r",
+		},
+		{
+			name:    "radiolist",
+			args:    []string{"--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "Hint Alpha", "b", "Bravo", "OFF", "Hint Bravo"},
+			helpTab: "j\t\t\t\r",
+		},
+	}
+	for _, tc := range listCases {
+		t.Run(tc.name+"/help-tags", func(t *testing.T) {
+			args := append([]string{"--item-help", "--help-button", "--help-tags"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, tc.helpTab)
+			if got := exitCode(t, err); got != 2 {
+				t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+			}
+			if stdout != "HELP b" {
+				t.Errorf("stdout = %q, want %q", stdout, "HELP b")
+			}
+		})
+	}
+
+	t.Run("checklist/help-status", func(t *testing.T) {
+		args := []string{"--item-help", "--help-button", "--help-status",
+			"--checklist", "Pick", "10", "50", "3",
+			"a", "Alpha", "ON", "Hint Alpha", "b", "Bravo", "ON", "Hint Bravo"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "j\t\t\t\r")
+		if got := exitCode(t, err); got != 2 {
+			t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+		}
+		if stdout != "HELP Hint Bravo a b" {
+			t.Errorf("stdout = %q, want %q", stdout, "HELP Hint Bravo a b")
+		}
+	})
+
+	t.Run("radiolist/help-status", func(t *testing.T) {
+		args := []string{"--item-help", "--help-button", "--help-status",
+			"--radiolist", "Pick", "10", "50", "3",
+			"a", "Alpha", "ON", "Hint Alpha", "b", "Bravo", "OFF", "Hint Bravo"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "j\t\t\t\r")
+		if got := exitCode(t, err); got != 2 {
+			t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+		}
+		if stdout != "HELP Hint Bravo a" {
+			t.Errorf("stdout = %q, want %q", stdout, "HELP Hint Bravo a")
+		}
+	})
+
+	formArgs := []string{"--form", "Pick", "20", "60", "5",
+		"Name:", "1", "1", "Alice", "1", "10", "20", "20",
+		"Info:", "2", "1", "fixed", "2", "10", "0", "0",
+		"Age:", "3", "1", "30", "3", "10", "5", "5"}
+	itemHelpFormArgs := []string{"--item-help", "--form", "Pick", "20", "60", "5",
+		"Name:", "1", "1", "Alice", "1", "10", "20", "20", "Hint Name",
+		"Info:", "2", "1", "fixed", "2", "10", "0", "0", "Hint Info",
+		"Age:", "3", "1", "30", "3", "10", "5", "5", "Hint Age"}
+
+	t.Run("form/help-status", func(t *testing.T) {
+		args := append([]string{"--help-button", "--help-status"}, formArgs...)
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\t\t\t\r")
+		if got := exitCode(t, err); got != 2 {
+			t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+		}
+		if stdout != "HELP Age:\nAlice\n30\n" {
+			t.Errorf("stdout = %q, want %q", stdout, "HELP Age:\nAlice\n30\n")
+		}
+		if !strings.Contains(ttyOut, "<Help>") {
+			t.Errorf("output does not contain <Help>:\n%s", ttyOut)
+		}
+	})
+
+	t.Run("form/item-help", func(t *testing.T) {
+		args := append([]string{"--help-button"}, itemHelpFormArgs...)
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\t\t\t\r")
+		if got := exitCode(t, err); got != 2 {
+			t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+		}
+		if stdout != "HELP Hint Age" {
+			t.Errorf("stdout = %q, want %q", stdout, "HELP Hint Age")
+		}
+		for _, want := range []string{"Hint Name", "Hint Age"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+			}
+		}
+	})
+
+	t.Run("form/help-tags", func(t *testing.T) {
+		args := append([]string{"--help-button", "--help-tags"}, itemHelpFormArgs...)
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\t\t\t\r")
+		if got := exitCode(t, err); got != 2 {
+			t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+		}
+		if stdout != "HELP Age:" {
+			t.Errorf("stdout = %q, want %q", stdout, "HELP Age:")
+		}
+	})
+
+	t.Run("form/item-help-arity", func(t *testing.T) {
+		args := append([]string{"--help-button"}, itemHelpFormArgs[2:]...)
+		_, _, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\t\t\t\r")
+		if got := exitCode(t, err); got != 1 {
+			t.Fatalf("exit = %d, want 1", got)
+		}
+	})
+}
+
 func TestExtraButtonLocalizedLabel(t *testing.T) {
 	cmd := helperCommand(t, "--extra-button", "--yesno", "Q", "8", "40")
 	for i, env := range cmd.Env {
@@ -1359,6 +1479,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--defaultno", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
 		"--default-item", "--max-input",
+		"--help-tags", "--help-status",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",

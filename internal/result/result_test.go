@@ -62,6 +62,26 @@ func TestHelp(t *testing.T) {
 	}
 }
 
+func TestHelpStatus(t *testing.T) {
+	plain := New(dialogopt.Options{OutputSeparator: ","})
+	if got := plain.ChecklistHelpStatus("pick", []string{"a", "b c"}); got != `HELP pick,a,"b c"` {
+		t.Errorf("ChecklistHelpStatus = %q", got)
+	}
+	if got := plain.RadiolistHelpStatus("pick", []string{"a"}); got != "HELP pick,a" {
+		t.Errorf("RadiolistHelpStatus = %q", got)
+	}
+	if got := plain.FormHelpStatus("Name:", []string{"Alice", "30"}); got != "HELP Name:,Alice,30," {
+		t.Errorf("FormHelpStatus = %q", got)
+	}
+	sep := New(dialogopt.Options{SeparateOutput: true, Quoted: true})
+	if got := sep.ChecklistHelpStatus("pick", []string{"a b", "c"}); got != "HELP pick\n\"a b\"\nc\n" {
+		t.Errorf("separate ChecklistHelpStatus = %q", got)
+	}
+	if got := sep.RadiolistHelpStatus("pick", []string{"a b"}); got != "HELP pick\n\"a b\"" {
+		t.Errorf("separate RadiolistHelpStatus = %q", got)
+	}
+}
+
 func TestChecklistDefaults(t *testing.T) {
 	f := New(dialogopt.Options{})
 	if got := f.Checklist([]string{"a", "hello world", "x$y"}); got != `a "hello world" "x\$y"` {

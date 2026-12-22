@@ -63,6 +63,7 @@ var (
 	extra_button bool
 	help_button  bool
 	item_help    bool
+	help_tags    bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -93,6 +94,7 @@ type Menu_config struct {
 	DefaultNo   bool
 	DefaultItem string
 	ItemHelp    bool
+	HelpTags    bool
 	HelpTexts   []string
 	Timeout     int
 }
@@ -177,9 +179,10 @@ func itemHelpText(m model) string {
 }
 
 // helpResult returns what the Help exit writes: the item-help text when
-// --item-help is active, otherwise the focused item's tag.
+// --item-help is active, otherwise the focused item's tag.  With --help-tags
+// the tag is always used, even when --item-help is set.
 func helpResult(m model) string {
-	if item_help {
+	if item_help && !help_tags {
 		return itemHelpText(m)
 	}
 	if m.cursor >= 0 && m.cursor < len(tags) {
@@ -374,6 +377,7 @@ func RunMenu(m Menu_config) (string, int) {
 	help_texts = make([]string, len(m.HelpTexts))
 	copy(help_texts, m.HelpTexts)
 	item_help = m.ItemHelp
+	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem

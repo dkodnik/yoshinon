@@ -77,6 +77,8 @@ const (
 	MsgHelpHelpButton     = "add a Help button (exit code 2)"
 	MsgHelpHelpLabel      = "override the Help button label"
 	MsgHelpItemHelp       = "show per-item help text (adds a help field to list rows)"
+	MsgHelpHelpTags       = "always print the item tag on Help, even with --item-help"
+	MsgHelpHelpStatus     = "append the current selection state to the Help result"
 	MsgHelpDefaultItem    = "initially selected list tag"
 	MsgHelpMaxInput       = "maximum input length"
 	MsgHelpTimeout        = "close after N seconds without input"
@@ -125,6 +127,7 @@ var CoreKeys = []string{
 	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpOkLabel,
 	MsgHelpCancelLabel, MsgHelpYesLabel, MsgHelpNoLabel, MsgHelpExtraButton,
 	MsgHelpExtraLabel, MsgHelpHelpButton, MsgHelpHelpLabel, MsgHelpItemHelp,
+	MsgHelpHelpTags, MsgHelpHelpStatus,
 	MsgHelpDefaultItem,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
@@ -184,6 +187,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "добавить кнопку «Справка» (код выхода 2)",
 		MsgHelpHelpLabel:      "переопределить подпись кнопки «Справка»",
 		MsgHelpItemHelp:       "показывать справку по пункту (добавляет поле справки в строку списка)",
+		MsgHelpHelpTags:       "всегда выводить тег пункта при выборе «Справка», даже с --item-help",
+		MsgHelpHelpStatus:     "добавлять текущее состояние выбора к результату «Справка»",
 		MsgHelpDefaultItem:    "пункт списка, выбранный изначально",
 		MsgHelpMaxInput:       "максимальная длина ввода",
 		MsgHelpTimeout:        "закрыть через N секунд без ввода",
@@ -265,6 +270,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "eine Hilfe-Schaltfläche hinzufügen (Exit-Code 2)",
 		MsgHelpHelpLabel:      "Beschriftung der Hilfe-Schaltfläche überschreiben",
 		MsgHelpItemHelp:       "Hilfe zum Eintrag anzeigen (fügt jeder Listenzeile ein Hilfefeld hinzu)",
+		MsgHelpHelpTags:       "beim Hilfe-Aufruf immer das Element-Tag ausgeben, auch mit --item-help",
+		MsgHelpHelpStatus:     "aktuellen Auswahlstatus an das Hilfe-Ergebnis anhängen",
 		MsgHelpDefaultItem:    "anfangs ausgewähltes Listen-Tag",
 		MsgHelpMaxInput:       "maximale Eingabelänge",
 		MsgHelpTimeout:        "nach N Sekunden ohne Eingabe schließen",
@@ -346,6 +353,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "aggiungi un pulsante Aiuto (codice di uscita 2)",
 		MsgHelpHelpLabel:      "sostituisci l'etichetta del pulsante Aiuto",
 		MsgHelpItemHelp:       "mostra il testo di aiuto per voce (aggiunge un campo di aiuto a ogni riga)",
+		MsgHelpHelpTags:       "stampa sempre il tag dell'elemento in Aiuto, anche con --item-help",
+		MsgHelpHelpStatus:     "aggiungi lo stato della selezione al risultato di Aiuto",
 		MsgHelpDefaultItem:    "tag dell'elenco selezionato inizialmente",
 		MsgHelpMaxInput:       "lunghezza massima dell'input",
 		MsgHelpTimeout:        "chiudi dopo N secondi senza input",
@@ -427,6 +436,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "añadir un botón de ayuda (código de salida 2)",
 		MsgHelpHelpLabel:      "cambiar la etiqueta del botón Ayuda",
 		MsgHelpItemHelp:       "mostrar la ayuda de cada elemento (añade un campo de ayuda a cada fila)",
+		MsgHelpHelpTags:       "mostrar siempre la etiqueta del elemento en Ayuda, incluso con --item-help",
+		MsgHelpHelpStatus:     "añadir el estado actual de la selección al resultado de Ayuda",
 		MsgHelpDefaultItem:    "etiqueta de lista seleccionada inicialmente",
 		MsgHelpMaxInput:       "longitud máxima de entrada",
 		MsgHelpTimeout:        "cerrar tras N segundos sin entrada",
@@ -508,6 +519,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "ajouter un bouton Aide (code de sortie 2)",
 		MsgHelpHelpLabel:      "remplacer le libellé du bouton Aide",
 		MsgHelpItemHelp:       "afficher l'aide de chaque élément (ajoute un champ d'aide à chaque ligne)",
+		MsgHelpHelpTags:       "afficher toujours l'étiquette de l'élément dans Aide, même avec --item-help",
+		MsgHelpHelpStatus:     "ajouter l'état actuel de la sélection au résultat d'Aide",
 		MsgHelpDefaultItem:    "balise de liste sélectionnée au départ",
 		MsgHelpMaxInput:       "longueur maximale de saisie",
 		MsgHelpTimeout:        "fermer après N secondes sans saisie",
@@ -589,6 +602,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "ヘルプボタンを追加 (終了コード 2)",
 		MsgHelpHelpLabel:      "ヘルプボタンのラベルを変更",
 		MsgHelpItemHelp:       "項目ごとのヘルプを表示（各行にヘルプ項目を追加）",
+		MsgHelpHelpTags:       "ヘルプ時に常に項目タグを表示（--item-help でも）",
+		MsgHelpHelpStatus:     "ヘルプ結果に現在の選択状態を追加",
 		MsgHelpDefaultItem:    "最初に選択するリスト項目のタグ",
 		MsgHelpMaxInput:       "入力の最大長",
 		MsgHelpTimeout:        "入力が N 秒ない場合に閉じる",
@@ -670,6 +685,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "添加帮助按钮（退出码 2）",
 		MsgHelpHelpLabel:      "自定义帮助按钮标签",
 		MsgHelpItemHelp:       "显示每项帮助文本（为每行添加帮助字段）",
+		MsgHelpHelpTags:       "选择帮助时始终显示项目标签（即使使用 --item-help）",
+		MsgHelpHelpStatus:     "在帮助结果后附加当前选择状态",
 		MsgHelpDefaultItem:    "初始选中的列表标签",
 		MsgHelpMaxInput:       "最大输入长度",
 		MsgHelpTimeout:        "无输入 N 秒后关闭",
@@ -751,6 +768,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpHelpButton:     "新增求助按鈕（結束碼 2）",
 		MsgHelpHelpLabel:      "自訂求助按鈕標籤",
 		MsgHelpItemHelp:       "顯示每項求助文字（為每列新增求助欄位）",
+		MsgHelpHelpTags:       "選擇求助時始終顯示項目標籤（即使使用 --item-help）",
+		MsgHelpHelpStatus:     "在求助結果後附加目前選擇狀態",
 		MsgHelpDefaultItem:    "初始選取的清單標籤",
 		MsgHelpMaxInput:       "最大輸入長度",
 		MsgHelpTimeout:        "無輸入 N 秒後關閉",

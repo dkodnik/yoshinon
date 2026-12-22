@@ -26,6 +26,7 @@ func setGlobals() {
 	cancel_label = ""
 	extra_label = ""
 	help_label = ""
+	help_tags = false
 	help_texts = nil
 	no_cancel = false
 	extra_button = false
@@ -494,6 +495,11 @@ func TestItemHelpDisplayAndResult(t *testing.T) {
 	if got := helpResult(model{cursor: 1}); got != "Hint Bravo" {
 		t.Errorf("helpResult = %q, want Hint Bravo", got)
 	}
+	help_tags = true
+	if got := helpResult(model{cursor: 1}); got != "b" {
+		t.Errorf("helpResult with --help-tags = %q, want tag b", got)
+	}
+	help_tags = false
 	item_help = false
 	if got := helpResult(model{cursor: 1}); got != "b" {
 		t.Errorf("helpResult without item-help = %q, want tag b", got)

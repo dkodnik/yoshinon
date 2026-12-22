@@ -123,7 +123,8 @@ func runMenu(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		Timeout: common.Timeout,
+		HelpTags: common.HelpTags,
+		Timeout:  common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -178,7 +179,8 @@ func runRadiolist(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		Timeout: common.Timeout,
+		HelpTags: common.HelpTags,
+		Timeout:  common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -215,9 +217,13 @@ func runRadiolist(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	value, code := radiolist.RunRadiolist(m)
+	value, state, code := radiolist.RunRadiolistState(m)
 	if code == 2 {
-		return Outcome{Result: result.New(common).Help(value), ExitCode: code}
+		format := result.New(common)
+		if common.HelpStatus {
+			return Outcome{Result: format.RadiolistHelpStatus(value, state), ExitCode: code}
+		}
+		return Outcome{Result: format.Help(value), ExitCode: code}
 	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
@@ -237,7 +243,8 @@ func runChecklist(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		Timeout: common.Timeout,
+		HelpTags: common.HelpTags,
+		Timeout:  common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -274,13 +281,17 @@ func runChecklist(inv Invocation) Outcome {
 	for j := range m.Items {
 		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
 	}
-	values, code := checklist.RunChecklist(m)
+	values, state, code := checklist.RunChecklistState(m)
 	if code == 2 {
 		tag := ""
 		if len(values) > 0 {
 			tag = values[0]
 		}
-		return Outcome{Result: result.New(common).Help(tag), ExitCode: code}
+		format := result.New(common)
+		if common.HelpStatus {
+			return Outcome{Result: format.ChecklistHelpStatus(tag, state), ExitCode: code}
+		}
+		return Outcome{Result: format.Help(tag), ExitCode: code}
 	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
@@ -353,6 +364,8 @@ func runForm(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
+		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
+		ItemHelp: common.ItemHelp, HelpTags: common.HelpTags,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		Timeout: common.Timeout,
 	}
@@ -361,11 +374,15 @@ func runForm(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.FormHeight = ToInt(rest[3])
 	fields := rest[4:]
-	if len(fields)%8 != 0 {
+	step := 8
+	if common.ItemHelp {
+		step = 9
+	}
+	if len(fields)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgFormBroken))
 	}
-	m.Items = make([]form.FormItem, len(fields)/8)
-	for j := 0; j < len(fields); j += 8 {
+	m.Items = make([]form.FormItem, len(fields)/step)
+	for j := 0; j < len(fields); j += step {
 		item := form.FormItem{
 			Label:    fields[j],
 			LabelY:   ToInt(fields[j+1]),
@@ -376,14 +393,24 @@ func runForm(inv Invocation) Outcome {
 			FieldLen: ToInt(fields[j+6]),
 			InputLen: ToInt(fields[j+7]),
 		}
-		m.Items[j/8] = item
+		if common.ItemHelp {
+			item.Help = fields[j+8]
+		}
+		m.Items[j/step] = item
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
 	for j := range m.Items {
 		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
 	}
-	values, code := form.RunForm(m)
+	values, helpText, state, code := form.RunFormState(m)
+	if code == 2 {
+		format := result.New(common)
+		if common.HelpStatus {
+			return Outcome{Result: format.FormHelpStatus(helpText, state), ExitCode: code}
+		}
+		return Outcome{Result: format.Help(helpText), ExitCode: code}
+	}
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
 	}

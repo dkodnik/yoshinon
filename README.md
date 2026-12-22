@@ -16,7 +16,7 @@ Results for a single plain box (menu, radiolist, inputbox, passwordbox) are writ
 The Stage 2 boxes follow the same result and exit-code conventions:
 
 - `--textbox FILE HEIGHT WIDTH` shows a file with arrow/vi/PageUp/PageDown/Home/End scrolling and an `<OK>` button. Enter/OK exits `0`, Esc/Ctrl+C exits `255`, and unreadable files exit `1` with a localized error.
-- `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...` takes repeating 8-token field descriptions. Fields with `FLEN > 0` are editable (initialized from `ITEM`); fields with `FLEN <= 0` are read-only and omitted from the result. Enter accepts from any field or button. Editable values are emitted one per line with a trailing separator (or separated by `--output-separator`), quoted when `--quoted` is active.
+- `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...` takes repeating 8-token field descriptions (9 tokens with `--item-help`, the last being the field help). Fields with `FLEN > 0` are editable (initialized from `ITEM`); fields with `FLEN <= 0` are read-only and omitted from the result. Enter accepts from any field or button. Editable values are emitted one per line with a trailing separator (or separated by `--output-separator`), quoted when `--quoted` is active.
 - `--fselect FILEPATH HEIGHT WIDTH` and `--dselect DIRECTORY HEIGHT WIDTH` combine an editable path entry with a directory/file list (directories only for `--dselect`). Tab cycles between the path, list, OK and Cancel; Space chooses the highlighted list entry; Enter on OK returns the path.
 - `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current date/time. `--date-format` and `--time-format` accept `strftime` formats; the defaults are `dd/mm/yyyy` and `hh:mm:ss`.
 - `--pause TEXT HEIGHT WIDTH SECONDS` shows a countdown bar and ignores `--timeout`. Finishing the countdown or pressing OK/Enter exits `0`, Cancel exits `1` and Esc/Ctrl+C exits `255`.
@@ -41,7 +41,7 @@ Box options:
   --radiolist   [options] <text> <height> <width> <listheight> [tag item status [help]]...
   --gauge       [options] <text> <height> <width>
   --textbox     [options] <file> <height> <width>   (--scrolltext alias)
-  --form        [options] <text> <height> <width> <formheight> [label y x item y x flen ilen]...
+  --form        [options] <text> <height> <width> <formheight> [label y x item y x flen ilen [help]]...
   --fselect     [options] <filepath> <height> <width>
   --dselect     [options] <directory> <height> <width>
   --calendar    [options] <text> <height> <width> [day month year]
@@ -67,6 +67,8 @@ Options:
   --help-button             add a Help button (exit code 2)
   --help-label <label>      override the Help button label
   --item-help               show per-item help text (adds a help field to list rows)
+  --help-tags               always print the item tag on Help, even with --item-help
+  --help-status             append the current selection state to the Help result
   --defaultno               make No/Cancel the default choice
   --no-cancel               hide the Cancel button (--nocancel alias)
   --default-item <tag>      initially selected menu/checklist/radiolist tag
@@ -109,18 +111,25 @@ type for legacy scripts.
   (for `--msgbox`/`--yesno` there is no result). `--extra-label` overrides the
   localized Extra label; Tab/Shift+Tab cycle focus including Extra, and the
   arrow keys move between buttons when Extra is present.
-- `--help-button` adds a Help button after OK/Cancel in `--menu`, `--checklist`
-  and `--radiolist`; selecting it exits with status `2` and writes
+- `--help-button` adds a Help button after OK/Cancel in `--menu`, `--checklist`,
+  `--radiolist` and `--form`; selecting it exits with status `2` and writes
   `HELP <focused-tag>` instead of the ordinary result (the tag is quoted when
-  `--quoted` is active). `--help-label` overrides the localized Help label;
-  it is ignored without `--help-button`. Tab/Shift+Tab and arrow keys include
-  Help when it is present.
-- `--item-help` adds one help field to every row of `--menu`, `--checklist`
-  and `--radiolist` (`tag item help` or `tag item status help`). The help text
-  of the focused row is shown on the bottom terminal line while navigating;
-  without the flag the existing row arity is unchanged and wrong arity is an
-  error. With `--help-button`, the Help exit writes `HELP <item-help>` instead
-  of the tag; the OK/Extra result still uses the tag.
+  `--quoted` is active; for `--form` the focused field's label or help text is
+  used). `--help-label` overrides the localized Help label; it is ignored
+  without `--help-button`. Tab/Shift+Tab and arrow keys include Help when it
+  is present.
+- `--item-help` adds one help field to every row of `--menu`, `--checklist`,
+  `--radiolist` and `--form` (`tag item help`, `tag item status help`, or one
+  extra field after the eight form tokens). The help text of the focused row
+  is shown on the bottom terminal line while navigating; without the flag the
+  existing row arity is unchanged and wrong arity is an error. With
+  `--help-button`, the Help exit writes `HELP <item-help>` instead of the tag;
+  the OK/Extra result still uses the tag.
+- `--help-tags` makes the Help exit always print the item's tag (or form field
+  label), even when `--item-help` is active. `--help-status` appends the
+  current state to the Help result: checked checklist tags, the selected
+  radiolist tag, or the editable form values (one per line with a trailing
+  separator). Both leave the exit code at `2`.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
 - `--max-input N` limits the number of characters accepted by input boxes.

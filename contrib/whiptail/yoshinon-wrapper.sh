@@ -12,7 +12,8 @@
 #  * --output-fd N / --stdout are honoured.
 #  * Compatibility options such as --defaultno, --no-cancel, custom button
 #    labels, --extra-button/--extra-label, --help-button/--help-label,
-#    --item-help, --default-item, --max-input, --timeout, --date-format,
+#    --item-help, --help-tags, --help-status, --default-item, --max-input,
+#    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
 #    natively to yoshinon.
@@ -218,6 +219,7 @@ while (( i < n )); do
             is_option=1
             ;;
         --defaultno|--no-cancel|--nocancel|--extra-button|--help-button|--item-help|\
+        --help-tags|--help-status|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
             item=("$a")
             ((i++))
