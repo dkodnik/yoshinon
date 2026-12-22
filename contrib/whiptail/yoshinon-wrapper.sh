@@ -11,7 +11,8 @@
 #    By default we swap stdout/stderr around yoshinon, so legacy scripts work.
 #  * --output-fd N / --stdout are honoured.
 #  * Compatibility options such as --defaultno, --no-cancel, custom button
-#    labels, --extra-button/--extra-label, --help-button/--help-label,
+#    labels, --nook/--no-ok, --extra-button/--extra-label,
+#    --help-button/--help-label,
 #    --item-help, --help-tags, --help-status, --default-item, --max-input,
 #    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
@@ -218,7 +219,8 @@ while (( i < n )); do
             ((i++))
             is_option=1
             ;;
-        --defaultno|--no-cancel|--nocancel|--extra-button|--help-button|--item-help|\
+        --defaultno|--no-cancel|--nocancel|--nook|--no-ok|\
+        --extra-button|--help-button|--item-help|\
         --help-tags|--help-status|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
             item=("$a")

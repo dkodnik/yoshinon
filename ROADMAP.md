@@ -157,7 +157,7 @@ widget family or option.
 - Only the help exit path changes; exit code stays `2`.
 - Depends on 3.6 and 3.7.
 
-### Stage 3.9 — `--nook` (`--no-ok`)
+### Stage 3.9 — `--nook` (`--no-ok`) (complete)
 
 - Suppresses the OK button in `menu`, `checklist` and `inputbox` (dialog's
   `--nook`/`--no-ok`); Enter still confirms the data.

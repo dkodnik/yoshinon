@@ -35,6 +35,7 @@ type Options struct {
 	HelpLabel   string
 	DefaultNo   bool
 	NoCancel    bool
+	NoOK        bool
 
 	// List and input options.
 	DefaultItem string
@@ -218,6 +219,9 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		return i + 1, true, nil
 	case "--no-cancel", "--nocancel":
 		opts.NoCancel = true
+		return i + 1, true, nil
+	case "--nook", "--no-ok":
+		opts.NoOK = true
 		return i + 1, true, nil
 	case "--default-item":
 		value, next, err := optionValue(args, i, "--default-item")

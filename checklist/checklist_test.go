@@ -29,6 +29,7 @@ func setGlobals() {
 	help_tags = false
 	help_texts = nil
 	no_cancel = false
+	no_ok = false
 	extra_button = false
 	help_button = false
 	item_help = false
@@ -464,6 +465,33 @@ func TestHelpLabelIgnoredWithoutHelpButton(t *testing.T) {
 	})
 	if strings.Contains(out, "<Info>") {
 		t.Errorf("help label rendered without help button")
+	}
+}
+
+func TestNoOKButton(t *testing.T) {
+	setGlobals()
+	no_ok = true
+	if lastFocusState() != 2 {
+		t.Errorf("lastFocusState = %d, want 2 (Cancel)", lastFocusState())
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if strings.Contains(out, "<OK>") {
+		t.Errorf("OK button rendered with --nook")
+	}
+	if !strings.Contains(out, "<Cancel>") {
+		t.Errorf("Cancel button missing with --nook")
+	}
+	no_cancel = true
+	if lastFocusState() != 2 || !okShown() {
+		t.Errorf("--nook without other buttons should keep OK: last=%d shown=%v", lastFocusState(), okShown())
+	}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "<OK>") {
+		t.Errorf("OK button was hidden while it is the only button")
 	}
 }
 

@@ -56,6 +56,7 @@ var (
 	cancel_label string
 	extra_label  string
 	no_cancel    bool
+	no_ok        bool
 	extra_button bool
 	default_no   bool
 	max_input    int
@@ -81,6 +82,7 @@ type Inputbox_config struct {
 	ExtraButton bool
 	ExtraLabel  string
 	NoCancel    bool
+	NoOK        bool
 	DefaultNo   bool
 	MaxInput    int
 	Timeout     int
@@ -93,24 +95,43 @@ type model struct {
 	timeoutSeq int
 }
 
+// okShown reports whether the OK button is rendered.  Like dialog, --nook is
+// ignored when no other button would remain.
+func okShown() bool {
+	return !(no_ok && (extra_button || !no_cancel))
+}
+
 func lastFocusState() int {
+	last := 1
+	if okShown() {
+		last++
+	}
 	if extra_button {
-		if no_cancel {
-			return 3
-		}
-		return 4
+		last++
 	}
-	if no_cancel {
-		return 2
+	if !no_cancel {
+		last++
 	}
-	return 3
+	return last
+}
+
+func extraFocusState() int {
+	state := 2
+	if okShown() {
+		state++
+	}
+	return state
 }
 
 func cancelFocusState() int {
-	if extra_button {
-		return 4
+	state := 2
+	if okShown() {
+		state++
 	}
-	return 3
+	if extra_button {
+		state++
+	}
+	return state
 }
 
 func cycleFocus(state, delta int) int {
@@ -147,7 +168,7 @@ func moveButtonFocus(state int, key string) int {
 }
 
 func isExtraFocus(state int) bool {
-	return extra_button && state == 3
+	return extra_button && state == extraFocusState()
 }
 
 func isCancelFocus(state int) bool {
@@ -259,7 +280,10 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	labels := []string{}
+	if okShown() {
+		labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+	}
 	if extra_button {
 		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
 	}
@@ -301,6 +325,7 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	extra_button = m.ExtraButton
 	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
+	no_ok = m.NoOK
 	default_no = m.DefaultNo
 	max_input = m.MaxInput
 	timeout_secs = m.Timeout

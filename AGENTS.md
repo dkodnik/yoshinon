@@ -266,7 +266,7 @@ export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
 The common compatibility options are implemented natively by yoshinon and
 forwarded by the wrapper:
 
-- `--defaultno`, `--no-cancel`/`--nocancel`
+- `--defaultno`, `--no-cancel`/`--nocancel`, `--nook`/`--no-ok`
 - custom button labels: `--ok-label`, `--cancel-label`, `--yes-label`,
   `--no-label` and the `--ok-button`/`--cancel-button`/`--yes-button`/
   `--no-button` aliases
@@ -286,6 +286,9 @@ forwarded by the wrapper:
   ninth field after the eight form tokens), displays the focused item's help
   on the bottom terminal line, and makes the Help exit write that help text
   after `HELP` instead of the tag; the OK/Extra result still uses the tag
+- `--nook`/`--no-ok`: hides the OK button in `--menu`, `--checklist`,
+  `--radiolist` and `--inputbox` while Enter still confirms the value; works
+  with Extra/Help/Cancel buttons and keeps OK if it would be the only button
 - `--help-tags`: the Help exit always prints the item's tag (or form field
   label), even when `--item-help` is active
 - `--help-status`: after the Help text, append the current state (checked

@@ -68,6 +68,7 @@ const (
 	MsgHelpLang           = "interface language"
 	MsgHelpDefaultNo      = "make No/Cancel the default choice"
 	MsgHelpNoCancel       = "hide the Cancel button"
+	MsgHelpNoOK           = "hide the OK button (Enter still confirms)"
 	MsgHelpOkLabel        = "override the OK button label"
 	MsgHelpCancelLabel    = "override the Cancel button label"
 	MsgHelpYesLabel       = "override the Yes button label"
@@ -124,7 +125,7 @@ var CoreKeys = []string{
 	MsgNoStdin, MsgNoPipe, MsgNotNumber, MsgUnknownArg, MsgReport, MsgModernTUI,
 	MsgMITLicense, MsgPoweredBy, MsgHelpBgcolor, MsgHelpBoxcolor,
 	MsgHelpCursorcolor, MsgHelpBorder, MsgHelpTitle, MsgHelpTheme,
-	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpOkLabel,
+	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpNoOK, MsgHelpOkLabel,
 	MsgHelpCancelLabel, MsgHelpYesLabel, MsgHelpNoLabel, MsgHelpExtraButton,
 	MsgHelpExtraLabel, MsgHelpHelpButton, MsgHelpHelpLabel, MsgHelpItemHelp,
 	MsgHelpHelpTags, MsgHelpHelpStatus,
@@ -178,6 +179,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "Справка",
 		MsgHelpDefaultNo:      "сделать выбор «Нет/Отмена» по умолчанию",
 		MsgHelpNoCancel:       "скрыть кнопку «Отмена»",
+		MsgHelpNoOK:           "скрыть кнопку «ОК» (Enter всё равно подтверждает)",
 		MsgHelpOkLabel:        "переопределить подпись кнопки «ОК»",
 		MsgHelpCancelLabel:    "переопределить подпись кнопки «Отмена»",
 		MsgHelpYesLabel:       "переопределить подпись кнопки «Да»",
@@ -261,6 +263,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "Hilfe",
 		MsgHelpDefaultNo:      "„Nein/Abbrechen“ als Standardauswahl",
 		MsgHelpNoCancel:       "die Schaltfläche „Abbrechen“ ausblenden",
+		MsgHelpNoOK:           "OK-Schaltfläche ausblenden (Eingabe bestätigt weiterhin)",
 		MsgHelpOkLabel:        "Beschriftung der OK-Schaltfläche überschreiben",
 		MsgHelpCancelLabel:    "Beschriftung der Abbrechen-Schaltfläche überschreiben",
 		MsgHelpYesLabel:       "Beschriftung der Ja-Schaltfläche überschreiben",
@@ -344,6 +347,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "Aiuto",
 		MsgHelpDefaultNo:      "rendi No/Annulla la scelta predefinita",
 		MsgHelpNoCancel:       "nascondi il pulsante Annulla",
+		MsgHelpNoOK:           "nascondi il pulsante OK (Invio conferma comunque)",
 		MsgHelpOkLabel:        "sostituisci l'etichetta del pulsante OK",
 		MsgHelpCancelLabel:    "sostituisci l'etichetta del pulsante Annulla",
 		MsgHelpYesLabel:       "sostituisci l'etichetta del pulsante Sì",
@@ -427,6 +431,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "Ayuda",
 		MsgHelpDefaultNo:      "hacer de No/Cancelar la opción predeterminada",
 		MsgHelpNoCancel:       "ocultar el botón Cancelar",
+		MsgHelpNoOK:           "ocultar el botón OK (Intro sigue confirmando)",
 		MsgHelpOkLabel:        "cambiar la etiqueta del botón Aceptar",
 		MsgHelpCancelLabel:    "cambiar la etiqueta del botón Cancelar",
 		MsgHelpYesLabel:       "cambiar la etiqueta del botón Sí",
@@ -510,6 +515,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "Aide",
 		MsgHelpDefaultNo:      "définir Non/Annuler comme choix par défaut",
 		MsgHelpNoCancel:       "masquer le bouton Annuler",
+		MsgHelpNoOK:           "masquer le bouton OK (Entrée valide toujours)",
 		MsgHelpOkLabel:        "remplacer le libellé du bouton OK",
 		MsgHelpCancelLabel:    "remplacer le libellé du bouton Annuler",
 		MsgHelpYesLabel:       "remplacer le libellé du bouton Oui",
@@ -593,6 +599,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "ヘルプ",
 		MsgHelpDefaultNo:      "「いいえ/キャンセル」を既定の選択にする",
 		MsgHelpNoCancel:       "キャンセルボタンを非表示にする",
+		MsgHelpNoOK:           "OK ボタンを隠す（Enter で確定できます）",
 		MsgHelpOkLabel:        "OK ボタンのラベルを変更",
 		MsgHelpCancelLabel:    "キャンセルボタンのラベルを変更",
 		MsgHelpYesLabel:       "はいボタンのラベルを変更",
@@ -676,6 +683,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "帮助",
 		MsgHelpDefaultNo:      "将“否/取消”设为默认选择",
 		MsgHelpNoCancel:       "隐藏取消按钮",
+		MsgHelpNoOK:           "隐藏 OK 按钮（按 Enter 仍可确认）",
 		MsgHelpOkLabel:        "自定义确定按钮标签",
 		MsgHelpCancelLabel:    "自定义取消按钮标签",
 		MsgHelpYesLabel:       "自定义是按钮标签",
@@ -759,6 +767,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelp:               "求助",
 		MsgHelpDefaultNo:      "將「否/取消」設為預設選擇",
 		MsgHelpNoCancel:       "隱藏取消按鈕",
+		MsgHelpNoOK:           "隱藏 OK 按鈕（按 Enter 仍可確認）",
 		MsgHelpOkLabel:        "自訂確定按鈕標籤",
 		MsgHelpCancelLabel:    "自訂取消按鈕標籤",
 		MsgHelpYesLabel:       "自訂是按鈕標籤",
