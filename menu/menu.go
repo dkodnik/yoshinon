@@ -57,8 +57,10 @@ var (
 	ok_label     string
 	cancel_label string
 	extra_label  string
+	help_label   string
 	no_cancel    bool
 	extra_button bool
+	help_button  bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -83,6 +85,8 @@ type Menu_config struct {
 	CancelLabel string
 	ExtraButton bool
 	ExtraLabel  string
+	HelpButton  bool
+	HelpLabel   string
 	NoCancel    bool
 	DefaultNo   bool
 	DefaultItem string
@@ -103,16 +107,19 @@ type model struct {
 }
 
 func lastFocusState() int {
+	// State 1 is the content area and state 2 is OK.  Extra, Cancel and
+	// Help follow in the same order as they are drawn.
+	last := 2
 	if extra_button {
-		if no_cancel {
-			return 3
-		}
-		return 4
+		last++
 	}
-	if no_cancel {
-		return 2
+	if !no_cancel {
+		last++
 	}
-	return 3
+	if help_button {
+		last++
+	}
+	return last
 }
 
 func extraFocusState() int {
@@ -124,6 +131,10 @@ func cancelFocusState() int {
 		return 4
 	}
 	return 3
+}
+
+func helpFocusState() int {
+	return lastFocusState()
 }
 
 func cycleFocus(state, delta int) int {
@@ -143,6 +154,10 @@ func cycleFocus(state, delta int) int {
 
 func isExtraFocus(state int) bool {
 	return extra_button && state == extraFocusState()
+}
+
+func isHelpFocus(state int) bool {
+	return help_button && state == helpFocusState()
 }
 
 func isCancelFocus(state int) bool {
@@ -188,7 +203,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if default_no && !no_cancel && m.yesno == 1 {
 				m.yesno = cancelFocusState()
-			} else if !isCancelFocus(m.yesno) {
+			} else if !isCancelFocus(m.yesno) && len(tags) > 0 {
 				m.chosen = tags[m.cursor]
 			}
 			return m, tea.Quit
@@ -200,11 +215,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			m.yesno = cycleFocus(m.yesno, -1)
 		case "right":
-			if extra_button && m.yesno >= 2 {
+			if (extra_button || help_button) && m.yesno >= 2 {
 				m.yesno = cycleFocus(m.yesno, 1)
 			}
 		case "left":
-			if extra_button && m.yesno >= 2 {
+			if (extra_button || help_button) && m.yesno >= 2 {
 				m.yesno = cycleFocus(m.yesno, -1)
 			}
 		case "down", "j":
@@ -277,18 +292,21 @@ func (m model) View() tea.View {
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
+	if help_button {
+		labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+	}
 	active := -1
 	if m.yesno >= 2 && m.yesno <= lastFocusState() {
 		active = m.yesno - 2
 	} else if m.yesno == 1 && !no_cancel && default_no {
-		active = len(labels) - 1
+		active = cancelFocusState() - 2
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
 // RunMenu shows the menu and returns the chosen tag with the dialog exit
-// status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
+// status (0 OK, 3 Extra, 2 Help, 1 Cancel, 255 Esc/timeout).
 func RunMenu(m Menu_config) (string, int) {
 	height = m.Height
 	width = m.Width
@@ -320,6 +338,8 @@ func RunMenu(m Menu_config) (string, int) {
 	cancel_label = m.CancelLabel
 	extra_button = m.ExtraButton
 	extra_label = m.ExtraLabel
+	help_button = m.HelpButton
+	help_label = m.HelpLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -368,6 +388,9 @@ func RunMenu(m Menu_config) (string, int) {
 	}
 	if isCancelFocus(res.yesno) {
 		return "", 1
+	}
+	if isHelpFocus(res.yesno) {
+		return res.chosen, 2
 	}
 	code := 0
 	if isExtraFocus(res.yesno) {

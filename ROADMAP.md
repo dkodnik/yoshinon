@@ -127,7 +127,7 @@ widget family or option.
 - Combinations with `--no-cancel` and `--defaultno` behave consistently.
 - Depends on 3.4 (shared button model and label plumbing).
 
-### Stage 3.6 — Help button in list widgets
+### Stage 3.6 — Help button in list widgets (complete)
 
 - `--help-button` and `--help-label` for `menu`, `checklist` and `radiolist`:
   the Help button sits after OK/Cancel and exits with code `2`.

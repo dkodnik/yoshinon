@@ -21,8 +21,8 @@ output conventions of the original tools.
 - `--defaultno`, `--no-cancel` (`--nocancel`), custom button labels
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
-  `--extra-button`/`--extra-label`, `--default-item`, `--max-input`,
-  `--timeout` and `--separate-output`,
+  `--extra-button`/`--extra-label`, `--help-button`/`--help-label`,
+  `--default-item`, `--max-input`, `--timeout` and `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
@@ -38,8 +38,8 @@ output conventions of the original tools.
   `--time-format` are forwarded to yoshinon as well.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
   to yoshinon as the message text. This currently includes `--backtitle`,
-  `--fb`, `--aspect`, `--sleep`, `--begin`, `--input-fd`, `--tab-len`,
-  `--help-label` and `--column-separator`.
+  `--fb`, `--aspect`, `--sleep`, `--begin`, `--input-fd`, `--tab-len`
+  and `--column-separator`.
 - Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
   and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
 
@@ -101,7 +101,7 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 ## Known limitations
 
 - Options not implemented by yoshinon (for example `--backtitle`, `--fb`,
-  `--aspect`, `--sleep`, `--begin`, `--column-separator` and `--help-label`)
+  `--aspect`, `--sleep`, `--begin` and `--column-separator`)
   are accepted and ignored.
 - `--infobox` is handled by the wrapper: it prints the message immediately
   instead of drawing a full box.
@@ -113,9 +113,11 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--output-separator`) with a trailing separator.
 - `--separate-widget` is forwarded and joins chained widget results (a tab by
   default); widgets using `--separate-output` keep their own separators.
-- Esc/Ctrl+C and `--timeout` expiry exit with code 255, Extra with 3, Cancel/No
-  with 1, and OK/Yes with 0. Yes/No, OK/Cancel and Extra labels are localized
-  unless overridden with the custom-label options; `--extra-button` is
-  honored by all widgets with OK/Cancel-style buttons (`--yesno`, `--msgbox`,
-  `--menu`, `--checklist`, `--radiolist`, `--inputbox`, `--passwordbox`,
-  `--form` and `--fselect`/`--dselect`).
+- Esc/Ctrl+C and `--timeout` expiry exit with code 255, Extra with 3, Help
+  with 2, Cancel/No with 1, and OK/Yes with 0. Yes/No, OK/Cancel, Extra and
+  Help labels are localized unless overridden with the custom-label options;
+  `--extra-button` is honored by all widgets with OK/Cancel-style buttons
+  (`--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`,
+  `--inputbox`, `--passwordbox`, `--form` and `--fselect`/`--dselect`).
+  `--help-button` is honored by `--menu`, `--checklist` and `--radiolist`;
+  it writes `HELP` followed by the focused item's tag and exits with code 2.

@@ -52,6 +52,28 @@ func TestExtraButtonLabelTranslations(t *testing.T) {
 	}
 }
 
+func TestHelpButtonLabelTranslations(t *testing.T) {
+	want := map[string]string{
+		"en":    "Help",
+		"ru":    "Справка",
+		"de":    "Hilfe",
+		"it":    "Aiuto",
+		"es":    "Ayuda",
+		"fr":    "Aide",
+		"ja":    "ヘルプ",
+		"zh_CN": "帮助",
+		"zh_TW": "求助",
+	}
+	old := current
+	defer func() { current = old }()
+	for _, language := range Languages {
+		current = &Translator{Lang: language.Code}
+		if got := T(MsgHelp); got != want[language.Code] {
+			t.Errorf("%s: T(Help) = %q, want %q", language.Code, got, want[language.Code])
+		}
+	}
+}
+
 func TestNormalizeLang(t *testing.T) {
 	tests := map[string]string{
 		"":            "",
