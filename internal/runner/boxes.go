@@ -122,21 +122,34 @@ func runMenu(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	if len(list)%2 != 0 {
+	step := 2
+	if common.ItemHelp {
+		step = 3
+	}
+	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgMenuBroken))
 	}
-	m.Items = make([]string, len(list)/2)
-	m.Tags = make([]string, len(list)/2)
-	for j := 0; j < len(list); j += 2 {
-		m.Tags[j/2] = list[j]
-		m.Items[j/2] = list[j+1]
+	count := len(list) / step
+	m.Items = make([]string, count)
+	m.Tags = make([]string, count)
+	if common.ItemHelp {
+		m.HelpTexts = make([]string, count)
+	}
+	for j := 0; j < len(list); j += step {
+		k := j / step
+		m.Tags[k] = list[j]
+		m.Items[k] = list[j+1]
+		if common.ItemHelp {
+			m.HelpTexts[k] = list[j+2]
+		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
 	m.Title = i18n.TextCtx(common.Title, "title")
@@ -164,25 +177,37 @@ func runRadiolist(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	if len(list)%3 != 0 {
+	step := 3
+	if common.ItemHelp {
+		step = 4
+	}
+	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
 	}
-	m.Items = make([]string, len(list)/3)
-	m.Tags = make([]string, len(list)/3)
-	m.Status = make([]int, len(list)/3)
-	for j := 0; j < len(list); j += 3 {
-		k := j / 3
+	count := len(list) / step
+	m.Items = make([]string, count)
+	m.Tags = make([]string, count)
+	m.Status = make([]int, count)
+	if common.ItemHelp {
+		m.HelpTexts = make([]string, count)
+	}
+	for j := 0; j < len(list); j += step {
+		k := j / step
 		m.Tags[k] = list[j]
 		m.Items[k] = list[j+1]
 		if strings.EqualFold(list[j+2], "ON") {
 			m.Status[k] = 1
+		}
+		if common.ItemHelp {
+			m.HelpTexts[k] = list[j+3]
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
@@ -211,25 +236,37 @@ func runChecklist(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, Timeout: common.Timeout,
+		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	if len(list)%3 != 0 {
+	step := 3
+	if common.ItemHelp {
+		step = 4
+	}
+	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
 	}
-	m.Items = make([]string, len(list)/3)
-	m.Tags = make([]string, len(list)/3)
-	m.Status = make([]int, len(list)/3)
-	for j := 0; j < len(list); j += 3 {
-		k := j / 3
+	count := len(list) / step
+	m.Items = make([]string, count)
+	m.Tags = make([]string, count)
+	m.Status = make([]int, count)
+	if common.ItemHelp {
+		m.HelpTexts = make([]string, count)
+	}
+	for j := 0; j < len(list); j += step {
+		k := j / step
 		m.Tags[k] = list[j]
 		m.Items[k] = list[j+1]
 		if strings.EqualFold(list[j+2], "ON") {
 			m.Status[k] = 1
+		}
+		if common.ItemHelp {
+			m.HelpTexts[k] = list[j+3]
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")

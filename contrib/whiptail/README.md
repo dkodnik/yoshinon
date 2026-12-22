@@ -22,7 +22,8 @@ output conventions of the original tools.
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
   `--extra-button`/`--extra-label`, `--help-button`/`--help-label`,
-  `--default-item`, `--max-input`, `--timeout` and `--separate-output`,
+  `--item-help`, `--default-item`, `--max-input`, `--timeout` and
+  `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
@@ -121,3 +122,6 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--inputbox`, `--passwordbox`, `--form` and `--fselect`/`--dselect`).
   `--help-button` is honored by `--menu`, `--checklist` and `--radiolist`;
   it writes `HELP` followed by the focused item's tag and exits with code 2.
+  With `--item-help`, list rows carry an extra help field, that text is shown
+  on the bottom line while navigating, and the Help exit writes the help text
+  instead of the tag.
