@@ -80,6 +80,7 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--help-status", i18n.T(i18n.MsgHelpHelpStatus))
 	fmt.Printf("  %-26s %s\n", "--defaultno", i18n.T(i18n.MsgHelpDefaultNo))
 	fmt.Printf("  %-26s %s\n", "--no-cancel", i18n.T(i18n.MsgHelpNoCancel))
+	fmt.Printf("  %-26s %s\n", "--nook (--no-ok)", i18n.T(i18n.MsgHelpNoOK))
 	fmt.Printf("  %-26s %s\n", "--default-item <tag>", i18n.T(i18n.MsgHelpDefaultItem))
 	fmt.Printf("  %-26s %s\n", "--max-input <n>", i18n.T(i18n.MsgHelpMaxInput))
 	fmt.Printf("  %-26s %s\n", "--timeout <seconds>", i18n.T(i18n.MsgHelpTimeout))

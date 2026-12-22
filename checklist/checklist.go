@@ -61,6 +61,7 @@ var (
 	help_label   string
 	help_texts   []string
 	no_cancel    bool
+	no_ok        bool
 	extra_button bool
 	help_button  bool
 	item_help    bool
@@ -93,6 +94,7 @@ type Checklist_config struct {
 	HelpButton  bool
 	HelpLabel   string
 	NoCancel    bool
+	NoOK        bool
 	DefaultNo   bool
 	DefaultItem string
 	ItemHelp    bool
@@ -112,10 +114,19 @@ type model struct {
 	timeoutSeq int
 }
 
+// okShown reports whether the OK button is rendered.  Like dialog, --nook is
+// ignored when no other button would remain.
+func okShown() bool {
+	return !(no_ok && (extra_button || !no_cancel || help_button))
+}
+
 func lastFocusState() int {
-	// State 1 is the content area and state 2 is OK.  Extra, Cancel and
-	// Help follow in the same order as they are drawn.
-	last := 2
+	// State 1 is the content area and state 2 is the first visible button.
+	// OK, Extra, Cancel and Help follow in the same order as they are drawn.
+	last := 1
+	if okShown() {
+		last++
+	}
 	if extra_button {
 		last++
 	}
@@ -129,14 +140,22 @@ func lastFocusState() int {
 }
 
 func extraFocusState() int {
-	return 3
+	state := 2
+	if okShown() {
+		state++
+	}
+	return state
 }
 
 func cancelFocusState() int {
-	if extra_button {
-		return 4
+	state := 2
+	if okShown() {
+		state++
 	}
-	return 3
+	if extra_button {
+		state++
+	}
+	return state
 }
 
 func helpFocusState() int {
@@ -322,7 +341,10 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	labels := []string{}
+	if okShown() {
+		labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+	}
 	if extra_button {
 		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
 	}
@@ -398,6 +420,7 @@ func RunChecklistState(m Checklist_config) ([]string, []string, int) {
 	item_help = m.ItemHelp
 	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
+	no_ok = m.NoOK
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
 	timeout_secs = m.Timeout

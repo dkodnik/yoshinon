@@ -93,8 +93,9 @@ func runInputbox(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
-		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		MaxInput: common.MaxInput, Timeout: common.Timeout,
+		NoCancel: common.NoCancel, NoOK: common.NoOK,
+		DefaultNo: common.DefaultNo,
+		MaxInput:  common.MaxInput, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -123,8 +124,8 @@ func runMenu(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		HelpTags: common.HelpTags,
-		Timeout:  common.Timeout,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -179,8 +180,8 @@ func runRadiolist(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		HelpTags: common.HelpTags,
-		Timeout:  common.Timeout,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -243,8 +244,8 @@ func runChecklist(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
-		HelpTags: common.HelpTags,
-		Timeout:  common.Timeout,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])

@@ -185,6 +185,15 @@ func TestWrapperForwardsHelpTagsAndStatus(t *testing.T) {
 		"--checklist", "--help-tags", "--help-status", "Pick", "10", "50", "3", "a", "Alpha", "ON")
 }
 
+func TestWrapperForwardsNook(t *testing.T) {
+	res := runWrapper(t,
+		"--nook", "--no-ok",
+		"--menu", "Pick", "10", "50", "3", "a", "Alpha")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--menu", "--nook", "--no-ok", "Pick", "10", "50", "3", "a", "Alpha")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

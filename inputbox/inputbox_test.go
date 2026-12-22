@@ -23,6 +23,7 @@ func setGlobals() {
 	cancel_label = ""
 	extra_label = ""
 	no_cancel = false
+	no_ok = false
 	extra_button = false
 	default_no = false
 	max_input = 0
@@ -195,6 +196,38 @@ func TestInitAndView(t *testing.T) {
 				t.Errorf("value %q: View output does not contain %q", value, want)
 			}
 		}
+	}
+}
+
+func TestNoOKButton(t *testing.T) {
+	setGlobals()
+	no_ok = true
+	if lastFocusState() != 2 {
+		t.Errorf("lastFocusState = %d, want 2 (Cancel)", lastFocusState())
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(initialModel()).View()
+	})
+	if strings.Contains(out, "<OK>") {
+		t.Errorf("OK button rendered with --nook")
+	}
+	if !strings.Contains(out, "<Cancel>") {
+		t.Errorf("Cancel button missing with --nook")
+	}
+	extra_button = true
+	if extraFocusState() != 2 || cancelFocusState() != 3 || lastFocusState() != 3 {
+		t.Errorf("nook focus states extra=%d cancel=%d last=%d, want 2/3/3", extraFocusState(), cancelFocusState(), lastFocusState())
+	}
+	extra_button = false
+	no_cancel = true
+	if !okShown() || lastFocusState() != 2 {
+		t.Errorf("--nook without other buttons should keep OK: shown=%v last=%d", okShown(), lastFocusState())
+	}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(initialModel()).View()
+	})
+	if !strings.Contains(out, "<OK>") {
+		t.Errorf("OK button was hidden while it is the only button")
 	}
 }
 

@@ -21,7 +21,8 @@ output conventions of the original tools.
 - `--defaultno`, `--no-cancel` (`--nocancel`), custom button labels
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
-  `--extra-button`/`--extra-label`, `--help-button`/`--help-label`,
+  `--nook`/`--no-ok`, `--extra-button`/`--extra-label`,
+  `--help-button`/`--help-label`,
   `--item-help`, `--help-tags`, `--help-status`, `--default-item`,
   `--max-input`, `--timeout` and
   `--separate-output`,
@@ -121,6 +122,8 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--extra-button` is honored by all widgets with OK/Cancel-style buttons
   (`--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`,
   `--inputbox`, `--passwordbox`, `--form` and `--fselect`/`--dselect`).
+  `--nook`/`--no-ok` hides the OK button in list and input boxes while Enter
+  still confirms.
   `--help-button` is honored by `--menu`, `--checklist`, `--radiolist` and
   `--form`; it writes `HELP` followed by the focused item's tag (or form field
   label) and exits with code 2. With `--item-help`, list and form rows carry

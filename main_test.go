@@ -1425,6 +1425,152 @@ func TestStage38HelpTagsAndHelpStatus(t *testing.T) {
 	})
 }
 
+func TestStage39Nook(t *testing.T) {
+	listCases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "menu",
+			args: []string{"--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"},
+			want: "b",
+		},
+		{
+			name: "checklist",
+			args: []string{"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"},
+			want: "a",
+		},
+		{
+			name: "radiolist",
+			args: []string{"--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"},
+			want: "a",
+		},
+	}
+	for _, tc := range listCases {
+		t.Run(tc.name+"/hides-ok-enter-confirms", func(t *testing.T) {
+			args := append([]string{"--nook"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "j\r")
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+			}
+			if stdout != tc.want {
+				t.Errorf("stdout = %q, want %q", stdout, tc.want)
+			}
+			if strings.Contains(ttyOut, "<OK>") {
+				t.Errorf("OK button rendered with --nook:\n%s", ttyOut)
+			}
+			if !strings.Contains(ttyOut, "<Cancel>") {
+				t.Errorf("Cancel button missing with --nook:\n%s", ttyOut)
+			}
+		})
+		t.Run(tc.name+"/extra-button", func(t *testing.T) {
+			args := append([]string{"--nook", "--extra-button"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "j\t\r")
+			if got := exitCode(t, err); got != 3 {
+				t.Fatalf("exit = %d, want 3\n%s", got, ttyOut)
+			}
+			if stdout != tc.want {
+				t.Errorf("stdout = %q, want %q", stdout, tc.want)
+			}
+			for _, want := range []string{"<Extra>", "<Cancel>"} {
+				if !strings.Contains(ttyOut, want) {
+					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+				}
+			}
+			if strings.Contains(ttyOut, "<OK>") {
+				t.Errorf("OK button rendered with --nook:\n%s", ttyOut)
+			}
+		})
+		t.Run(tc.name+"/help-button", func(t *testing.T) {
+			args := append([]string{"--nook", "--help-button"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "j\t\t\r")
+			if got := exitCode(t, err); got != 2 {
+				t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+			}
+			if stdout != "HELP b" {
+				t.Errorf("stdout = %q, want %q", stdout, "HELP b")
+			}
+			for _, want := range []string{"<Cancel>", "<Help>"} {
+				if !strings.Contains(ttyOut, want) {
+					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+				}
+			}
+			if strings.Contains(ttyOut, "<OK>") {
+				t.Errorf("OK button rendered with --nook:\n%s", ttyOut)
+			}
+		})
+		t.Run(tc.name+"/no-cancel-keeps-ok", func(t *testing.T) {
+			args := append([]string{"--nook", "--no-cancel"}, tc.args...)
+			ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\r")
+			if got := exitCode(t, err); got != 0 {
+				t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+			}
+			if stdout != "a" {
+				t.Errorf("stdout = %q, want %q", stdout, "a")
+			}
+			if !strings.Contains(ttyOut, "<OK>") || strings.Contains(ttyOut, "<Cancel>") {
+				t.Errorf("unexpected buttons with --nook --no-cancel:\n%s", ttyOut)
+			}
+		})
+	}
+
+	t.Run("inputbox/hides-ok-enter-confirms", func(t *testing.T) {
+		args := []string{"--nook", "--no-ok", "--inputbox", "Value", "10", "40", "seed"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "seed" {
+			t.Errorf("stdout = %q, want seed", stdout)
+		}
+		if strings.Contains(ttyOut, "<OK>") || !strings.Contains(ttyOut, "<Cancel>") {
+			t.Errorf("unexpected buttons with --nook:\n%s", ttyOut)
+		}
+	})
+	t.Run("inputbox/extra-button", func(t *testing.T) {
+		args := []string{"--nook", "--extra-button", "--inputbox", "Value", "10", "40", "seed"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\r")
+		if got := exitCode(t, err); got != 3 {
+			t.Fatalf("exit = %d, want 3\n%s", got, ttyOut)
+		}
+		if stdout != "seed" {
+			t.Errorf("stdout = %q, want seed", stdout)
+		}
+		for _, want := range []string{"<Extra>", "<Cancel>"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("output does not contain %q:\n%s", want, ttyOut)
+			}
+		}
+		if strings.Contains(ttyOut, "<OK>") {
+			t.Errorf("OK button rendered with --nook:\n%s", ttyOut)
+		}
+	})
+	t.Run("inputbox/no-cancel-keeps-ok", func(t *testing.T) {
+		args := []string{"--nook", "--no-cancel", "--inputbox", "Value", "10", "40", "seed"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "seed" {
+			t.Errorf("stdout = %q, want seed", stdout)
+		}
+		if !strings.Contains(ttyOut, "<OK>") || strings.Contains(ttyOut, "<Cancel>") {
+			t.Errorf("unexpected buttons with --nook --no-cancel:\n%s", ttyOut)
+		}
+	})
+	t.Run("inputbox/cancel-unchanged", func(t *testing.T) {
+		args := []string{"--nook", "--inputbox", "Value", "10", "40", "seed"}
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, "\t\r")
+		if got := exitCode(t, err); got != 1 {
+			t.Fatalf("exit = %d, want 1\n%s", got, ttyOut)
+		}
+		if stdout != "" {
+			t.Errorf("stdout = %q, want empty", stdout)
+		}
+	})
+}
+
 func TestExtraButtonLocalizedLabel(t *testing.T) {
 	cmd := helperCommand(t, "--extra-button", "--yesno", "Q", "8", "40")
 	for i, env := range cmd.Env {
@@ -1479,7 +1625,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--defaultno", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
 		"--default-item", "--max-input",
-		"--help-tags", "--help-status",
+		"--help-tags", "--help-status", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
