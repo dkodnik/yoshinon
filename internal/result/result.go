@@ -102,6 +102,80 @@ func (f Format) Help(text string) string {
 	return "HELP " + f.String(text)
 }
 
+// ChecklistHelpStatus formats a checklist Help result followed by the tags of
+// the currently checked items, following the checklist separator rules.
+func (f Format) ChecklistHelpStatus(help string, tags []string) string {
+	sep := " "
+	if f.SeparateOutput {
+		sep = "\n"
+	}
+	if f.OutputSeparator != "" {
+		sep = f.OutputSeparator
+	}
+	var b strings.Builder
+	b.WriteString("HELP ")
+	b.WriteString(f.String(help))
+	if f.SeparateOutput {
+		b.WriteString(sep)
+		for _, tag := range tags {
+			b.WriteString(f.String(tag))
+			b.WriteString(sep)
+		}
+		return b.String()
+	}
+	for _, tag := range tags {
+		b.WriteString(sep)
+		b.WriteString(Quote(tag, f.SingleQuoted))
+	}
+	return b.String()
+}
+
+// RadiolistHelpStatus formats a radiolist Help result followed by the tag of
+// the currently selected item, following the radiolist separator rules.
+func (f Format) RadiolistHelpStatus(help string, selected []string) string {
+	sep := " "
+	if f.SeparateOutput {
+		sep = "\n"
+	}
+	if f.OutputSeparator != "" {
+		sep = f.OutputSeparator
+	}
+	var b strings.Builder
+	b.WriteString("HELP ")
+	b.WriteString(f.String(help))
+	for _, tag := range selected {
+		b.WriteString(sep)
+		if f.SeparateOutput {
+			b.WriteString(f.String(tag))
+		} else {
+			b.WriteString(Quote(tag, f.SingleQuoted))
+		}
+	}
+	return b.String()
+}
+
+// FormHelpStatus formats a form Help result followed by the current editable
+// field values, one per separator, as dialog does for --help-status.
+func (f Format) FormHelpStatus(help string, values []string) string {
+	sep := "\n"
+	if f.OutputSeparator != "" {
+		sep = f.OutputSeparator
+	}
+	var b strings.Builder
+	b.WriteString("HELP ")
+	b.WriteString(f.String(help))
+	b.WriteString(sep)
+	for _, value := range values {
+		if f.Quoted {
+			b.WriteString(Quote(value, f.SingleQuoted))
+		} else {
+			b.WriteString(value)
+		}
+		b.WriteString(sep)
+	}
+	return b.String()
+}
+
 // Checklist formats the selected checklist tags.
 func (f Format) Checklist(tags []string) string {
 	sep := " "

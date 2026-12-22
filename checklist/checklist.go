@@ -64,6 +64,7 @@ var (
 	extra_button bool
 	help_button  bool
 	item_help    bool
+	help_tags    bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -95,6 +96,7 @@ type Checklist_config struct {
 	DefaultNo   bool
 	DefaultItem string
 	ItemHelp    bool
+	HelpTags    bool
 	HelpTexts   []string
 	Timeout     int
 }
@@ -177,9 +179,10 @@ func itemHelpText(m model) string {
 }
 
 // helpResult returns what the Help exit writes: the item-help text when
-// --item-help is active, otherwise the focused item's tag.
+// --item-help is active, otherwise the focused item's tag.  With --help-tags
+// the tag is always used, even when --item-help is set.
 func helpResult(m model) string {
-	if item_help {
+	if item_help && !help_tags {
 		return itemHelpText(m)
 	}
 	if m.cursor >= 0 && m.cursor < len(tags) {
@@ -347,6 +350,13 @@ func (m model) View() tea.View {
 // On Help the returned slice contains only the focused item's tag or, with
 // --item-help, its help text.
 func RunChecklist(m Checklist_config) ([]string, int) {
+	values, _, code := RunChecklistState(m)
+	return values, code
+}
+
+// RunChecklistState is RunChecklist plus the selected tags at exit, used to
+// format the --help-status result.
+func RunChecklistState(m Checklist_config) ([]string, []string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -386,6 +396,7 @@ func RunChecklist(m Checklist_config) ([]string, int) {
 	help_texts = make([]string, len(m.HelpTexts))
 	copy(help_texts, m.HelpTexts)
 	item_help = m.ItemHelp
+	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -430,13 +441,10 @@ func RunChecklist(m Checklist_config) ([]string, int) {
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancelled {
-		return nil, 255
+		return nil, nil, 255
 	}
 	if isCancelFocus(res.yesno) {
-		return nil, 1
-	}
-	if isHelpFocus(res.yesno) {
-		return []string{helpResult(res)}, 2
+		return nil, nil, 1
 	}
 	ret := make([]string, 0, len(tags))
 	for i := 0; i < len(tags); i++ {
@@ -444,11 +452,14 @@ func RunChecklist(m Checklist_config) ([]string, int) {
 			ret = append(ret, tags[i])
 		}
 	}
+	if isHelpFocus(res.yesno) {
+		return []string{helpResult(res)}, ret, 2
+	}
 	code := 0
 	if isExtraFocus(res.yesno) {
 		code = 3
 	}
-	return ret, code
+	return ret, nil, code
 }
 
 func Checklist(m Checklist_config) []string {

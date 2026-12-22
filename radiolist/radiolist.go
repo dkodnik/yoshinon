@@ -64,6 +64,7 @@ var (
 	extra_button bool
 	help_button  bool
 	item_help    bool
+	help_tags    bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -95,6 +96,7 @@ type Radiolist_config struct {
 	DefaultNo   bool
 	DefaultItem string
 	ItemHelp    bool
+	HelpTags    bool
 	HelpTexts   []string
 	Timeout     int
 }
@@ -177,9 +179,10 @@ func itemHelpText(m model) string {
 }
 
 // helpResult returns what the Help exit writes: the item-help text when
-// --item-help is active, otherwise the focused item's tag.
+// --item-help is active, otherwise the focused item's tag.  With --help-tags
+// the tag is always used, even when --item-help is set.
 func helpResult(m model) string {
-	if item_help {
+	if item_help && !help_tags {
 		return itemHelpText(m)
 	}
 	if m.cursor >= 0 && m.cursor < len(tags) {
@@ -344,6 +347,13 @@ func (m model) View() tea.View {
 // RunRadiolist shows the radiolist and returns the chosen tag with the dialog
 // exit status (0 OK, 3 Extra, 2 Help, 1 Cancel, 255 Esc/timeout).
 func RunRadiolist(m Radiolist_config) (string, int) {
+	value, _, code := RunRadiolistState(m)
+	return value, code
+}
+
+// RunRadiolistState is RunRadiolist plus the selected tags at exit, used to
+// format the --help-status result.
+func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	height = m.Height
 	width = m.Width
 	listheight = m.Listheight
@@ -383,6 +393,7 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	help_texts = make([]string, len(m.HelpTexts))
 	copy(help_texts, m.HelpTexts)
 	item_help = m.ItemHelp
+	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -427,13 +438,19 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancelled {
-		return "", 255
+		return "", nil, 255
 	}
 	if isCancelFocus(res.yesno) {
-		return "", 1
+		return "", nil, 1
 	}
 	if isHelpFocus(res.yesno) {
-		return helpResult(res), 2
+		var state []string
+		for i := 0; i < len(tags); i++ {
+			if status[i] == 1 {
+				state = append(state, tags[i])
+			}
+		}
+		return helpResult(res), state, 2
 	}
 	code := 0
 	if isExtraFocus(res.yesno) {
@@ -441,10 +458,10 @@ func RunRadiolist(m Radiolist_config) (string, int) {
 	}
 	for i := 0; i < len(tags); i++ {
 		if status[i] == 1 {
-			return tags[i], code
+			return tags[i], nil, code
 		}
 	}
-	return "", code
+	return "", nil, code
 }
 
 func Radiolist(m Radiolist_config) string {

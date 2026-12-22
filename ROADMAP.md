@@ -147,7 +147,7 @@ widget family or option.
   text after `HELP` instead of the tag.
 - Depends on 3.6 for the help exit path.
 
-### Stage 3.8 — `--help-tags` and `--help-status`
+### Stage 3.8 — `--help-tags` and `--help-status` (complete)
 
 - `--help-tags`: the help exit always prints just the item's tag, even when
   `--item-help` is set.

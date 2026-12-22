@@ -22,7 +22,8 @@ output conventions of the original tools.
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
   `--extra-button`/`--extra-label`, `--help-button`/`--help-label`,
-  `--item-help`, `--default-item`, `--max-input`, `--timeout` and
+  `--item-help`, `--help-tags`, `--help-status`, `--default-item`,
+  `--max-input`, `--timeout` and
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
@@ -120,8 +121,10 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   `--extra-button` is honored by all widgets with OK/Cancel-style buttons
   (`--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`,
   `--inputbox`, `--passwordbox`, `--form` and `--fselect`/`--dselect`).
-  `--help-button` is honored by `--menu`, `--checklist` and `--radiolist`;
-  it writes `HELP` followed by the focused item's tag and exits with code 2.
-  With `--item-help`, list rows carry an extra help field, that text is shown
-  on the bottom line while navigating, and the Help exit writes the help text
-  instead of the tag.
+  `--help-button` is honored by `--menu`, `--checklist`, `--radiolist` and
+  `--form`; it writes `HELP` followed by the focused item's tag (or form field
+  label) and exits with code 2. With `--item-help`, list and form rows carry
+  an extra help field, that text is shown on the bottom line while navigating,
+  and the Help exit writes the help text instead of the tag. `--help-tags`
+  keeps the tag in the Help result and `--help-status` appends the current
+  selection state.

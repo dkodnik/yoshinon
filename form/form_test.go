@@ -19,6 +19,10 @@ func setGlobals() {
 	ok_label = ""
 	cancel_label = ""
 	extra_label = ""
+	help_label = ""
+	help_button = false
+	item_help = false
+	help_tags = false
 	no_cancel = false
 	extra_button = false
 	default_no = false
@@ -125,6 +129,58 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q", want)
 		}
+	}
+}
+
+func TestHelpButtonAndItemHelp(t *testing.T) {
+	setGlobals()
+	help_button = true
+	help_label = "Details"
+	item_help = true
+	items := sampleItems()
+	items[0].Help = "Hint Name"
+	items[2].Help = "Hint Age"
+	m := initialModel(items)
+	if got := m.buttonCount(); got != 3 {
+		t.Errorf("buttonCount = %d, want 3", got)
+	}
+	if got := m.helpIndex(); got != len(items)+2 {
+		t.Errorf("helpIndex = %d, want %d", got, len(items)+2)
+	}
+	if got := helpResult(m); got != "Hint Name" {
+		t.Errorf("helpResult = %q, want Hint Name", got)
+	}
+	help_tags = true
+	if got := helpResult(m); got != "Name:" {
+		t.Errorf("helpResult with --help-tags = %q, want Name:", got)
+	}
+	help_tags = false
+	// Tab from the first field through OK and Cancel to Help.
+	updated, _ := m.Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyTab))
+	if got := updated.(model); !got.isHelpFocus() {
+		t.Fatalf("tab focus = %d, want Help index %d", got.focus, m.helpIndex())
+	}
+	updated, cmd := updated.(model).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.help || !got.chosen || cmd == nil {
+		t.Errorf("help enter = %+v", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	for _, want := range []string{"<Details>", "Hint Name"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q", want)
+		}
+	}
+	item_help = false
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	if strings.Contains(out, "Hint Name") {
+		t.Errorf("item help rendered without --item-help")
 	}
 }
 

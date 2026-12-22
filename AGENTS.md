@@ -277,15 +277,20 @@ forwarded by the wrapper:
   status `3`, writes its result the same way as OK, and `--extra-label`
   overrides the label
 - `--help-button`/`--help-label`: adds a localized Help button after
-  OK/Cancel in `--menu`, `--checklist` and `--radiolist`; it exits with
-  status `2`, writes `HELP` followed by the focused item's tag (no ordinary
-  result; the tag is quoted when `--quoted` is active), and `--help-label`
-  overrides the label
-- `--item-help`: adds a help field to `--menu` (`tag item help`) and
-  `--checklist`/`--radiolist` (`tag item status help`) rows, displays the
-  focused item's help on the bottom terminal line, and makes the Help exit
-  write that help text after `HELP` instead of the tag; the OK/Extra result
-  still uses the tag
+  OK/Cancel in `--menu`, `--checklist`, `--radiolist` and `--form`; it exits
+  with status `2`, writes `HELP` followed by the focused item's tag (or form
+  field label; no ordinary result; the tag is quoted when `--quoted` is
+  active), and `--help-label` overrides the label
+- `--item-help`: adds a help field to `--menu` (`tag item help`),
+  `--checklist`/`--radiolist` (`tag item status help`) and `--form` rows (a
+  ninth field after the eight form tokens), displays the focused item's help
+  on the bottom terminal line, and makes the Help exit write that help text
+  after `HELP` instead of the tag; the OK/Extra result still uses the tag
+- `--help-tags`: the Help exit always prints the item's tag (or form field
+  label), even when `--item-help` is active
+- `--help-status`: after the Help text, append the current state (checked
+  checklist tags, the selected radiolist tag, or editable form values) while
+  keeping exit status `2`; `--menu` ignores it as dialog does
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
