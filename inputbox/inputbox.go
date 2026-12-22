@@ -54,7 +54,9 @@ var (
 	border       string
 	ok_label     string
 	cancel_label string
+	extra_label  string
 	no_cancel    bool
+	extra_button bool
 	default_no   bool
 	max_input    int
 	timeout_secs int
@@ -76,6 +78,8 @@ type Inputbox_config struct {
 	Border      string
 	OKLabel     string
 	CancelLabel string
+	ExtraButton bool
+	ExtraLabel  string
 	NoCancel    bool
 	DefaultNo   bool
 	MaxInput    int
@@ -87,6 +91,67 @@ type model struct {
 	yesno      int
 	cancelled  bool
 	timeoutSeq int
+}
+
+func lastFocusState() int {
+	if extra_button {
+		if no_cancel {
+			return 3
+		}
+		return 4
+	}
+	if no_cancel {
+		return 2
+	}
+	return 3
+}
+
+func cancelFocusState() int {
+	if extra_button {
+		return 4
+	}
+	return 3
+}
+
+func cycleFocus(state, delta int) int {
+	last := lastFocusState()
+	if state < 1 || state > last {
+		return 1
+	}
+	state += delta
+	if state > last {
+		state = 1
+	}
+	if state < 1 {
+		state = last
+	}
+	return state
+}
+
+func moveButtonFocus(state int, key string) int {
+	last := lastFocusState()
+	if state < 2 || state > last {
+		return state
+	}
+	switch key {
+	case "left", "up":
+		if state > 2 {
+			state--
+		}
+	case "right", "down":
+		if state < last {
+			state++
+		}
+	}
+	return state
+}
+
+func isExtraFocus(state int) bool {
+	return extra_button && state == 3
+}
+
+func isCancelFocus(state int) bool {
+	return !no_cancel && state == cancelFocusState()
 }
 
 func initialModel() model {
@@ -108,7 +173,7 @@ func initialModel() model {
 		if no_cancel {
 			start = 2
 		} else {
-			start = 3
+			start = cancelFocusState()
 		}
 	}
 	return model{
@@ -138,17 +203,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
 		switch msg.String() {
 		case "tab":
-			if no_cancel {
-				if m.yesno == 2 {
-					m.yesno = 1
-				} else {
-					m.yesno = 2
-				}
-			} else if m.yesno < 3 {
-				m.yesno++
-			} else {
-				m.yesno = 1
-			}
+			m.yesno = cycleFocus(m.yesno, 1)
+			return m, timer
+		case "shift+tab":
+			m.yesno = cycleFocus(m.yesno, -1)
 			return m, timer
 		case "enter":
 			return m, tea.Quit
@@ -156,7 +214,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelled = true
 			return m, tea.Quit
 		case "left", "right":
+			if extra_button && m.yesno >= 2 {
+				m.yesno = moveButtonFocus(m.yesno, msg.String())
+			}
 			return m, timer
+		case "up", "down":
+			if extra_button && m.yesno >= 2 {
+				m.yesno = moveButtonFocus(m.yesno, msg.String())
+				return m, timer
+			}
 		}
 		var cmd tea.Cmd
 		if m.yesno == 1 {
@@ -194,21 +260,22 @@ func (m model) View() tea.View {
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
 	active := -1
-	if m.yesno == 2 {
-		active = 0
-	} else if m.yesno == 3 && !no_cancel {
-		active = 1
+	if m.yesno >= 2 && m.yesno <= lastFocusState() {
+		active = m.yesno - 2
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
 }
 
 // RunInputbox shows the input box and returns its value with the dialog exit
-// status (0 OK, 1 Cancel, 255 Esc/timeout).
+// status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
 func RunInputbox(m Inputbox_config) (string, int) {
 	height = m.Height
 	width = m.Width
@@ -231,6 +298,8 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	_init = m.Init
 	ok_label = m.OKLabel
 	cancel_label = m.CancelLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	max_input = m.MaxInput
@@ -251,13 +320,18 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	p := NewProgram(initialModel())
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	if r.(model).cancelled {
+	res := r.(model)
+	if res.cancelled {
 		return "", 255
 	}
-	if r.(model).yesno == 3 {
+	if isCancelFocus(res.yesno) {
 		return "", 1
 	}
-	return r.(model).textInput.Value(), 0
+	code := 0
+	if isExtraFocus(res.yesno) {
+		code = 3
+	}
+	return res.textInput.Value(), code
 }
 
 func Inputbox(m Inputbox_config) string {

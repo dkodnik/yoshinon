@@ -94,6 +94,14 @@ func (f Format) String(s string) string {
 	return s
 }
 
+// Help formats a list widget's Help result: the HELP token followed by the
+// focused item's tag or, with --item-help, its help text.  Like dialog, only
+// that value is quoted when --quoted is active; the HELP token is never
+// quoted.
+func (f Format) Help(text string) string {
+	return "HELP " + f.String(text)
+}
+
 // Checklist formats the selected checklist tags.
 func (f Format) Checklist(tags []string) string {
 	sep := " "

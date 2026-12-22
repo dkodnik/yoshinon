@@ -19,7 +19,9 @@ func setGlobals() {
 	border = "rounded"
 	ok_label = ""
 	cancel_label = ""
+	extra_label = ""
 	no_cancel = false
+	extra_button = false
 	default_no = false
 	timeout_secs = 0
 	dselect_mode = false
@@ -183,5 +185,94 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q", want)
 		}
+	}
+}
+
+func TestExtraButtonNavigationAndView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	dir := makeTree(t)
+	m := initialModel(dir + "/")
+	if got := m.focusCount(); got != 5 {
+		t.Errorf("focusCount = %d, want 5", got)
+	}
+	m.focus = 2
+	updated, _ := m.Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 3 {
+		t.Errorf("down from OK = %d, want Extra 3", got.focus)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 4 {
+		t.Errorf("down from Extra = %d, want Cancel 4", got.focus)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model); got.focus != 3 {
+		t.Errorf("up from Cancel = %d, want Extra 3", got.focus)
+	}
+	m.focus = 2
+	updated, _ = m.Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model); got.focus != 3 {
+		t.Errorf("right from OK = %d, want Extra 3", got.focus)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyLeft))
+	if got := updated.(model); got.focus != 2 {
+		t.Errorf("left from Extra = %d, want OK 2", got.focus)
+	}
+	m.focus = 3
+	updated, _ = m.Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.chosen || !got.extra || got.cancel {
+		t.Errorf("enter on Extra = %+v", got)
+	}
+	m.focus = 4
+	updated, _ = m.Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.cancel || got.cancelCode != 1 {
+		t.Errorf("enter on Cancel = %+v", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.focus = 3
+		m.View()
+	})
+	for _, want := range []string{"<OK>", "<More>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+}
+
+func TestExtraButtonNoCancelDefaultNoAndLabel(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	no_cancel = true
+	dir := makeTree(t)
+	m := initialModel(dir + "/")
+	if got := m.focusCount(); got != 4 {
+		t.Errorf("no-cancel focusCount = %d, want 4", got)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.focus = 3
+		m.View()
+	})
+	for _, want := range []string{"<OK>", "<Extra>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-cancel View output does not contain %q", want)
+		}
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("no-cancel View rendered Cancel")
+	}
+	setGlobals()
+	extra_button = true
+	default_no = true
+	if got := initialModel(dir + "/").focus; got != 4 {
+		t.Errorf("defaultno extra focus = %d, want 4", got)
+	}
+	setGlobals()
+	extra_label = "More"
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		initialModel(dir + "/").View()
+	})
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without extra button")
 	}
 }

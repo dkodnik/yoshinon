@@ -35,6 +35,7 @@ const (
 	MsgYes         = "Yes"
 	MsgNo          = "No"
 	MsgExtra       = "Extra"
+	MsgHelp        = "Help"
 	MsgBoxOptions  = "Box options:"
 	MsgOptions     = "Options:"
 	MsgListThemes  = "print available themes"
@@ -73,6 +74,9 @@ const (
 	MsgHelpNoLabel        = "override the No button label"
 	MsgHelpExtraButton    = "add an extra button (exit code 3)"
 	MsgHelpExtraLabel     = "override the Extra button label"
+	MsgHelpHelpButton     = "add a Help button (exit code 2)"
+	MsgHelpHelpLabel      = "override the Help button label"
+	MsgHelpItemHelp       = "show per-item help text (adds a help field to list rows)"
 	MsgHelpDefaultItem    = "initially selected list tag"
 	MsgHelpMaxInput       = "maximum input length"
 	MsgHelpTimeout        = "close after N seconds without input"
@@ -112,7 +116,7 @@ const (
 
 // CoreKeys are the strings every non-English built-in catalog must provide.
 var CoreKeys = []string{
-	MsgOK, MsgCancel, MsgYes, MsgNo, MsgExtra, MsgBoxOptions, MsgOptions, MsgListThemes,
+	MsgOK, MsgCancel, MsgYes, MsgNo, MsgExtra, MsgHelp, MsgBoxOptions, MsgOptions, MsgListThemes,
 	MsgPrintHelp, MsgPrintVer, MsgListLangs, MsgInvalidNum, MsgMissingArgs,
 	MsgMissingArg, MsgMissingVal, MsgMenuBroken, MsgListBroken, MsgFormBroken, MsgWindowSmall,
 	MsgNoStdin, MsgNoPipe, MsgNotNumber, MsgUnknownArg, MsgReport, MsgModernTUI,
@@ -120,7 +124,8 @@ var CoreKeys = []string{
 	MsgHelpCursorcolor, MsgHelpBorder, MsgHelpTitle, MsgHelpTheme,
 	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpOkLabel,
 	MsgHelpCancelLabel, MsgHelpYesLabel, MsgHelpNoLabel, MsgHelpExtraButton,
-	MsgHelpExtraLabel, MsgHelpDefaultItem,
+	MsgHelpExtraLabel, MsgHelpHelpButton, MsgHelpHelpLabel, MsgHelpItemHelp,
+	MsgHelpDefaultItem,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
 	MsgHelpStdout, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
@@ -167,6 +172,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "Да",
 		MsgNo:                 "Нет",
 		MsgExtra:              "Дополнительно",
+		MsgHelp:               "Справка",
 		MsgHelpDefaultNo:      "сделать выбор «Нет/Отмена» по умолчанию",
 		MsgHelpNoCancel:       "скрыть кнопку «Отмена»",
 		MsgHelpOkLabel:        "переопределить подпись кнопки «ОК»",
@@ -175,6 +181,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "переопределить подпись кнопки «Нет»",
 		MsgHelpExtraButton:    "добавить дополнительную кнопку (код выхода 3)",
 		MsgHelpExtraLabel:     "переопределить подпись дополнительной кнопки",
+		MsgHelpHelpButton:     "добавить кнопку «Справка» (код выхода 2)",
+		MsgHelpHelpLabel:      "переопределить подпись кнопки «Справка»",
+		MsgHelpItemHelp:       "показывать справку по пункту (добавляет поле справки в строку списка)",
 		MsgHelpDefaultItem:    "пункт списка, выбранный изначально",
 		MsgHelpMaxInput:       "максимальная длина ввода",
 		MsgHelpTimeout:        "закрыть через N секунд без ввода",
@@ -244,6 +253,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "Ja",
 		MsgNo:                 "Nein",
 		MsgExtra:              "Extra",
+		MsgHelp:               "Hilfe",
 		MsgHelpDefaultNo:      "„Nein/Abbrechen“ als Standardauswahl",
 		MsgHelpNoCancel:       "die Schaltfläche „Abbrechen“ ausblenden",
 		MsgHelpOkLabel:        "Beschriftung der OK-Schaltfläche überschreiben",
@@ -252,6 +262,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "Beschriftung der Nein-Schaltfläche überschreiben",
 		MsgHelpExtraButton:    "zusätzliche Schaltfläche hinzufügen (Exit-Code 3)",
 		MsgHelpExtraLabel:     "Beschriftung der Extra-Schaltfläche überschreiben",
+		MsgHelpHelpButton:     "eine Hilfe-Schaltfläche hinzufügen (Exit-Code 2)",
+		MsgHelpHelpLabel:      "Beschriftung der Hilfe-Schaltfläche überschreiben",
+		MsgHelpItemHelp:       "Hilfe zum Eintrag anzeigen (fügt jeder Listenzeile ein Hilfefeld hinzu)",
 		MsgHelpDefaultItem:    "anfangs ausgewähltes Listen-Tag",
 		MsgHelpMaxInput:       "maximale Eingabelänge",
 		MsgHelpTimeout:        "nach N Sekunden ohne Eingabe schließen",
@@ -321,6 +334,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "Sì",
 		MsgNo:                 "No",
 		MsgExtra:              "Extra",
+		MsgHelp:               "Aiuto",
 		MsgHelpDefaultNo:      "rendi No/Annulla la scelta predefinita",
 		MsgHelpNoCancel:       "nascondi il pulsante Annulla",
 		MsgHelpOkLabel:        "sostituisci l'etichetta del pulsante OK",
@@ -329,6 +343,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "sostituisci l'etichetta del pulsante No",
 		MsgHelpExtraButton:    "aggiungi un pulsante extra (codice di uscita 3)",
 		MsgHelpExtraLabel:     "sostituisci l'etichetta del pulsante Extra",
+		MsgHelpHelpButton:     "aggiungi un pulsante Aiuto (codice di uscita 2)",
+		MsgHelpHelpLabel:      "sostituisci l'etichetta del pulsante Aiuto",
+		MsgHelpItemHelp:       "mostra il testo di aiuto per voce (aggiunge un campo di aiuto a ogni riga)",
 		MsgHelpDefaultItem:    "tag dell'elenco selezionato inizialmente",
 		MsgHelpMaxInput:       "lunghezza massima dell'input",
 		MsgHelpTimeout:        "chiudi dopo N secondi senza input",
@@ -398,6 +415,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "Sí",
 		MsgNo:                 "No",
 		MsgExtra:              "Extra",
+		MsgHelp:               "Ayuda",
 		MsgHelpDefaultNo:      "hacer de No/Cancelar la opción predeterminada",
 		MsgHelpNoCancel:       "ocultar el botón Cancelar",
 		MsgHelpOkLabel:        "cambiar la etiqueta del botón Aceptar",
@@ -406,6 +424,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "cambiar la etiqueta del botón No",
 		MsgHelpExtraButton:    "añadir un botón extra (código de salida 3)",
 		MsgHelpExtraLabel:     "cambiar la etiqueta del botón Extra",
+		MsgHelpHelpButton:     "añadir un botón de ayuda (código de salida 2)",
+		MsgHelpHelpLabel:      "cambiar la etiqueta del botón Ayuda",
+		MsgHelpItemHelp:       "mostrar la ayuda de cada elemento (añade un campo de ayuda a cada fila)",
 		MsgHelpDefaultItem:    "etiqueta de lista seleccionada inicialmente",
 		MsgHelpMaxInput:       "longitud máxima de entrada",
 		MsgHelpTimeout:        "cerrar tras N segundos sin entrada",
@@ -475,6 +496,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "Oui",
 		MsgNo:                 "Non",
 		MsgExtra:              "Extra",
+		MsgHelp:               "Aide",
 		MsgHelpDefaultNo:      "définir Non/Annuler comme choix par défaut",
 		MsgHelpNoCancel:       "masquer le bouton Annuler",
 		MsgHelpOkLabel:        "remplacer le libellé du bouton OK",
@@ -483,6 +505,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "remplacer le libellé du bouton Non",
 		MsgHelpExtraButton:    "ajouter un bouton supplémentaire (code de sortie 3)",
 		MsgHelpExtraLabel:     "remplacer le libellé du bouton Extra",
+		MsgHelpHelpButton:     "ajouter un bouton Aide (code de sortie 2)",
+		MsgHelpHelpLabel:      "remplacer le libellé du bouton Aide",
+		MsgHelpItemHelp:       "afficher l'aide de chaque élément (ajoute un champ d'aide à chaque ligne)",
 		MsgHelpDefaultItem:    "balise de liste sélectionnée au départ",
 		MsgHelpMaxInput:       "longueur maximale de saisie",
 		MsgHelpTimeout:        "fermer après N secondes sans saisie",
@@ -552,6 +577,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "はい",
 		MsgNo:                 "いいえ",
 		MsgExtra:              "拡張",
+		MsgHelp:               "ヘルプ",
 		MsgHelpDefaultNo:      "「いいえ/キャンセル」を既定の選択にする",
 		MsgHelpNoCancel:       "キャンセルボタンを非表示にする",
 		MsgHelpOkLabel:        "OK ボタンのラベルを変更",
@@ -560,6 +586,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "いいえボタンのラベルを変更",
 		MsgHelpExtraButton:    "追加ボタンを追加 (終了コード 3)",
 		MsgHelpExtraLabel:     "追加ボタンのラベルを変更",
+		MsgHelpHelpButton:     "ヘルプボタンを追加 (終了コード 2)",
+		MsgHelpHelpLabel:      "ヘルプボタンのラベルを変更",
+		MsgHelpItemHelp:       "項目ごとのヘルプを表示（各行にヘルプ項目を追加）",
 		MsgHelpDefaultItem:    "最初に選択するリスト項目のタグ",
 		MsgHelpMaxInput:       "入力の最大長",
 		MsgHelpTimeout:        "入力が N 秒ない場合に閉じる",
@@ -629,6 +658,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "是",
 		MsgNo:                 "否",
 		MsgExtra:              "附加",
+		MsgHelp:               "帮助",
 		MsgHelpDefaultNo:      "将“否/取消”设为默认选择",
 		MsgHelpNoCancel:       "隐藏取消按钮",
 		MsgHelpOkLabel:        "自定义确定按钮标签",
@@ -637,6 +667,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "自定义否按钮标签",
 		MsgHelpExtraButton:    "添加额外按钮（退出码 3）",
 		MsgHelpExtraLabel:     "自定义额外按钮标签",
+		MsgHelpHelpButton:     "添加帮助按钮（退出码 2）",
+		MsgHelpHelpLabel:      "自定义帮助按钮标签",
+		MsgHelpItemHelp:       "显示每项帮助文本（为每行添加帮助字段）",
 		MsgHelpDefaultItem:    "初始选中的列表标签",
 		MsgHelpMaxInput:       "最大输入长度",
 		MsgHelpTimeout:        "无输入 N 秒后关闭",
@@ -706,6 +739,7 @@ var catalogs = map[string]map[string]string{
 		MsgYes:                "是",
 		MsgNo:                 "否",
 		MsgExtra:              "其他",
+		MsgHelp:               "求助",
 		MsgHelpDefaultNo:      "將「否/取消」設為預設選擇",
 		MsgHelpNoCancel:       "隱藏取消按鈕",
 		MsgHelpOkLabel:        "自訂確定按鈕標籤",
@@ -714,6 +748,9 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoLabel:        "自訂否按鈕標籤",
 		MsgHelpExtraButton:    "新增額外按鈕（結束碼 3）",
 		MsgHelpExtraLabel:     "自訂額外按鈕標籤",
+		MsgHelpHelpButton:     "新增求助按鈕（結束碼 2）",
+		MsgHelpHelpLabel:      "自訂求助按鈕標籤",
+		MsgHelpItemHelp:       "顯示每項求助文字（為每列新增求助欄位）",
 		MsgHelpDefaultItem:    "初始選取的清單標籤",
 		MsgHelpMaxInput:       "最大輸入長度",
 		MsgHelpTimeout:        "無輸入 N 秒後關閉",

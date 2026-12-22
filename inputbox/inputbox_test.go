@@ -21,7 +21,9 @@ func setGlobals() {
 	_init = ""
 	ok_label = ""
 	cancel_label = ""
+	extra_label = ""
 	no_cancel = false
+	extra_button = false
 	default_no = false
 	max_input = 0
 	timeout_secs = 0
@@ -193,5 +195,83 @@ func TestInitAndView(t *testing.T) {
 				t.Errorf("value %q: View output does not contain %q", value, want)
 			}
 		}
+	}
+}
+
+func TestExtraButtonOptionsAndView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	m := initialModel()
+	for _, want := range []int{2, 3, 4, 1} {
+		updated, _ := m.Update(testutil.Key(tea.KeyTab))
+		m = updated.(model)
+		if m.yesno != want {
+			t.Errorf("tab = %d, want %d", m.yesno, want)
+		}
+	}
+	updated, _ := (model{yesno: 1, textInput: initialModel().textInput}).Update(testutil.ShiftTabKey())
+	if got := updated.(model).yesno; got != 4 {
+		t.Errorf("shift+tab wrap = %d, want 4", got)
+	}
+	updated, _ = (model{yesno: 2, textInput: initialModel().textInput}).Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model).yesno; got != 3 {
+		t.Errorf("right to Extra = %d, want 3", got)
+	}
+	updated, _ = (model{yesno: 3, textInput: initialModel().textInput}).Update(testutil.Key(tea.KeyLeft))
+	if got := updated.(model).yesno; got != 2 {
+		t.Errorf("left to OK = %d, want 2", got)
+	}
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	default_no = true
+	if got := initialModel().yesno; got != 4 {
+		t.Errorf("defaultno extra initial = %d, want 4", got)
+	}
+	no_cancel = true
+	if got := initialModel().yesno; got != 2 {
+		t.Errorf("defaultno extra no-cancel initial = %d, want 2", got)
+	}
+	m = initialModel()
+	for _, want := range []int{3, 1} {
+		updated, _ := m.Update(testutil.Key(tea.KeyTab))
+		m = updated.(model)
+		if m.yesno != want {
+			t.Errorf("no-cancel tab = %d, want %d", m.yesno, want)
+		}
+	}
+	m.yesno = 3
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	for _, want := range []string{"<OK>", "<More>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-cancel View output does not contain %q", want)
+		}
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("no-cancel View rendered Cancel")
+	}
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	m = initialModel()
+	m.yesno = 3
+	out = testutil.CaptureStderr(t, 24, 80, func() { m.View() })
+	for _, want := range []string{"<OK>", "<More>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+}
+
+func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
+	setGlobals()
+	extra_label = "More"
+	m := initialModel()
+	out := testutil.CaptureStderr(t, 24, 80, func() { m.View() })
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without extra button")
 	}
 }

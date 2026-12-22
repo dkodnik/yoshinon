@@ -10,7 +10,7 @@ Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for
 
 `--infobox` draws the message and returns immediately (it does not wait for a key press).
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
-Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
+Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `2` for Help (`--help-button`), `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
 `--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` is accepted as a compatibility flag.
 The Stage 2 boxes follow the same result and exit-code conventions:
@@ -36,9 +36,9 @@ Box options:
   --infobox     [options] <text> <height> <width>
   --inputbox    [options] <text> <height> <width> [init]
   --passwordbox [options] <text> <height> <width>
-  --menu        [options] <text> <height> <width> <listheight> [tag item] ...
-  --checklist   [options] <text> <height> <width> <listheight> [tag item status]...
-  --radiolist   [options] <text> <height> <width> <listheight> [tag item status]...
+  --menu        [options] <text> <height> <width> <listheight> [tag item [help]] ...
+  --checklist   [options] <text> <height> <width> <listheight> [tag item status [help]]...
+  --radiolist   [options] <text> <height> <width> <listheight> [tag item status [help]]...
   --gauge       [options] <text> <height> <width>
   --textbox     [options] <file> <height> <width>   (--scrolltext alias)
   --form        [options] <text> <height> <width> <formheight> [label y x item y x flen ilen]...
@@ -64,6 +64,9 @@ Options:
   --no-label    <label>     override No / use --no-button alias
   --extra-button            add an extra button (exit code 3)
   --extra-label <label>     override the Extra button label
+  --help-button             add a Help button (exit code 2)
+  --help-label <label>      override the Help button label
+  --item-help               show per-item help text (adds a help field to list rows)
   --defaultno               make No/Cancel the default choice
   --no-cancel               hide the Cancel button (--nocancel alias)
   --default-item <tag>      initially selected menu/checklist/radiolist tag
@@ -96,13 +99,28 @@ type for legacy scripts.
   focus starts on Cancel (or OK with `--no-cancel`); typing is ignored until
   the input field is focused with Tab. For list boxes Enter from the content
   area cancels unless you Tab to OK.
-- `--no-cancel` hides Cancel and makes Tab cycle between the content and OK.
+- `--no-cancel` hides Cancel; Tab cycles through the content and the remaining buttons (OK, plus Extra and Help when enabled).
 - Custom labels are enclosed in angle brackets, e.g. `--ok-label Save` renders
   `<Save>`. `--ok-button`/`--cancel-button` are accepted as aliases.
-- `--extra-button` adds an Extra button to `--msgbox` (`<OK>`, `<Extra>`) and
-  `--yesno` (`<Yes>`, `<Extra>`, `<No>`, between Yes and No). Selecting it
-  exits with status `3`. `--extra-label` overrides the localized Extra label;
-  Tab/Shift+Tab wrap across the buttons and the arrow keys move between them.
+- `--extra-button` adds an Extra button between the affirmative button and
+  Cancel/No in `--msgbox`, `--yesno`, `--menu`, `--checklist`, `--radiolist`,
+  `--inputbox`, `--passwordbox`, `--form`, `--fselect` and `--dselect`.
+  Selecting it exits with status `3` and writes the result the same way as OK
+  (for `--msgbox`/`--yesno` there is no result). `--extra-label` overrides the
+  localized Extra label; Tab/Shift+Tab cycle focus including Extra, and the
+  arrow keys move between buttons when Extra is present.
+- `--help-button` adds a Help button after OK/Cancel in `--menu`, `--checklist`
+  and `--radiolist`; selecting it exits with status `2` and writes
+  `HELP <focused-tag>` instead of the ordinary result (the tag is quoted when
+  `--quoted` is active). `--help-label` overrides the localized Help label;
+  it is ignored without `--help-button`. Tab/Shift+Tab and arrow keys include
+  Help when it is present.
+- `--item-help` adds one help field to every row of `--menu`, `--checklist`
+  and `--radiolist` (`tag item help` or `tag item status help`). The help text
+  of the focused row is shown on the bottom terminal line while navigating;
+  without the flag the existing row arity is unchanged and wrong arity is an
+  error. With `--help-button`, the Help exit writes `HELP <item-help>` instead
+  of the tag; the OK/Extra result still uses the tag.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
 - `--max-input N` limits the number of characters accepted by input boxes.

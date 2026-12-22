@@ -119,7 +119,7 @@ widget family or option.
 - Localized default "Extra" label in all nine languages; `--help`, README,
   wrapper and tests.
 
-### Stage 3.5 — Extra button for the remaining widgets
+### Stage 3.5 — Extra button for the remaining widgets (complete)
 
 - `menu`, `checklist`, `radiolist`, `inputbox`, `passwordbox`, `form`,
   `fselect`/`dselect` honor `--extra-button`/`--extra-label`: exit code `3`,
@@ -127,7 +127,7 @@ widget family or option.
 - Combinations with `--no-cancel` and `--defaultno` behave consistently.
 - Depends on 3.4 (shared button model and label plumbing).
 
-### Stage 3.6 — Help button in list widgets
+### Stage 3.6 — Help button in list widgets (complete)
 
 - `--help-button` and `--help-label` for `menu`, `checklist` and `radiolist`:
   the Help button sits after OK/Cancel and exits with code `2`.
@@ -136,7 +136,7 @@ widget family or option.
 - Localized default "Help" label in all nine languages; wrapper, help, docs
   and tests.
 
-### Stage 3.7 — `--item-help`
+### Stage 3.7 — `--item-help` (complete)
 
 - List rows accept an extra help field per item (menu: `tag item help`;
   checklist/radiolist: `tag item status help`); without the flag the existing

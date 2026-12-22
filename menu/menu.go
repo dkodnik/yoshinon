@@ -56,7 +56,13 @@ var (
 	border       string
 	ok_label     string
 	cancel_label string
+	extra_label  string
+	help_label   string
+	help_texts   []string
 	no_cancel    bool
+	extra_button bool
+	help_button  bool
+	item_help    bool
 	default_no   bool
 	default_item string
 	timeout_secs int
@@ -79,9 +85,15 @@ type Menu_config struct {
 	Border      string
 	OKLabel     string
 	CancelLabel string
+	ExtraButton bool
+	ExtraLabel  string
+	HelpButton  bool
+	HelpLabel   string
 	NoCancel    bool
 	DefaultNo   bool
 	DefaultItem string
+	ItemHelp    bool
+	HelpTexts   []string
 	Timeout     int
 }
 type model struct {
@@ -96,6 +108,84 @@ type model struct {
 	// Set when Esc/Ctrl+C is pressed.
 	cancelled  bool
 	timeoutSeq int
+}
+
+func lastFocusState() int {
+	// State 1 is the content area and state 2 is OK.  Extra, Cancel and
+	// Help follow in the same order as they are drawn.
+	last := 2
+	if extra_button {
+		last++
+	}
+	if !no_cancel {
+		last++
+	}
+	if help_button {
+		last++
+	}
+	return last
+}
+
+func extraFocusState() int {
+	return 3
+}
+
+func cancelFocusState() int {
+	if extra_button {
+		return 4
+	}
+	return 3
+}
+
+func helpFocusState() int {
+	return lastFocusState()
+}
+
+func cycleFocus(state, delta int) int {
+	last := lastFocusState()
+	if state < 1 || state > last {
+		return 1
+	}
+	state += delta
+	if state > last {
+		state = 1
+	}
+	if state < 1 {
+		state = last
+	}
+	return state
+}
+
+func isExtraFocus(state int) bool {
+	return extra_button && state == extraFocusState()
+}
+
+func isHelpFocus(state int) bool {
+	return help_button && state == helpFocusState()
+}
+
+func isCancelFocus(state int) bool {
+	return !no_cancel && state == cancelFocusState()
+}
+
+// itemHelpText returns the help text displayed for the focused row.
+func itemHelpText(m model) string {
+	if !item_help || m.cursor < 0 || m.cursor >= len(help_texts) {
+		return ""
+	}
+	return help_texts[m.cursor]
+}
+
+// helpResult returns what the Help exit writes: the item-help text when
+// --item-help is active, otherwise the focused item's tag.
+func helpResult(m model) string {
+	if item_help {
+		return itemHelpText(m)
+	}
+	if m.cursor >= 0 && m.cursor < len(tags) {
+		return tags[m.cursor]
+	}
+	return ""
 }
 
 func (m model) Init() tea.Cmd {
@@ -136,26 +226,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			if default_no && !no_cancel && m.yesno == 1 {
-				m.yesno = 3
-			}
-			if m.yesno != 3 {
-				m.chosen = tags[m.cursor]
+				m.yesno = cancelFocusState()
+			} else if !isCancelFocus(m.yesno) && len(tags) > 0 {
+				if isHelpFocus(m.yesno) {
+					m.chosen = helpResult(m)
+				} else {
+					m.chosen = tags[m.cursor]
+				}
 			}
 			return m, tea.Quit
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		case "tab":
-			if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
-			} else if m.yesno < 3 {
-				m.yesno++
-			} else {
-				m.yesno = 1
+			m.yesno = cycleFocus(m.yesno, 1)
+		case "shift+tab":
+			m.yesno = cycleFocus(m.yesno, -1)
+		case "right":
+			if (extra_button || help_button) && m.yesno >= 2 {
+				m.yesno = cycleFocus(m.yesno, 1)
+			}
+		case "left":
+			if (extra_button || help_button) && m.yesno >= 2 {
+				m.yesno = cycleFocus(m.yesno, -1)
 			}
 		case "down", "j":
 			if m.yesno == 1 {
@@ -165,18 +258,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.position < listheight-1 {
 					m.position++
 				}
-			} else if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
 			} else {
-				if m.yesno < 3 {
-					m.yesno++
-				} else {
-					m.yesno = 1
-				}
+				m.yesno = cycleFocus(m.yesno, 1)
 			}
 		case "up", "k":
 			if m.yesno == 1 {
@@ -186,18 +269,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.position > 0 {
 					m.position--
 				}
-			} else if no_cancel {
-				if m.yesno == 1 {
-					m.yesno = 2
-				} else {
-					m.yesno = 1
-				}
 			} else {
-				if m.yesno > 1 {
-					m.yesno--
-				} else {
-					m.yesno = 1
-				}
+				m.yesno = cycleFocus(m.yesno, -1)
 			}
 		}
 		return m, timer
@@ -241,32 +314,30 @@ func (m model) View() tea.View {
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
+	if help_button {
+		labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+	}
 	active := -1
-	if no_cancel {
-		if m.yesno == 2 {
-			active = 0
-		}
-	} else {
-		switch m.yesno {
-		case 2:
-			active = 0
-		case 3:
-			active = 1
-		default:
-			if default_no {
-				active = 1
-			}
-		}
+	if m.yesno >= 2 && m.yesno <= lastFocusState() {
+		active = m.yesno - 2
+	} else if m.yesno == 1 && !no_cancel && default_no {
+		active = cancelFocusState() - 2
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
+	if item_help {
+		ShowItemHelp(itemHelpText(m), bgcolor, boxcolor)
+	}
 	return tea.NewView(boxcolor)
 }
 
 // RunMenu shows the menu and returns the chosen tag with the dialog exit
-// status (0 OK, 1 Cancel, 255 Esc/timeout).
+// status (0 OK, 3 Extra, 2 Help, 1 Cancel, 255 Esc/timeout).
 func RunMenu(m Menu_config) (string, int) {
 	height = m.Height
 	width = m.Width
@@ -296,6 +367,13 @@ func RunMenu(m Menu_config) (string, int) {
 	border = m.Border
 	ok_label = m.OKLabel
 	cancel_label = m.CancelLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
+	help_button = m.HelpButton
+	help_label = m.HelpLabel
+	help_texts = make([]string, len(m.HelpTexts))
+	copy(help_texts, m.HelpTexts)
+	item_help = m.ItemHelp
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_item = m.DefaultItem
@@ -338,13 +416,21 @@ func RunMenu(m Menu_config) (string, int) {
 	p := NewProgram(model{cursor: cursor, position: position, yesno: 1})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	if r.(model).cancelled {
+	res := r.(model)
+	if res.cancelled {
 		return "", 255
 	}
-	if r.(model).yesno == 3 {
+	if isCancelFocus(res.yesno) {
 		return "", 1
 	}
-	return r.(model).chosen, 0
+	if isHelpFocus(res.yesno) {
+		return helpResult(res), 2
+	}
+	code := 0
+	if isExtraFocus(res.yesno) {
+		code = 3
+	}
+	return res.chosen, code
 }
 
 func Menu(m Menu_config) string {

@@ -47,6 +47,8 @@ type Form_config struct {
 	Border      string
 	OKLabel     string
 	CancelLabel string
+	ExtraButton bool
+	ExtraLabel  string
 	NoCancel    bool
 	DefaultNo   bool
 	Timeout     int
@@ -60,7 +62,9 @@ var (
 	border       string
 	ok_label     string
 	cancel_label string
+	extra_label  string
 	no_cancel    bool
+	extra_button bool
 	default_no   bool
 	timeout_secs int
 	bgcolor      = "\033[1;48;2;100;149;237m"
@@ -73,6 +77,7 @@ type model struct {
 	inputs     []textinput.Model
 	focus      int
 	chosen     bool
+	extra      bool
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
@@ -154,10 +159,33 @@ func (m *model) focusField(idx int) {
 }
 
 func (m model) buttonCount() int {
-	if no_cancel {
-		return 1
+	n := 1
+	if extra_button {
+		n++
 	}
-	return 2
+	if !no_cancel {
+		n++
+	}
+	return n
+}
+
+func (m model) extraIndex() int {
+	return len(m.items) + 1
+}
+
+func (m model) cancelIndex() int {
+	if no_cancel {
+		return -1
+	}
+	return len(m.items) + m.buttonCount() - 1
+}
+
+func (m model) isExtraFocus() bool {
+	return extra_button && m.focus == m.extraIndex()
+}
+
+func (m model) isCancelFocus() bool {
+	return !no_cancel && m.focus == m.cancelIndex()
 }
 
 func (m *model) moveFocus(delta int) {
@@ -199,12 +227,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.chosen = true
 				return m, tea.Quit
 			}
-			okIndex := len(m.items)
-			cancelIndex := len(m.items) + 1
-			if m.focus == cancelIndex && !no_cancel {
+			if m.isCancelFocus() {
 				m.cancel = true
 				m.cancelCode = 1
-			} else if m.focus == okIndex || no_cancel {
+			} else if m.isExtraFocus() {
+				m.chosen = true
+				m.extra = true
+			} else if m.focus == len(m.items) || no_cancel {
 				m.chosen = true
 			}
 			return m, tea.Quit
@@ -214,6 +243,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			m.moveFocus(-1)
 			return m, timer
+		case "left", "right":
+			if extra_button && m.focus >= len(m.items) {
+				delta := 1
+				if key == "left" {
+					delta = -1
+				}
+				m.moveFocus(delta)
+				return m, timer
+			}
 		case "up", "ctrl+p":
 			if m.focus < len(m.items) || m.focus == len(m.items) {
 				// Move to the previous editable field, wrapping to buttons.
@@ -226,8 +264,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				} else if m.focus < len(m.items) {
 					m.focusField(len(m.items))
 				}
-			} else if m.focus == len(m.items)+1 {
-				m.focusField(len(m.items))
+			} else if m.focus > len(m.items) && m.focus < len(m.items)+m.buttonCount() {
+				m.focusField(m.focus - 1)
 			}
 			return m, timer
 		case "down", "ctrl+n":
@@ -241,8 +279,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				} else {
 					m.focusField(len(m.items))
 				}
-			} else if m.focus == len(m.items) && !no_cancel {
-				m.focusField(len(m.items) + 1)
+			} else if m.focus >= len(m.items) && m.focus+1 < len(m.items)+m.buttonCount() {
+				m.focusField(m.focus + 1)
 			} else {
 				idx := 0
 				for idx < len(m.items) && !editable(m.items[idx]) {
@@ -333,14 +371,15 @@ func (m model) View() tea.View {
 	row := buttonRow
 	col := (wscol-width)/2 + 3
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
 	active := -1
-	if m.focus == len(m.items) {
-		active = 0
-	} else if m.focus == len(m.items)+1 && !no_cancel {
-		active = 1
+	if m.focus >= len(m.items) && m.focus < len(m.items)+m.buttonCount() {
+		active = m.focus - len(m.items)
 	}
 	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", row, col)+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	return tea.NewView(boxcolor)
@@ -350,7 +389,7 @@ func (m model) View() tea.View {
 // fields (FieldLen > 0) in declaration order.  On Esc/Cancel it exits using
 // the usual dialog status codes.
 // RunForm shows the form and returns its editable values with the dialog exit
-// status (0 OK, 1 Cancel, 255 Esc/timeout).
+// status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
 func RunForm(m Form_config) ([]string, int) {
 	height = m.Height
 	width = m.Width
@@ -371,6 +410,8 @@ func RunForm(m Form_config) ([]string, int) {
 	border = m.Border
 	ok_label = m.OKLabel
 	cancel_label = m.CancelLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	timeout_secs = m.Timeout
@@ -390,7 +431,7 @@ func RunForm(m Form_config) ([]string, int) {
 	}
 	initial := initialModel(items)
 	if default_no && !no_cancel {
-		initial.focusField(len(items) + 1)
+		initial.focusField(initial.cancelIndex())
 	}
 	p := NewProgram(initial)
 	r, _ := p.Run()
@@ -408,7 +449,11 @@ func RunForm(m Form_config) ([]string, int) {
 			values = append(values, res.inputs[i].Value())
 		}
 	}
-	return values, 0
+	code := 0
+	if res.extra {
+		code = 3
+	}
+	return values, code
 }
 
 func Form(m Form_config) []string {

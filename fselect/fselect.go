@@ -31,6 +31,8 @@ type Fselect_config struct {
 	Border      string
 	OKLabel     string
 	CancelLabel string
+	ExtraButton bool
+	ExtraLabel  string
 	NoCancel    bool
 	DefaultNo   bool
 	Timeout     int
@@ -48,7 +50,9 @@ var (
 	border       string
 	ok_label     string
 	cancel_label string
+	extra_label  string
 	no_cancel    bool
+	extra_button bool
 	default_no   bool
 	timeout_secs int
 	dselect_mode bool
@@ -61,10 +65,11 @@ type model struct {
 	input      textinput.Model
 	listDir    string
 	entries    []entry
-	focus      int // 0 text, 1 list, 2 OK, 3 Cancel
+	focus      int // 0 text, 1 list, 2 OK, 3 Extra, 4 Cancel
 	selected   int
 	offset     int
 	chosen     bool
+	extra      bool
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
@@ -132,7 +137,7 @@ func initialModel(path string) model {
 	entries := readEntries(dir, dselect_mode)
 	focus := 0
 	if default_no && !no_cancel {
-		focus = 3
+		focus = cancelFocusState()
 		ti.Blur()
 	}
 	return model{
@@ -148,11 +153,32 @@ func (m model) Init() tea.Cmd {
 	return tea.Batch(textinput.Blink, TimeoutCmd(timeout_secs, 0))
 }
 
+func cancelFocusState() int {
+	if extra_button {
+		return 4
+	}
+	return 3
+}
+
 func (m model) focusCount() int {
 	if no_cancel {
+		if extra_button {
+			return 4
+		}
 		return 3
 	}
+	if extra_button {
+		return 5
+	}
 	return 4
+}
+
+func (m model) isExtraFocus() bool {
+	return extra_button && m.focus == 3
+}
+
+func (m model) isCancelFocus() bool {
+	return !no_cancel && m.focus == cancelFocusState()
 }
 
 func (m *model) setFocus(f int) {
@@ -233,9 +259,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.focus == 1 {
 				m.acceptSelection()
 			}
-			if m.focus == 3 && !no_cancel {
+			if m.isCancelFocus() {
 				m.cancel = true
 				m.cancelCode = 1
+			} else if m.isExtraFocus() {
+				m.chosen = true
+				m.extra = true
 			} else {
 				m.chosen = true
 			}
@@ -246,6 +275,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			m.setFocus(m.focus - 1)
 			return m, timer
+		case "left", "right":
+			if extra_button && m.focus >= 2 {
+				if key == "left" {
+					m.setFocus(m.focus - 1)
+				} else {
+					m.setFocus(m.focus + 1)
+				}
+				return m, timer
+			}
 		case "up":
 			if m.focus == 1 && len(m.entries) > 0 {
 				if m.selected > 0 {
@@ -398,14 +436,15 @@ func (m model) View() tea.View {
 	buttonRow := (wsrow-height)/2 + height
 	col := (wscol-width)/2 + 3
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
 	if !no_cancel {
 		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
 	}
 	active := -1
-	if m.focus == 2 {
-		active = 0
-	} else if m.focus == 3 && !no_cancel {
-		active = 1
+	if m.focus >= 2 && m.focus < m.focusCount() {
+		active = m.focus - 2
 	}
 	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", rowButton(wsrow, height), col)+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	_ = buttonRow
@@ -417,7 +456,7 @@ func rowButton(wsrow, height int) int {
 }
 
 // RunFselect shows the file/directory selector and returns the chosen path with
-// the dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
+// the dialog exit status (0 OK, 3 Extra, 1 Cancel, 255 Esc/timeout).
 func RunFselect(m Fselect_config) (string, int) {
 	height = m.Height
 	width = m.Width
@@ -438,6 +477,8 @@ func RunFselect(m Fselect_config) (string, int) {
 	border = m.Border
 	ok_label = m.OKLabel
 	cancel_label = m.CancelLabel
+	extra_button = m.ExtraButton
+	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	timeout_secs = m.Timeout
@@ -463,7 +504,11 @@ func RunFselect(m Fselect_config) (string, int) {
 		}
 		return "", res.cancelCode
 	}
-	return res.input.Value(), 0
+	code := 0
+	if res.extra {
+		code = 3
+	}
+	return res.input.Value(), code
 }
 
 func Fselect(m Fselect_config) string {

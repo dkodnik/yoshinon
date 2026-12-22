@@ -18,7 +18,9 @@ func setGlobals() {
 	border = "rounded"
 	ok_label = ""
 	cancel_label = ""
+	extra_label = ""
 	no_cancel = false
+	extra_button = false
 	default_no = false
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
@@ -123,5 +125,130 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q", want)
 		}
+	}
+}
+
+func TestExtraButtonNavigationAndView(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	m := initialModel(sampleItems())
+	if got := m.buttonCount(); got != 3 {
+		t.Errorf("buttonCount = %d, want 3", got)
+	}
+	// Fields 0 and 2 are editable; field 1 is read-only. Buttons are 3=OK,
+	// 4=Extra, 5=Cancel.
+	for _, want := range []int{2, 3, 4, 5, 0} {
+		updated, _ := m.Update(testutil.Key(tea.KeyTab))
+		m = updated.(model)
+		if m.focus != want {
+			t.Errorf("tab focus = %d, want %d", m.focus, want)
+		}
+	}
+	m.focus = 4
+	updated, _ := m.Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.chosen || !got.extra || got.cancel {
+		t.Errorf("enter on Extra = %+v", got)
+	}
+	m.focus = 5
+	updated, _ = m.Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.cancel || got.cancelCode != 1 {
+		t.Errorf("enter on Cancel = %+v", got)
+	}
+	m.focus = 4
+	updated, _ = m.Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model); got.focus != 3 {
+		t.Errorf("up from Extra = %d, want OK index 3", got.focus)
+	}
+	m.focus = 3
+	updated, _ = m.Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 4 {
+		t.Errorf("down from OK = %d, want Extra index 4", got.focus)
+	}
+	m.focus = 4
+	updated, _ = m.Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 5 {
+		t.Errorf("down from Extra = %d, want Cancel index 5", got.focus)
+	}
+	m.focus = 3
+	updated, _ = m.Update(testutil.Key(tea.KeyRight))
+	if got := updated.(model); got.focus != 4 {
+		t.Errorf("right from OK = %d, want Extra index 4", got.focus)
+	}
+	m.focus = 4
+	updated, _ = m.Update(testutil.Key(tea.KeyLeft))
+	if got := updated.(model); got.focus != 3 {
+		t.Errorf("left from Extra = %d, want OK index 3", got.focus)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.focus = 4
+		m.View()
+	})
+	for _, want := range []string{"<OK>", "<More>", "<Cancel>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("View output does not contain %q", want)
+		}
+	}
+}
+
+func TestExtraButtonNoCancelAndDefaultNo(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	no_cancel = true
+	m := initialModel(sampleItems())
+	if got := m.buttonCount(); got != 2 {
+		t.Errorf("no-cancel buttonCount = %d, want 2", got)
+	}
+	for _, want := range []int{2, 3, 4, 0} {
+		updated, _ := m.Update(testutil.Key(tea.KeyTab))
+		m = updated.(model)
+		if m.focus != want {
+			t.Errorf("no-cancel tab focus = %d, want %d", m.focus, want)
+		}
+	}
+	// Down from OK visits Extra even when Cancel is hidden, then wraps to
+	// the first editable field.
+	m.focus = 3
+	updated, _ := m.Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 4 {
+		t.Errorf("no-cancel down from OK = %d, want Extra index 4", got.focus)
+	}
+	updated, _ = updated.(model).Update(testutil.Key(tea.KeyDown))
+	if got := updated.(model); got.focus != 0 {
+		t.Errorf("no-cancel down from Extra = %d, want first field 0", got.focus)
+	}
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.focus = 4
+		m.View()
+	})
+	for _, want := range []string{"<OK>", "<Extra>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-cancel View output does not contain %q", want)
+		}
+	}
+	if strings.Contains(out, "<Cancel>") {
+		t.Errorf("no-cancel View rendered Cancel")
+	}
+	setGlobals()
+	extra_button = true
+	default_no = true
+	m = initialModel(sampleItems())
+	m.focusField(m.cancelIndex())
+	if m.focus != 5 {
+		t.Errorf("defaultno focus = %d, want 5", m.focus)
+	}
+	updated, _ = m.Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); !got.cancel || got.cancelCode != 1 {
+		t.Errorf("defaultno enter = %+v", got)
+	}
+}
+
+func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
+	setGlobals()
+	extra_label = "More"
+	m := initialModel(sampleItems())
+	out := testutil.CaptureStderr(t, 24, 80, func() { m.View() })
+	if strings.Contains(out, "<More>") {
+		t.Errorf("extra label rendered without extra button")
 	}
 }
