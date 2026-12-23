@@ -38,6 +38,7 @@ func setGlobals() {
 	default_no = false
 	default_button = ""
 	default_item = ""
+	visit_items = false
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -629,5 +630,15 @@ func TestNoItemsNoTagsView(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestVisitItemsKeepsListFocusWithDefaultNo(t *testing.T) {
+	setGlobals()
+	default_no = true
+	visit_items = true
+	updated, cmd := (model{cursor: 1, yesno: 1}).Update(testutil.Key(tea.KeyEnter))
+	if got := updated.(model); got.cancelled || got.yesno != 1 || cmd == nil {
+		t.Errorf("visit-items defaultno enter = %+v, cmd %v", got, cmd)
 	}
 }

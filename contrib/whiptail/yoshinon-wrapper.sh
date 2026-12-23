@@ -14,7 +14,7 @@
 #    labels, --default-button, --nook/--no-ok, --extra-button/--extra-label,
 #    --help-button/--help-label,
 #    --item-help, --help-tags, --help-status, --no-items/--noitem,
-#    --no-tags/--notags, --default-item, --max-input,
+#    --no-tags/--notags, --default-item, --visit-items, --max-input,
 #    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
@@ -228,7 +228,7 @@ while (( i < n )); do
             is_option=1
             ;;
         --defaultno|--no-cancel|--nocancel|--nook|--no-ok|\
-        --no-items|--noitem|--no-tags|--notags|\
+        --no-items|--noitem|--no-tags|--notags|--visit-items|\
         --extra-button|--help-button|--item-help|\
         --help-tags|--help-status|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)

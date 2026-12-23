@@ -27,6 +27,7 @@ func setGlobals() {
 	extra_button = false
 	default_no = false
 	default_button = ""
+	visit_items = false
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"

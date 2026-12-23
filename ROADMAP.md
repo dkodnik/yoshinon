@@ -184,7 +184,7 @@ widget family or option.
   in dialog.
 - Row-arity errors in other modes are unchanged.
 
-### Stage 3.12 — `--visit-items`
+### Stage 3.12 — `--visit-items` (complete)
 
 - Tab traversal includes the item list as a focus state in `menu`,
   `checklist`, `radiolist` and `form`; the cursor starts on the list and

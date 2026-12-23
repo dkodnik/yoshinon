@@ -85,6 +85,7 @@ const (
 	MsgHelpNoItems        = "omit item text in list rows (show tags only)"
 	MsgHelpNoTags         = "hide tags in list rows (show descriptions only)"
 	MsgHelpDefaultItem    = "initially selected list tag"
+	MsgHelpVisitItems     = "include the item list in Tab focus (starts on the list)"
 	MsgHelpMaxInput       = "maximum input length"
 	MsgHelpTimeout        = "close after N seconds without input"
 	MsgHelpSeparateOutput = "print checklist results one per line"
@@ -135,6 +136,7 @@ var CoreKeys = []string{
 	MsgHelpHelpTags, MsgHelpHelpStatus,
 	MsgHelpNoItems, MsgHelpNoTags,
 	MsgHelpDefaultItem,
+	MsgHelpVisitItems,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
 	MsgHelpStdout, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
@@ -201,6 +203,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "не показывать описание в строках списка (только теги)",
 		MsgHelpNoTags:         "скрывать теги в строках списка (только описания)",
 		MsgHelpDefaultItem:    "пункт списка, выбранный изначально",
+		MsgHelpVisitItems:     "включить список пунктов в обход по Tab (фокус изначально на списке)",
 		MsgHelpMaxInput:       "максимальная длина ввода",
 		MsgHelpTimeout:        "закрыть через N секунд без ввода",
 		MsgHelpSeparateOutput: "выводить отмеченные пункты по одному в строке",
@@ -289,6 +292,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "Elementtext in Listenzeilen ausblenden (nur Tags anzeigen)",
 		MsgHelpNoTags:         "Tags in Listenzeilen ausblenden (nur Beschreibungen anzeigen)",
 		MsgHelpDefaultItem:    "anfangs ausgewähltes Listen-Tag",
+		MsgHelpVisitItems:     "Elementliste in die Tab-Navigation einbeziehen (Fokus beginnt auf der Liste)",
 		MsgHelpMaxInput:       "maximale Eingabelänge",
 		MsgHelpTimeout:        "nach N Sekunden ohne Eingabe schließen",
 		MsgHelpSeparateOutput: "Checklisten-Ergebnisse zeilenweise ausgeben",
@@ -377,6 +381,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "nascondi il testo dell'elemento nelle righe dell'elenco (mostra solo i tag)",
 		MsgHelpNoTags:         "nascondi i tag nelle righe dell'elenco (mostra solo le descrizioni)",
 		MsgHelpDefaultItem:    "tag dell'elenco selezionato inizialmente",
+		MsgHelpVisitItems:     "includi l'elenco degli elementi nella navigazione con Tab (il cursore parte dall'elenco)",
 		MsgHelpMaxInput:       "lunghezza massima dell'input",
 		MsgHelpTimeout:        "chiudi dopo N secondi senza input",
 		MsgHelpSeparateOutput: "stampa i risultati della checklist uno per riga",
@@ -465,6 +470,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "ocultar el texto del elemento en las filas de la lista (mostrar solo las etiquetas)",
 		MsgHelpNoTags:         "ocultar las etiquetas en las filas de la lista (mostrar solo las descripciones)",
 		MsgHelpDefaultItem:    "etiqueta de lista seleccionada inicialmente",
+		MsgHelpVisitItems:     "incluir la lista de elementos en la navegación con Tab (el cursor empieza en la lista)",
 		MsgHelpMaxInput:       "longitud máxima de entrada",
 		MsgHelpTimeout:        "cerrar tras N segundos sin entrada",
 		MsgHelpSeparateOutput: "mostrar los resultados de la lista de verificación uno por línea",
@@ -553,6 +559,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "masquer le texte de l'élément dans les lignes de la liste (afficher uniquement les balises)",
 		MsgHelpNoTags:         "masquer les balises dans les lignes de la liste (afficher uniquement les descriptions)",
 		MsgHelpDefaultItem:    "balise de liste sélectionnée au départ",
+		MsgHelpVisitItems:     "inclure la liste des éléments dans la navigation par Tab (le curseur démarre sur la liste)",
 		MsgHelpMaxInput:       "longueur maximale de saisie",
 		MsgHelpTimeout:        "fermer après N secondes sans saisie",
 		MsgHelpSeparateOutput: "afficher les résultats de la liste à cocher un par ligne",
@@ -641,6 +648,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "リスト行の項目テキストを省略（タグのみ表示）",
 		MsgHelpNoTags:         "リスト行のタグを非表示（説明のみ表示）",
 		MsgHelpDefaultItem:    "最初に選択するリスト項目のタグ",
+		MsgHelpVisitItems:     "項目リストを Tab 移動の対象に含める（最初はリストにフォーカス）",
 		MsgHelpMaxInput:       "入力の最大長",
 		MsgHelpTimeout:        "入力が N 秒ない場合に閉じる",
 		MsgHelpSeparateOutput: "チェックリストの結果を 1 行ずつ表示",
@@ -729,6 +737,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "省略列表行中的项目文本（仅显示标签）",
 		MsgHelpNoTags:         "隐藏列表行中的标签（仅显示描述）",
 		MsgHelpDefaultItem:    "初始选中的列表标签",
+		MsgHelpVisitItems:     "将项目列表纳入 Tab 切换范围（初始焦点位于列表）",
 		MsgHelpMaxInput:       "最大输入长度",
 		MsgHelpTimeout:        "无输入 N 秒后关闭",
 		MsgHelpSeparateOutput: "每行输出一个复选列表结果",
@@ -817,6 +826,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpNoItems:        "省略清單列中的項目文字（僅顯示標籤）",
 		MsgHelpNoTags:         "隱藏清單列中的標籤（僅顯示描述）",
 		MsgHelpDefaultItem:    "初始選取的清單標籤",
+		MsgHelpVisitItems:     "將項目清單納入 Tab 切換範圍（初始焦點位於清單）",
 		MsgHelpMaxInput:       "最大輸入長度",
 		MsgHelpTimeout:        "無輸入 N 秒後關閉",
 		MsgHelpSeparateOutput: "每行輸出一個勾選清單結果",
