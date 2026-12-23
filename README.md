@@ -76,6 +76,7 @@ Options:
   --no-cancel               hide the Cancel button (--nocancel alias)
   --nook                    hide the OK button (--no-ok alias; Enter still confirms)
   --default-item <tag>      initially selected menu/checklist/radiolist tag
+  --visit-items             include the item list in Tab focus (starts on the list)
   --max-input   <n>         maximum input length for inputbox/passwordbox
   --timeout     <seconds>   close after N seconds without input (0 disables)
   --date-format <fmt>       strftime format for the calendar result
@@ -152,6 +153,12 @@ type for legacy scripts.
   separator). Both leave the exit code at `2`.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
+- `--visit-items` makes the item list a focus state in Tab/Shift+Tab traversal
+  for `--menu`, `--checklist`, `--radiolist` and `--form`; the cursor starts
+  on the list. When combined with `--defaultno` or `--default-button`, the
+  list focus wins and Enter on the list confirms the current item (dialog
+  treats OK/Yes as the default in this mode). `--default-item` still selects
+  the initial list row.
 - `--max-input N` limits the number of characters accepted by input boxes.
 - `--timeout N` resets the inactivity timer on every key press. Expiry acts
   like Esc/Cancel and exits with status `255`; `0` disables the timer.

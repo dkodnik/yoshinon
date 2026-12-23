@@ -58,6 +58,7 @@ type Form_config struct {
 	NoCancel      bool
 	DefaultNo     bool
 	DefaultButton string
+	VisitItems    bool
 	Timeout       int
 }
 
@@ -78,6 +79,7 @@ var (
 	help_tags      bool
 	default_no     bool
 	default_button string
+	visit_items    bool
 	timeout_secs   int
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
@@ -511,6 +513,7 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
+	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
 	items := make([]Item, len(m.Items))
 	copy(items, m.Items)
@@ -527,10 +530,14 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 		os.Exit(1)
 	}
 	initial := initialModel(items)
-	if default_button != "" {
-		initial.focusField(initial.defaultButtonFocus())
-	} else if default_no && !no_cancel {
-		initial.focusField(initial.cancelIndex())
+	// --visit-items starts on the item list, overriding --defaultno and
+	// --default-button initial focus as in dialog.
+	if !visit_items {
+		if default_button != "" {
+			initial.focusField(initial.defaultButtonFocus())
+		} else if default_no && !no_cancel {
+			initial.focusField(initial.cancelIndex())
+		}
 	}
 	p := NewProgram(initial)
 	r, _ := p.Run()

@@ -42,6 +42,7 @@ type Options struct {
 
 	// List and input options.
 	DefaultItem string
+	VisitItems  bool
 	ItemHelp    bool
 	HelpTags    bool
 	HelpStatus  bool
@@ -258,6 +259,9 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		}
 		opts.DefaultItem = value
 		return next + 1, true, nil
+	case "--visit-items":
+		opts.VisitItems = true
+		return i + 1, true, nil
 	case "--item-help":
 		opts.ItemHelp = true
 		return i + 1, true, nil

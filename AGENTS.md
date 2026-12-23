@@ -57,7 +57,7 @@ The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
-Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
+`--visit-items`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -307,6 +307,11 @@ forwarded by the wrapper:
 - `--help-status`: after the Help text, append the current state (checked
   checklist tags, the selected radiolist tag, or editable form values) while
   keeping exit status `2`; `--menu` ignores it as dialog does
+- `--visit-items`: starts on the item list in `--menu`, `--checklist`,
+  `--radiolist` and `--form` and keeps the list as a Tab/Shift+Tab focus
+  state; it overrides `--defaultno`/`--default-button` initial focus so Enter
+  on the list confirms the current item, while `--default-item` still picks
+  the initial row
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,

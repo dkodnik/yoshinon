@@ -1966,6 +1966,180 @@ func TestStage311NoItemsNoTags(t *testing.T) {
 	})
 }
 
+func TestStage312VisitItems(t *testing.T) {
+	t.Run("list focus overrides defaultno and returns the selection", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			in   string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--visit-items", "--defaultno", "--menu", "Pick", "10", "50", "3",
+					"a", "Alpha", "b", "Bravo"},
+				"\r", "a",
+			},
+			{
+				"checklist",
+				[]string{"--visit-items", "--defaultno", "--checklist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				"\r", "a",
+			},
+			{
+				"radiolist",
+				[]string{"--visit-items", "--defaultno", "--radiolist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				"\r", "a",
+			},
+			{
+				"form",
+				[]string{"--visit-items", "--defaultno", "--form", "Profile", "12", "50", "2",
+					"Name:", "1", "1", "Alice", "1", "10", "5", "5"},
+				"\r", "Alice\n",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, tc.in)
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+			})
+		}
+	})
+
+	t.Run("list focus overrides default-button initial focus", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--visit-items", "--default-button", "cancel", "--menu", "Pick", "10", "50", "3",
+					"a", "Alpha", "b", "Bravo"},
+				"a",
+			},
+			{
+				"form",
+				[]string{"--visit-items", "--default-button", "cancel", "--form", "Profile", "12", "50", "2",
+					"Name:", "1", "1", "Alice", "1", "10", "5", "5"},
+				"Alice\n",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+			})
+		}
+	})
+
+	t.Run("tab traversal includes the item list", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--visit-items", "--menu", "Pick", "10", "50", "3",
+					"a", "Alpha", "b", "Bravo"},
+				"a",
+			},
+			{
+				"checklist",
+				[]string{"--visit-items", "--checklist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				"a",
+			},
+			{
+				"radiolist",
+				[]string{"--visit-items", "--radiolist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				"a",
+			},
+			{
+				"form",
+				[]string{"--visit-items", "--form", "Profile", "12", "50", "2",
+					"Name:", "1", "1", "Alice", "1", "10", "5", "5"},
+				"Alice\n",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\t\t\t\r")
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+			})
+		}
+	})
+
+	t.Run("default-item selects the initial list row", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			in   string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--visit-items", "--default-item", "b", "--menu", "Pick", "10", "50", "3",
+					"a", "Alpha", "b", "Bravo"},
+				"\r", "b",
+			},
+			{
+				"checklist",
+				[]string{"--visit-items", "--default-item", "b", "--checklist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				" \r", "a b",
+			},
+			{
+				"radiolist",
+				[]string{"--visit-items", "--default-item", "b", "--radiolist", "Pick", "10", "50", "3",
+					"a", "Alpha", "ON", "b", "Bravo", "OFF"},
+				" \r", "b",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, tc.in)
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+			})
+		}
+	})
+
+	t.Run("tab still reaches cancel and buttons", func(t *testing.T) {
+		args := boxFirst("--visit-items", "--defaultno", "--menu", "Pick", "10", "50", "3",
+			"a", "Alpha", "b", "Bravo")
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "\t\t\r")
+		if got := exitCode(t, err); got != 1 {
+			t.Fatalf("exit = %d, want 1\n%s", got, ttyOut)
+		}
+		if stdout != "" {
+			t.Errorf("stdout = %q, want empty", stdout)
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -1974,7 +2148,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 	for _, option := range []string{
 		"--defaultno", "--default-button", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
-		"--default-item", "--max-input",
+		"--default-item", "--visit-items", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",

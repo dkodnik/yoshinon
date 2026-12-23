@@ -72,6 +72,7 @@ var (
 	default_no     bool
 	default_button string
 	default_item   string
+	visit_items    bool
 	timeout_secs   int
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
@@ -102,6 +103,7 @@ type Radiolist_config struct {
 	DefaultNo     bool
 	DefaultButton string
 	DefaultItem   string
+	VisitItems    bool
 	ItemHelp      bool
 	HelpTags      bool
 	HelpTexts     []string
@@ -292,7 +294,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
 		switch msg.String() {
 		case "enter":
-			if default_no && !no_cancel && m.yesno == 1 {
+			if default_no && !visit_items && !no_cancel && m.yesno == 1 {
 				m.yesno = cancelFocusState()
 			}
 			return m, tea.Quit
@@ -399,7 +401,7 @@ func (m model) View() tea.View {
 	active := -1
 	if m.yesno >= 2 && m.yesno <= lastFocusState() {
 		active = m.yesno - 2
-	} else if m.yesno == 1 && !no_cancel && default_no {
+	} else if m.yesno == 1 && !no_cancel && default_no && !visit_items {
 		active = cancelFocusState() - 2
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
@@ -466,6 +468,7 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
 	default_item = m.DefaultItem
+	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
 	listwidth = 0
 	// Check window size.
@@ -502,8 +505,10 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 			position = lh - 1
 		}
 	}
+	// --visit-items starts on the item list, overriding --defaultno and
+	// --default-button initial focus as in dialog.
 	start := 1
-	if default_button != "" {
+	if default_button != "" && !visit_items {
 		start = defaultFocusState()
 	}
 	p := NewProgram(model{cursor: cursor, position: position, yesno: start})
