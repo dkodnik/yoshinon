@@ -33,6 +33,8 @@ func setGlobals() {
 	extra_button = false
 	help_button = false
 	item_help = false
+	no_items = false
+	no_tags = false
 	default_no = false
 	default_button = ""
 	default_item = ""
@@ -565,6 +567,63 @@ func TestDefaultFocusState(t *testing.T) {
 			test.setup()
 			if got := defaultFocusState(); got != test.want {
 				t.Errorf("defaultFocusState = %d, want %d", got, test.want)
+			}
+		})
+	}
+}
+
+func TestNoItemsNoTagsView(t *testing.T) {
+	tests := []struct {
+		name    string
+		noItems bool
+		noTags  bool
+		want    []string
+		wantNot []string
+	}{
+		{
+			name: "default",
+			want: []string{"tagA DescA", "tagB DescB"},
+		},
+		{
+			name:    "no-items",
+			noItems: true,
+			want:    []string{"tagA", "tagB"},
+			wantNot: []string{"DescA", "DescB"},
+		},
+		{
+			name:    "no-tags",
+			noTags:  true,
+			want:    []string{"DescA", "DescB"},
+			wantNot: []string{"tagA", "tagB"},
+		},
+		{
+			name:    "both ignores no-items",
+			noItems: true,
+			noTags:  true,
+			want:    []string{"DescA", "DescB"},
+			wantNot: []string{"tagA", "tagB"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			tags = []string{"tagA", "tagB", "tagC"}
+			items = []string{"DescA", "DescB", "DescC"}
+			listwidth = 30
+			no_items = test.noItems
+			no_tags = test.noTags
+			out := testutil.CaptureStderr(t, 24, 80, func() {
+				(model{cursor: 0, position: 0, yesno: 1}).View()
+			})
+			for _, want := range test.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("View does not contain %q:\n%s", want, out)
+				}
+			}
+			for _, unwanted := range test.wantNot {
+				if strings.Contains(out, unwanted) {
+					t.Errorf("View contains %q:\n%s", unwanted, out)
+				}
 			}
 		})
 	}

@@ -174,7 +174,7 @@ widget family or option.
 - Depends on 3.4 and 3.6 for the help/extra button names, though
   ok/yes/no/cancel can be verified without them.
 
-### Stage 3.11 — `--no-items` and `--no-tags`
+### Stage 3.11 — `--no-items` and `--no-tags` (complete)
 
 - `--no-items`: menu/checklist/radiolist rows omit the item field (menu rows
   are `tag`, checklist/radiolist rows are `tag status`); the list is rendered

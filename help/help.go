@@ -78,6 +78,8 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--item-help", i18n.T(i18n.MsgHelpItemHelp))
 	fmt.Printf("  %-26s %s\n", "--help-tags", i18n.T(i18n.MsgHelpHelpTags))
 	fmt.Printf("  %-26s %s\n", "--help-status", i18n.T(i18n.MsgHelpHelpStatus))
+	fmt.Printf("  %-26s %s\n", "--no-items", i18n.T(i18n.MsgHelpNoItems))
+	fmt.Printf("  %-26s %s\n", "--no-tags", i18n.T(i18n.MsgHelpNoTags))
 	fmt.Printf("  %-26s %s\n", "--defaultno", i18n.T(i18n.MsgHelpDefaultNo))
 	fmt.Printf("  %-26s %s\n", "--default-button <name>", i18n.T(i18n.MsgHelpDefaultButton))
 	fmt.Printf("  %-26s %s\n", "--no-cancel", i18n.T(i18n.MsgHelpNoCancel))

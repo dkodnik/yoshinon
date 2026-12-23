@@ -69,6 +69,8 @@ Options:
   --item-help               show per-item help text (adds a help field to list rows)
   --help-tags               always print the item tag on Help, even with --item-help
   --help-status             append the current selection state to the Help result
+  --no-items                omit the item field from menu/checklist/radiolist rows
+  --no-tags                 hide tags in list rows (descriptions only; tags still returned)
   --defaultno               make No/Cancel the default choice
   --default-button <name>   initially focused button (ok, yes, no, cancel, help, extra)
   --no-cancel               hide the Cancel button (--nocancel alias)
@@ -137,6 +139,12 @@ type for legacy scripts.
   existing row arity is unchanged and wrong arity is an error. With
   `--help-button`, the Help exit writes `HELP <item-help>` instead of the tag;
   the OK/Extra result still uses the tag.
+- `--no-items` omits the item field from `--menu` (`tag [help]`),
+  `--checklist` and `--radiolist` (`tag status [help]`) rows, so the list is
+  rendered from tags only. `--no-tags` hides the tag instead and lets the
+  description fill each row, but results and `--help-button` still use tags.
+  When both flags are given, `--no-items` is ignored as in dialog (the
+  description is shown and row arity stays normal).
 - `--help-tags` makes the Help exit always print the item's tag (or form field
   label), even when `--item-help` is active. `--help-status` appends the
   current state to the Help result: checked checklist tags, the selected

@@ -23,8 +23,8 @@ output conventions of the original tools.
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
   `--nook`/`--no-ok`, `--extra-button`/`--extra-label`,
   `--help-button`/`--help-label`,
-  `--item-help`, `--help-tags`, `--help-status`, `--default-item`,
-  `--max-input`, `--timeout` and
+  `--item-help`, `--help-tags`, `--help-status`, `--no-items`/`--noitem`,
+  `--no-tags`/`--notags`, `--default-item`, `--max-input`, `--timeout` and
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.

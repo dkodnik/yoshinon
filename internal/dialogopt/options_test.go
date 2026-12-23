@@ -141,6 +141,8 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		"--item-help",
 		"--help-tags",
 		"--help-status",
+		"--no-items",
+		"--no-tags",
 		"--max-input", "12",
 		"--timeout", "5",
 		"--separate-output",
@@ -172,6 +174,8 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		ItemHelp:          true,
 		HelpTags:          true,
 		HelpStatus:        true,
+		NoItems:           true,
+		NoTags:            true,
 		MaxInput:          12,
 		Timeout:           5,
 		OutputFD:          3,
@@ -217,6 +221,19 @@ func TestParseInvalidNumbers(t *testing.T) {
 		if !errors.As(err, &invalid) {
 			t.Errorf("%v: error = %v, want InvalidValueError", args, err)
 		}
+	}
+}
+
+func TestParseNoItemsNoTagsAliases(t *testing.T) {
+	got, rest, err := Parse([]string{"--noitem", "--notags", "Message"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.NoItems || !got.NoTags {
+		t.Errorf("options = %+v, want NoItems and NoTags", got)
+	}
+	if !reflect.DeepEqual(rest, []string{"Message"}) {
+		t.Errorf("rest = %#v", rest)
 	}
 }
 

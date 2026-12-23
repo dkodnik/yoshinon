@@ -203,6 +203,46 @@ func TestWrapperForwardsDefaultButton(t *testing.T) {
 		"--yesno", "--defaultno", "--default-button", "ok", "Q", "8", "40")
 }
 
+func TestWrapperForwardsNoItemsNoTags(t *testing.T) {
+	res := runWrapper(t,
+		"--no-items", "--no-tags",
+		"--menu", "Pick", "10", "50", "3", "a", "Alpha")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--menu", "--no-items", "--no-tags", "Pick", "10", "50", "3", "a", "Alpha")
+
+	res = runWrapper(t,
+		"--no-items",
+		"--checklist", "Pick", "10", "50", "3", "a", "on", "b", "off")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--checklist", "--no-items", "Pick", "10", "50", "3", "a", "ON", "b", "OFF")
+
+	res = runWrapper(t,
+		"--no-items", "--item-help",
+		"--checklist", "Pick", "10", "50", "3", "a", "on", "Hint A", "b", "off", "Hint B")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--checklist", "--no-items", "--item-help", "Pick", "10", "50", "3",
+		"a", "ON", "Hint A", "b", "OFF", "Hint B")
+
+	// When both are present, --no-items is ignored so rows keep the item field.
+	res = runWrapper(t,
+		"--no-items", "--no-tags",
+		"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "on", "b", "Bravo", "off")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--checklist", "--no-items", "--no-tags", "Pick", "10", "50", "3",
+		"a", "Alpha", "ON", "b", "Bravo", "OFF")
+
+	res = runWrapper(t,
+		"--noitem", "--notags",
+		"--menu", "Pick", "10", "50", "3", "a", "Alpha")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--menu", "--noitem", "--notags", "Pick", "10", "50", "3", "a", "Alpha")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

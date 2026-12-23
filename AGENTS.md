@@ -287,6 +287,12 @@ forwarded by the wrapper:
   ninth field after the eight form tokens), displays the focused item's help
   on the bottom terminal line, and makes the Help exit write that help text
   after `HELP` instead of the tag; the OK/Extra result still uses the tag
+- `--no-items`/`--noitem`: omits the item field from `--menu` (`tag [help]`)
+  and `--checklist`/`--radiolist` (`tag status [help]`) rows and renders only
+  the tags; `--no-tags`/`--notags` hides tags in rows so the description fills
+  the row, while results still print tags. When both are given, `--no-items`
+  is ignored as in dialog and row arity stays normal. `--item-help` composes
+  with both flags.
 - `--nook`/`--no-ok`: hides the OK button in `--menu`, `--checklist`,
   `--radiolist` and `--inputbox` while Enter still confirms the value; works
   with Extra/Help/Cancel buttons and keeps OK if it would be the only button
