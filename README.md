@@ -78,6 +78,8 @@ Options:
   --default-item <tag>      initially selected menu/checklist/radiolist tag
   --visit-items             include the item list in Tab focus (starts on the list)
   --column-separator <sep>  split and align item text into columns on <sep>
+  --tab-correct             expand tabs to spaces in displayed text
+  --tab-len     <n>         tab width for --textbox expansion (default 8)
   --max-input   <n>         maximum input length for inputbox/passwordbox
   --timeout     <seconds>   close after N seconds without input (0 disables)
   --date-format <fmt>       strftime format for the calendar result
@@ -164,6 +166,10 @@ type for legacy scripts.
   `--radiolist` item description on `SEP` and pads the parts into aligned
   columns (the separator itself is not shown). Tags and results are unchanged;
   without the flag rows render as before.
+- `--tab-correct` expands tab characters to spaces. `--textbox` aligns tabs to
+  tab stops using `--tab-len N` (default 8; `0` also selects 8), while other
+  widgets display each tab as a single space. Without `--tab-correct`, text is
+  rendered as before.
 - `--max-input N` limits the number of characters accepted by input boxes.
 - `--timeout N` resets the inactivity timer on every key press. Expiry acts
   like Esc/Cancel and exits with status `255`; `0` disables the timer.

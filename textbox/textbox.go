@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/tabtext"
 	. "yoshinon/ui"
 )
 
@@ -27,6 +28,8 @@ type Textbox_config struct {
 	Boxcolor    string
 	Border      string
 	OKLabel     string
+	TabCorrect  bool
+	TabLen      int
 	Timeout     int
 }
 
@@ -247,6 +250,11 @@ func RunTextbox(m Textbox_config) int {
 	ok_label = m.OKLabel
 	timeout_secs = m.Timeout
 	lines = read_lines(file)
+	if m.TabCorrect {
+		for i := range lines {
+			lines[i] = tabtext.Expand(lines[i], m.TabLen)
+		}
+	}
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
 		panic(err)

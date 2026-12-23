@@ -15,7 +15,7 @@
 #    --help-button/--help-label,
 #    --item-help, --help-tags, --help-status, --no-items/--noitem,
 #    --no-tags/--notags, --default-item, --visit-items, --column-separator,
-#    --max-input,
+#    --tab-correct, --tab-len, --max-input,
 #    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
@@ -197,7 +197,7 @@ while (( i < n )); do
         --ok-label|--ok-button|--cancel-label|--cancel-button|\
         --yes-label|--yes-button|--no-label|--no-button|\
         --default-button|--extra-label|--help-label|\
-        --default-item|--column-separator|--max-input|--timeout|\
+        --default-item|--column-separator|--tab-len|--max-input|--timeout|\
         --date-format|--time-format|\
         --output-separator|--separator|--separate-widget)
             if (( i + 1 < n )); then
@@ -229,7 +229,7 @@ while (( i < n )); do
             is_option=1
             ;;
         --defaultno|--no-cancel|--nocancel|--nook|--no-ok|\
-        --no-items|--noitem|--no-tags|--notags|--visit-items|\
+        --no-items|--noitem|--no-tags|--notags|--visit-items|--tab-correct|\
         --extra-button|--help-button|--item-help|\
         --help-tags|--help-status|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
@@ -244,7 +244,7 @@ while (( i < n )); do
             is_option=1
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.
-        --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len)
+        --backtitle|--fb|--aspect|--sleep|--begin|--input-fd)
             if (( i + 1 < n )); then
                 ((i += 2))
             else

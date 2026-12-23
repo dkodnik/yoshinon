@@ -15,6 +15,7 @@ import (
 	i18n "yoshinon/i18n"
 	"yoshinon/inputbox"
 	"yoshinon/internal/result"
+	"yoshinon/internal/tabtext"
 	"yoshinon/menu"
 	"yoshinon/msgbox"
 	"yoshinon/passwordbox"
@@ -43,6 +44,16 @@ func NeedArgs(args []string, i int, n int) {
 	}
 }
 
+// correctTabs applies dialog's --tab-correct conversion to display text.
+// Textbox content is expanded with --tab-len separately; other widgets map a
+// tab to a single space.
+func correctTabs(enabled bool, s string) string {
+	if !enabled {
+		return s
+	}
+	return tabtext.Correct(s)
+}
+
 func runGauge(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
@@ -54,8 +65,8 @@ func runGauge(inv Invocation) Outcome {
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	gauge.Gauge(m)
 	return Outcome{}
 }
@@ -76,8 +87,8 @@ func runPasswordbox(inv Invocation) Outcome {
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	value, code := passwordbox.RunPasswordbox(m)
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
@@ -104,8 +115,8 @@ func runInputbox(inv Invocation) Outcome {
 	if len(rest) > 3 {
 		m.Init = rest[3]
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	value, code := inputbox.RunInputbox(m)
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
@@ -165,10 +176,13 @@ func runMenu(inv Invocation) Outcome {
 			m.HelpTexts[k] = list[p]
 		}
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
-		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+		m.Items[j] = correctTabs(common.TabCorrect, i18n.TextCtx(m.Items[j], "item"))
+	}
+	for j := range m.HelpTexts {
+		m.HelpTexts[j] = correctTabs(common.TabCorrect, m.HelpTexts[j])
 	}
 	value, code := menu.RunMenu(m)
 	if code == 2 {
@@ -237,10 +251,13 @@ func runRadiolist(inv Invocation) Outcome {
 			m.HelpTexts[k] = list[p]
 		}
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
-		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+		m.Items[j] = correctTabs(common.TabCorrect, i18n.TextCtx(m.Items[j], "item"))
+	}
+	for j := range m.HelpTexts {
+		m.HelpTexts[j] = correctTabs(common.TabCorrect, m.HelpTexts[j])
 	}
 	value, state, code := radiolist.RunRadiolistState(m)
 	if code == 2 {
@@ -313,10 +330,13 @@ func runChecklist(inv Invocation) Outcome {
 			m.HelpTexts[k] = list[p]
 		}
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
-		m.Items[j] = i18n.TextCtx(m.Items[j], "item")
+		m.Items[j] = correctTabs(common.TabCorrect, i18n.TextCtx(m.Items[j], "item"))
+	}
+	for j := range m.HelpTexts {
+		m.HelpTexts[j] = correctTabs(common.TabCorrect, m.HelpTexts[j])
 	}
 	values, state, code := checklist.RunChecklistState(m)
 	if code == 2 {
@@ -350,8 +370,8 @@ func runMsgbox(inv Invocation) Outcome {
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	return Outcome{ExitCode: msgbox.RunMsgbox(m)}
 }
 
@@ -367,8 +387,8 @@ func runInfobox(inv Invocation) Outcome {
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	msgbox.Infobox(m)
 	return Outcome{}
 }
@@ -381,6 +401,7 @@ func runTextbox(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, Timeout: common.Timeout,
+		TabCorrect: common.TabCorrect, TabLen: common.TabLen,
 	}
 	m.File = rest[0]
 	if len(rest) > 1 {
@@ -389,7 +410,7 @@ func runTextbox(inv Invocation) Outcome {
 	if len(rest) > 2 {
 		m.Width = ToInt(rest[2])
 	}
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	return Outcome{ExitCode: textbox.RunTextbox(m)}
 }
 
@@ -438,10 +459,11 @@ func runForm(inv Invocation) Outcome {
 		}
 		m.Items[j/step] = item
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
-		m.Items[j].Label = i18n.TextCtx(m.Items[j].Label, "item")
+		m.Items[j].Label = correctTabs(common.TabCorrect, i18n.TextCtx(m.Items[j].Label, "item"))
+		m.Items[j].Help = correctTabs(common.TabCorrect, m.Items[j].Help)
 	}
 	values, helpText, state, code := form.RunFormState(m)
 	if code == 2 {
@@ -481,7 +503,7 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 	m.Path = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	value, code := fselect.RunFselect(m)
 	if code != 0 && code != 3 {
 		return Outcome{ExitCode: code}
@@ -513,8 +535,8 @@ func runCalendar(inv Invocation) Outcome {
 	if len(rest) > 5 {
 		m.Year = ToInt(rest[5])
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	value, code := calendar.RunCalendar(m)
 	if code != 0 {
 		return Outcome{ExitCode: code}
@@ -547,8 +569,8 @@ func runTimebox(inv Invocation) Outcome {
 	if len(rest) > 5 {
 		m.Second = ToInt(rest[5])
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	value, code := timebox.RunTimebox(m)
 	if code != 0 {
 		return Outcome{ExitCode: code}
@@ -571,8 +593,8 @@ func runPause(inv Invocation) Outcome {
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Seconds = ToInt(rest[3])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	return Outcome{ExitCode: pause.RunPause(m)}
 }
 
@@ -583,6 +605,7 @@ func runProgressbox(inv Invocation) Outcome {
 	m := progressbox.Progressbox_config{
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		TabCorrect: common.TabCorrect,
 	}
 	if len(rest) >= 3 {
 		m.Message = rest[0]
@@ -592,8 +615,8 @@ func runProgressbox(inv Invocation) Outcome {
 		m.Height = ToInt(rest[0])
 		m.Width = ToInt(rest[1])
 	}
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	progressbox.Progressbox(m)
 	return Outcome{}
 }
@@ -613,7 +636,7 @@ func runYesno(inv Invocation) Outcome {
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
-	m.Message = i18n.TextCtx(m.Message, "message")
-	m.Title = i18n.TextCtx(common.Title, "title")
+	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
+	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	return Outcome{ExitCode: yesno.Yesno(m)}
 }

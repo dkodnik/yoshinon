@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/tabtext"
 	. "yoshinon/ui"
 )
 
@@ -27,6 +28,7 @@ type Progressbox_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	TabCorrect  bool
 }
 
 var (
@@ -119,6 +121,9 @@ func Progressbox(m Progressbox_config) {
 		if len(line) > 0 {
 			line = strings.TrimSuffix(line, "\n")
 			line = strings.TrimSuffix(line, "\r")
+			if m.TabCorrect {
+				line = tabtext.Correct(line)
+			}
 			lines = append(lines, line)
 			if len(lines) > innerRows() {
 				lines = lines[len(lines)-innerRows():]

@@ -25,7 +25,7 @@ output conventions of the original tools.
   `--help-button`/`--help-label`,
   `--item-help`, `--help-tags`, `--help-status`, `--no-items`/`--noitem`,
   `--no-tags`/`--notags`, `--default-item`, `--visit-items`,
-  `--column-separator`, `--max-input`, `--timeout` and
+  `--column-separator`, `--tab-correct`, `--tab-len`, `--max-input`, `--timeout` and
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
@@ -42,7 +42,7 @@ output conventions of the original tools.
   `--time-format` are forwarded to yoshinon as well.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
   to yoshinon as the message text. This currently includes `--backtitle`,
-  `--fb`, `--aspect`, `--sleep`, `--begin`, `--input-fd` and `--tab-len`.
+  `--fb`, `--aspect`, `--sleep`, `--begin` and `--input-fd`.
 - Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
   and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
 
