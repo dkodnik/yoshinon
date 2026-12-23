@@ -252,7 +252,8 @@ func TestWrapperForwardsCommonCompatibilityOptions(t *testing.T) {
 	res := runWrapper(t,
 		"--defaultno", "--no-cancel", "--ok-button", "Save", "--cancel-button", "Back",
 		"--yes-label", "Sure", "--no-label", "Nope",
-		"--default-item", "b", "--visit-items", "--max-input", "12", "--timeout", "5",
+		"--default-item", "b", "--visit-items", "--column-separator", "|",
+		"--max-input", "12", "--timeout", "5",
 		"--separate-output", "--output-separator", "|", "--separate-widget", ",",
 		"--quoted", "--single-quoted",
 		"--checklist", "Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")
@@ -262,7 +263,8 @@ func TestWrapperForwardsCommonCompatibilityOptions(t *testing.T) {
 		"--defaultno", "--no-cancel",
 		"--ok-button", "Save", "--cancel-button", "Back",
 		"--yes-label", "Sure", "--no-label", "Nope",
-		"--default-item", "b", "--visit-items", "--max-input", "12", "--timeout", "5",
+		"--default-item", "b", "--visit-items", "--column-separator", "|",
+		"--max-input", "12", "--timeout", "5",
 		"--separate-output", "--output-separator", "|", "--separate-widget", ",",
 		"--quoted", "--single-quoted",
 		"Pick", "10", "50", "3", "a", "A", "ON", "b", "B", "OFF")

@@ -192,7 +192,7 @@ widget family or option.
 - Interaction with `--defaultno` (dialog: `--visit-items` makes Yes/OK the
   default) and with `--default-item` is covered by tests.
 
-### Stage 3.13 — `--column-separator`
+### Stage 3.13 — `--column-separator` (complete)
 
 - Splits item text on the given separator for menu, radiolist and checklist
   rows and aligns the parts into columns; tags and results are unchanged.

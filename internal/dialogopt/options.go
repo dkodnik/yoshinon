@@ -41,15 +41,16 @@ type Options struct {
 	NoOK          bool
 
 	// List and input options.
-	DefaultItem string
-	VisitItems  bool
-	ItemHelp    bool
-	HelpTags    bool
-	HelpStatus  bool
-	NoItems     bool
-	NoTags      bool
-	MaxInput    int
-	Timeout     int // seconds; 0 disables the timeout
+	DefaultItem     string
+	VisitItems      bool
+	ColumnSeparator string
+	ItemHelp        bool
+	HelpTags        bool
+	HelpStatus      bool
+	NoItems         bool
+	NoTags          bool
+	MaxInput        int
+	Timeout         int // seconds; 0 disables the timeout
 
 	// Date/time formatting for calendar and timebox results.
 	DateFormat string
@@ -262,6 +263,13 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 	case "--visit-items":
 		opts.VisitItems = true
 		return i + 1, true, nil
+	case "--column-separator":
+		value, next, err := optionValue(args, i, "--column-separator")
+		if err != nil {
+			return i, true, err
+		}
+		opts.ColumnSeparator = value
+		return next + 1, true, nil
 	case "--item-help":
 		opts.ItemHelp = true
 		return i + 1, true, nil

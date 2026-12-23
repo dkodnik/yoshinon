@@ -2140,6 +2140,125 @@ func TestStage312VisitItems(t *testing.T) {
 	})
 }
 
+func TestStage313ColumnSeparator(t *testing.T) {
+	t.Run("aligns menu checklist and radiolist item columns", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--column-separator", "|", "--menu", "Pick", "10", "50", "3",
+					"tagA", "Name|Alpha", "tagB", "Longer|B"},
+				"tagA",
+			},
+			{
+				"checklist",
+				[]string{"--column-separator", "|", "--checklist", "Pick", "10", "50", "3",
+					"tagA", "Name|Alpha", "ON", "tagB", "Longer|B", "OFF"},
+				"tagA",
+			},
+			{
+				"radiolist",
+				[]string{"--column-separator", "|", "--radiolist", "Pick", "10", "50", "3",
+					"tagA", "Name|Alpha", "ON", "tagB", "Longer|B", "OFF"},
+				"tagA",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+				for _, want := range []string{"Name   Alpha", "Longer B"} {
+					if !strings.Contains(ttyOut, want) {
+						t.Errorf("output does not contain aligned %q:\n%s", want, ttyOut)
+					}
+				}
+				for _, unwanted := range []string{"Name|Alpha", "Longer|B"} {
+					if strings.Contains(ttyOut, unwanted) {
+						t.Errorf("output still contains separator %q:\n%s", unwanted, ttyOut)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("menu navigation and result keep using tags", func(t *testing.T) {
+		args := boxFirst("--column-separator", "|", "--menu", "Pick", "10", "50", "3",
+			"tagA", "Name|Alpha", "tagB", "Longer|B")
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "j\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "tagB" {
+			t.Errorf("stdout = %q, want tagB", stdout)
+		}
+	})
+
+	t.Run("aligns three columns and short rows", func(t *testing.T) {
+		args := boxFirst("--column-separator", "::", "--menu", "Pick", "10", "60", "3",
+			"tagA", "one::two::1", "tagB", "three::four::22", "tagC", "short::x")
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "tagA" {
+			t.Errorf("stdout = %q, want tagA", stdout)
+		}
+		for _, want := range []string{"one   two  1", "three four 22", "short x"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("output does not contain aligned %q:\n%s", want, ttyOut)
+			}
+		}
+		if strings.Contains(ttyOut, "::") {
+			t.Errorf("output still contains separator:\n%s", ttyOut)
+		}
+	})
+
+	t.Run("no-tags aligns descriptions but still returns tags", func(t *testing.T) {
+		args := boxFirst("--no-tags", "--column-separator", "|", "--menu", "Pick", "10", "50", "3",
+			"tagA", "Name|Alpha", "tagB", "Longer|B")
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "j\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "tagB" {
+			t.Errorf("stdout = %q, want tagB", stdout)
+		}
+		for _, want := range []string{"Name   Alpha", "Longer B"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("output does not contain aligned %q:\n%s", want, ttyOut)
+			}
+		}
+		if strings.Contains(ttyOut, "tagA") || strings.Contains(ttyOut, "tagB") {
+			t.Errorf("output shows hidden tags:\n%s", ttyOut)
+		}
+	})
+
+	t.Run("without the flag rows render as before", func(t *testing.T) {
+		args := boxFirst("--menu", "Pick", "10", "50", "3",
+			"tagA", "Name|Alpha", "tagB", "Longer|B")
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, args...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "tagA" {
+			t.Errorf("stdout = %q, want tagA", stdout)
+		}
+		for _, want := range []string{"Name|Alpha", "Longer|B"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("output does not contain raw row %q:\n%s", want, ttyOut)
+			}
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -2148,7 +2267,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 	for _, option := range []string{
 		"--defaultno", "--default-button", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
-		"--default-item", "--visit-items", "--max-input",
+		"--default-item", "--visit-items", "--column-separator", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
