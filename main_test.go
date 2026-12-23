@@ -1759,6 +1759,213 @@ func TestExtraButtonTimeoutExits255(t *testing.T) {
 	}
 }
 
+func TestStage311NoItemsNoTags(t *testing.T) {
+	t.Run("no-items renders tags only and omits item rows", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			in   string
+			code int
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--no-items", "--menu", "Pick", "10", "50", "3",
+					"tagA", "tagB"},
+				"j\r", 0, "tagB",
+			},
+			{
+				"checklist",
+				[]string{"--no-items", "--checklist", "Pick", "10", "50", "3",
+					"tagA", "ON", "tagB", "OFF"},
+				"j \r", 0, "tagA tagB",
+			},
+			{
+				"radiolist",
+				[]string{"--no-items", "--radiolist", "Pick", "10", "50", "3",
+					"tagA", "OFF", "tagB", "OFF"},
+				"j \r", 0, "tagB",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, tc.in)
+				if got := exitCode(t, err); got != tc.code {
+					t.Fatalf("exit = %d, want %d\n%s", got, tc.code, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+				for _, want := range []string{"tagA", "tagB"} {
+					if !strings.Contains(ttyOut, want) {
+						t.Errorf("output does not contain tag %q:\n%s", want, ttyOut)
+					}
+				}
+				for _, unwanted := range []string{"DescA", "DescB"} {
+					if strings.Contains(ttyOut, unwanted) {
+						t.Errorf("output contains omitted item %q:\n%s", unwanted, ttyOut)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("no-tags renders descriptions and still returns tags", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			in   string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--no-tags", "--menu", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "tagB", "DescBravo"},
+				"j\r", "tagB",
+			},
+			{
+				"checklist",
+				[]string{"--no-tags", "--checklist", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "ON", "tagB", "DescBravo", "OFF"},
+				"j \r", "tagA tagB",
+			},
+			{
+				"radiolist",
+				[]string{"--no-tags", "--radiolist", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "ON", "tagB", "DescBravo", "OFF"},
+				"j \r", "tagB",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, tc.in)
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+				for _, want := range []string{"DescAlpha", "DescBravo"} {
+					if !strings.Contains(ttyOut, want) {
+						t.Errorf("output does not contain description %q:\n%s", want, ttyOut)
+					}
+				}
+				for _, unwanted := range []string{"tagA", "tagB"} {
+					if strings.Contains(ttyOut, unwanted) {
+						t.Errorf("output contains hidden tag %q:\n%s", unwanted, ttyOut)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("both flags ignore no-items", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			in   string
+			out  string
+		}{
+			{
+				"menu",
+				[]string{"--no-items", "--no-tags", "--menu", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "tagB", "DescBravo"},
+				"\r", "tagA",
+			},
+			{
+				"checklist",
+				[]string{"--no-items", "--no-tags", "--checklist", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "ON", "tagB", "DescBravo", "OFF"},
+				"\r", "tagA",
+			},
+			{
+				"radiolist",
+				[]string{"--no-items", "--no-tags", "--radiolist", "Pick", "10", "50", "3",
+					"tagA", "DescAlpha", "ON", "tagB", "DescBravo", "OFF"},
+				"\r", "tagA",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, tc.in)
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != tc.out {
+					t.Errorf("stdout = %q, want %q", stdout, tc.out)
+				}
+				for _, want := range []string{"DescAlpha", "DescBravo"} {
+					if !strings.Contains(ttyOut, want) {
+						t.Errorf("output does not contain description %q:\n%s", want, ttyOut)
+					}
+				}
+				for _, unwanted := range []string{"tagA", "tagB"} {
+					if strings.Contains(ttyOut, unwanted) {
+						t.Errorf("output contains hidden tag %q:\n%s", unwanted, ttyOut)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("no-items with item-help uses tag help and tag status help rows", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+		}{
+			{
+				"menu",
+				[]string{"--no-items", "--item-help", "--help-button", "--menu",
+					"Pick", "10", "50", "3", "tagA", "HintAlpha", "tagB", "HintBravo"},
+			},
+			{
+				"checklist",
+				[]string{"--no-items", "--item-help", "--help-button", "--checklist",
+					"Pick", "10", "50", "3", "tagA", "ON", "HintAlpha", "tagB", "OFF", "HintBravo"},
+			},
+			{
+				"radiolist",
+				[]string{"--no-items", "--item-help", "--help-button", "--radiolist",
+					"Pick", "10", "50", "3", "tagA", "ON", "HintAlpha", "tagB", "OFF", "HintBravo"},
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "j\t\t\t\r")
+				if got := exitCode(t, err); got != 2 {
+					t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
+				}
+				if stdout != "HELP HintBravo" {
+					t.Errorf("stdout = %q, want %q", stdout, "HELP HintBravo")
+				}
+				if !strings.Contains(ttyOut, "HintBravo") {
+					t.Errorf("output does not contain help text:\n%s", ttyOut)
+				}
+			})
+		}
+	})
+
+	t.Run("row arity errors stay unchanged", func(t *testing.T) {
+		cases := [][]string{
+			{"--no-tags", "--menu", "pick", "10", "40", "3", "tagA", "DescA", "tagB"},
+			{"--no-tags", "--checklist", "pick", "10", "40", "3", "tagA", "DescA", "ON", "tagB"},
+			{"--no-items", "--no-tags", "--menu", "pick", "10", "40", "3", "tagA"},
+			{"--no-items", "--no-tags", "--checklist", "pick", "10", "40", "3", "tagA", "ON"},
+			{"--no-items", "--item-help", "--menu", "pick", "10", "40", "3", "tagA"},
+			{"--no-items", "--checklist", "pick", "10", "40", "3", "tagA", "ON", "tagB"},
+		}
+		for _, args := range cases {
+			_, stderr, err := testutil.RunCommand(t, helperCommand(t, boxFirst(args...)...), "")
+			if got := exitCode(t, err); got != 1 {
+				t.Errorf("%v: exit = %d, want 1", args, got)
+			}
+			if stderr == "" {
+				t.Errorf("%v: no error output", args)
+			}
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -1768,7 +1975,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--defaultno", "--default-button", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
 		"--default-item", "--max-input",
-		"--help-tags", "--help-status", "--nook",
+		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",

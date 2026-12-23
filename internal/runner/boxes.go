@@ -127,6 +127,7 @@ func runMenu(inv Invocation) Outcome {
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
@@ -134,9 +135,12 @@ func runMenu(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	step := 2
+	step := 1
+	if !m.NoItems {
+		step++
+	}
 	if common.ItemHelp {
-		step = 3
+		step++
 	}
 	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgMenuBroken))
@@ -149,10 +153,15 @@ func runMenu(inv Invocation) Outcome {
 	}
 	for j := 0; j < len(list); j += step {
 		k := j / step
-		m.Tags[k] = list[j]
-		m.Items[k] = list[j+1]
+		p := j
+		m.Tags[k] = list[p]
+		p++
+		if !m.NoItems {
+			m.Items[k] = list[p]
+			p++
+		}
 		if common.ItemHelp {
-			m.HelpTexts[k] = list[j+2]
+			m.HelpTexts[k] = list[p]
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
@@ -184,6 +193,7 @@ func runRadiolist(inv Invocation) Outcome {
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
@@ -191,9 +201,12 @@ func runRadiolist(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	step := 3
+	step := 2
+	if !m.NoItems {
+		step++
+	}
 	if common.ItemHelp {
-		step = 4
+		step++
 	}
 	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
@@ -207,13 +220,19 @@ func runRadiolist(inv Invocation) Outcome {
 	}
 	for j := 0; j < len(list); j += step {
 		k := j / step
-		m.Tags[k] = list[j]
-		m.Items[k] = list[j+1]
-		if strings.EqualFold(list[j+2], "ON") {
+		p := j
+		m.Tags[k] = list[p]
+		p++
+		if !m.NoItems {
+			m.Items[k] = list[p]
+			p++
+		}
+		if strings.EqualFold(list[p], "ON") {
 			m.Status[k] = 1
 		}
+		p++
 		if common.ItemHelp {
-			m.HelpTexts[k] = list[j+3]
+			m.HelpTexts[k] = list[p]
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")
@@ -249,6 +268,7 @@ func runChecklist(inv Invocation) Outcome {
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
+		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
@@ -256,9 +276,12 @@ func runChecklist(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Listheight = ToInt(rest[3])
 	list := rest[4:]
-	step := 3
+	step := 2
+	if !m.NoItems {
+		step++
+	}
 	if common.ItemHelp {
-		step = 4
+		step++
 	}
 	if len(list)%step != 0 {
 		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
@@ -272,13 +295,19 @@ func runChecklist(inv Invocation) Outcome {
 	}
 	for j := 0; j < len(list); j += step {
 		k := j / step
-		m.Tags[k] = list[j]
-		m.Items[k] = list[j+1]
-		if strings.EqualFold(list[j+2], "ON") {
+		p := j
+		m.Tags[k] = list[p]
+		p++
+		if !m.NoItems {
+			m.Items[k] = list[p]
+			p++
+		}
+		if strings.EqualFold(list[p], "ON") {
 			m.Status[k] = 1
 		}
+		p++
 		if common.ItemHelp {
-			m.HelpTexts[k] = list[j+3]
+			m.HelpTexts[k] = list[p]
 		}
 	}
 	m.Message = i18n.TextCtx(m.Message, "message")

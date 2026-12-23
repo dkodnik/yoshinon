@@ -13,7 +13,8 @@
 #  * Compatibility options such as --defaultno, --no-cancel, custom button
 #    labels, --default-button, --nook/--no-ok, --extra-button/--extra-label,
 #    --help-button/--help-label,
-#    --item-help, --help-tags, --help-status, --default-item, --max-input,
+#    --item-help, --help-tags, --help-status, --no-items/--noitem,
+#    --no-tags/--notags, --default-item, --max-input,
 #    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
@@ -89,14 +90,21 @@ next_and=0
 
 append_widget() {
     if [ "$cur_box" = "--checklist" ] || [ "$cur_box" = "--radiolist" ]; then
-        local j step=3 opt has_item_help=0
+        local j step=3 status_offset=2 opt has_item_help=0 has_no_items=0 has_no_tags=0
         for opt in "${cur_opts[@]}"; do
-            [ "$opt" = "--item-help" ] && has_item_help=1
+            case "$opt" in
+                --item-help) has_item_help=1 ;;
+                --no-items|--noitem) has_no_items=1 ;;
+                --no-tags|--notags) has_no_tags=1 ;;
+            esac
         done
-        if [ "$has_item_help" = 1 ]; then
-            step=4
+        # --no-items is ignored when --no-tags is also present, as in dialog.
+        if [ "$has_no_items" = 1 ] && [ "$has_no_tags" = 0 ]; then
+            step=2
+            status_offset=1
         fi
-        for (( j = 6; j < ${#cur_pos[@]}; j += step )); do
+        step=$((step + has_item_help))
+        for (( j = 4 + status_offset; j < ${#cur_pos[@]}; j += step )); do
             case "${cur_pos[j]}" in
                 [Oo][Nn]) cur_pos[j]=ON ;;
                 [Oo][Ff][Ff]) cur_pos[j]=OFF ;;
@@ -220,6 +228,7 @@ while (( i < n )); do
             is_option=1
             ;;
         --defaultno|--no-cancel|--nocancel|--nook|--no-ok|\
+        --no-items|--noitem|--no-tags|--notags|\
         --extra-button|--help-button|--item-help|\
         --help-tags|--help-status|\
         --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)

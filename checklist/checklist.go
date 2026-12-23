@@ -67,6 +67,8 @@ var (
 	help_button    bool
 	item_help      bool
 	help_tags      bool
+	no_items       bool
+	no_tags        bool
 	default_no     bool
 	default_button string
 	default_item   string
@@ -103,6 +105,8 @@ type Checklist_config struct {
 	ItemHelp      bool
 	HelpTags      bool
 	HelpTexts     []string
+	NoItems       bool
+	NoTags        bool
 	Timeout       int
 }
 type model struct {
@@ -230,6 +234,19 @@ func helpResult(m model) string {
 	return ""
 }
 
+// rowBody returns the visible text of list row i.  --no-tags hides the tag
+// and shows only the description; --no-items shows only the tag.  When both
+// flags are set --no-items is ignored and the description wins, as in dialog.
+func rowBody(i int) string {
+	if no_tags {
+		return items[i]
+	}
+	if no_items {
+		return tags[i]
+	}
+	return tags[i] + " " + items[i]
+}
+
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
@@ -240,8 +257,14 @@ func (m model) Init() tea.Cmd {
 	listheight = FitListHeight(height, listheight)
 	// Set value of listwidth.
 	for i := 0; i < len(items); i++ {
-		if Width(items[i])+Width(tags[i])+2 > listwidth {
-			listwidth = Width(items[i]) + Width(tags[i]) + 2
+		w := Width(items[i]) + Width(tags[i]) + 2
+		if no_tags {
+			w = Width(items[i]) + 2
+		} else if no_items {
+			w = Width(tags[i]) + 2
+		}
+		if w > listwidth {
+			listwidth = w
 		}
 	}
 	// Reserve three columns for the [x]/(*) marker and keep a small margin
@@ -344,7 +367,7 @@ func (m model) View() tea.View {
 		if status[i] == 1 {
 			prefix = "[x]"
 		}
-		body := Clip(tags[i]+" "+items[i], listwidth-1)
+		body := Clip(rowBody(i), listwidth-1)
 		padding := listwidth - Width(body)
 		if padding < 0 {
 			padding = 0
@@ -439,6 +462,8 @@ func RunChecklistState(m Checklist_config) ([]string, []string, int) {
 	copy(help_texts, m.HelpTexts)
 	item_help = m.ItemHelp
 	help_tags = m.HelpTags
+	no_items = m.NoItems && !m.NoTags
+	no_tags = m.NoTags
 	no_cancel = m.NoCancel
 	no_ok = m.NoOK
 	default_no = m.DefaultNo

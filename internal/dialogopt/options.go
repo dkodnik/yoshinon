@@ -45,6 +45,8 @@ type Options struct {
 	ItemHelp    bool
 	HelpTags    bool
 	HelpStatus  bool
+	NoItems     bool
+	NoTags      bool
 	MaxInput    int
 	Timeout     int // seconds; 0 disables the timeout
 
@@ -264,6 +266,12 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		return i + 1, true, nil
 	case "--help-status":
 		opts.HelpStatus = true
+		return i + 1, true, nil
+	case "--no-items", "--noitem":
+		opts.NoItems = true
+		return i + 1, true, nil
+	case "--no-tags", "--notags":
+		opts.NoTags = true
 		return i + 1, true, nil
 	case "--max-input":
 		value, next, err := optionValue(args, i, "--max-input")
