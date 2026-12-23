@@ -25,7 +25,7 @@ output conventions of the original tools.
   `--help-button`/`--help-label`,
   `--item-help`, `--help-tags`, `--help-status`, `--no-items`/`--noitem`,
   `--no-tags`/`--notags`, `--default-item`, `--visit-items`,
-  `--column-separator`, `--tab-correct`, `--tab-len`, `--max-input`, `--timeout` and
+  `--column-separator`, `--tab-correct`, `--tab-len`, `--input-fd`, `--max-input`, `--timeout` and
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
@@ -42,7 +42,7 @@ output conventions of the original tools.
   `--time-format` are forwarded to yoshinon as well.
 - Unsupported dialog/whiptail options are ignored instead of being forwarded
   to yoshinon as the message text. This currently includes `--backtitle`,
-  `--fb`, `--aspect`, `--sleep`, `--begin` and `--input-fd`.
+  `--fb`, `--aspect`, `--sleep` and `--begin`.
 - Theme selection works for wrapped scripts too: `--theme NAME` is forwarded
   and `YOSHINON_THEME` is inherited by yoshinon. No script changes are needed:
 
@@ -104,7 +104,7 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 ## Known limitations
 
 - Options not implemented by yoshinon (for example `--backtitle`, `--fb`,
-  `--aspect`, `--sleep`, `--begin` and `--input-fd`)
+  `--aspect`, `--sleep` and `--begin`)
   are accepted and ignored.
 - `--infobox` is handled by the wrapper: it prints the message immediately
   instead of drawing a full box.

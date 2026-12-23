@@ -110,6 +110,7 @@ type Menu_config struct {
 	NoItems         bool
 	NoTags          bool
 	Timeout         int
+	Input           *os.File
 }
 type model struct {
 	// Current chosen choice.
@@ -498,7 +499,7 @@ func RunMenu(m Menu_config) (string, int) {
 	if default_button != "" && !visit_items {
 		start = defaultFocusState()
 	}
-	p := NewProgram(model{cursor: cursor, position: position, yesno: start})
+	p := NewProgram(model{cursor: cursor, position: position, yesno: start}, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

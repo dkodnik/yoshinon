@@ -147,6 +147,7 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		"--column-separator", "|",
 		"--tab-correct",
 		"--tab-len", "4",
+		"--input-fd", "3",
 		"--max-input", "12",
 		"--timeout", "5",
 		"--separate-output",
@@ -184,6 +185,8 @@ func TestParseBehaviorAndResultOptions(t *testing.T) {
 		ColumnSeparator:   "|",
 		TabCorrect:        true,
 		TabLen:            4,
+		InputFD:           3,
+		InputFDSet:        true,
 		MaxInput:          12,
 		Timeout:           5,
 		OutputFD:          3,
@@ -225,6 +228,8 @@ func TestParseInvalidNumbers(t *testing.T) {
 		{"--output-fd", "abc"},
 		{"--tab-len", "x"},
 		{"--tab-len", "-1"},
+		{"--input-fd", "x"},
+		{"--input-fd", "-1"},
 	} {
 		_, _, err := Parse(args, Options{})
 		var invalid *InvalidValueError

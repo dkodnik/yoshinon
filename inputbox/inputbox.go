@@ -89,6 +89,7 @@ type Inputbox_config struct {
 	DefaultButton string
 	MaxInput      int
 	Timeout       int
+	Input         *os.File
 }
 type model struct {
 	textInput textinput.Model
@@ -358,7 +359,7 @@ func RunInputbox(m Inputbox_config) (string, int) {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(initialModel())
+	p := NewProgram(initialModel(), m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

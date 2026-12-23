@@ -2407,6 +2407,143 @@ func TestStage314TabCorrect(t *testing.T) {
 	})
 }
 
+func TestStage315InputFD(t *testing.T) {
+	runWithInputFD := func(t *testing.T, cmd *exec.Cmd, rows, cols uint16, stdinData, keys string) (ttyOut, stdout string, err error) {
+		t.Helper()
+		master, slave := testutil.OpenPTY(t, rows, cols)
+		cmd.Stdin = strings.NewReader(stdinData)
+		cmd.Stderr = slave
+		cmd.ExtraFiles = []*os.File{slave} // fd 3 in the child
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		if err := cmd.Start(); err != nil {
+			_ = slave.Close()
+			_ = master.Close()
+			t.Fatalf("start command: %v", err)
+		}
+		_ = slave.Close()
+		tty := &ptyOutputSignal{ready: make(chan struct{})}
+		done := make(chan struct{})
+		go func() {
+			_, _ = io.Copy(tty, master)
+			close(done)
+		}()
+		if keys != "" {
+			select {
+			case <-tty.ready:
+				time.Sleep(20 * time.Millisecond)
+			case <-time.After(2 * time.Second):
+			}
+			_, _ = master.WriteString(keys)
+		}
+		err = cmd.Wait()
+		<-done
+		_ = master.Close()
+		return tty.String(), out.String(), err
+	}
+
+	t.Run("msgbox reads keyboard from input-fd instead of stdin", func(t *testing.T) {
+		cmd := helperCommand(t, boxFirst("--input-fd", "3", "--msgbox", "Hello from fd", "8", "40")...)
+		ttyOut, _, err := runWithInputFD(t, cmd, 24, 80, "WRONG\n", "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if !strings.Contains(ttyOut, "Hello from fd") {
+			t.Errorf("msgbox did not render message:\n%s", ttyOut)
+		}
+	})
+
+	t.Run("inputbox accepts typed text through input-fd", func(t *testing.T) {
+		cmd := helperCommand(t, boxFirst("--input-fd", "3", "--inputbox", "Name", "8", "40")...)
+		ttyOut, stdout, err := runWithInputFD(t, cmd, 24, 80, "WRONG\n", "typed\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "typed" {
+			t.Errorf("stdout = %q, want typed (stdin data must not be used)\n%s", stdout, ttyOut)
+		}
+	})
+
+	t.Run("explicit input-fd 0 uses stdin", func(t *testing.T) {
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--input-fd", "0", "--inputbox", "Name", "8", "40")...), 24, 80, "zero\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "zero" {
+			t.Errorf("stdout = %q, want zero\n%s", stdout, ttyOut)
+		}
+	})
+
+	t.Run("gauge keeps reading data from stdin with input-fd", func(t *testing.T) {
+		cmd := helperCommand(t, boxFirst("--input-fd", "3", "--gauge", "Loading", "8", "40")...)
+		ttyOut, _, err := runWithInputFD(t, cmd, 24, 80, "50\n100\n", "")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		for _, want := range []string{"Loading", "50%", "100%"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("gauge output does not contain %q:\n%s", want, ttyOut)
+			}
+		}
+	})
+
+	t.Run("progressbox keeps reading data from stdin with input-fd", func(t *testing.T) {
+		cmd := helperCommand(t, boxFirst("--input-fd", "3", "--progressbox", "Working", "8", "40")...)
+		ttyOut, _, err := runWithInputFD(t, cmd, 24, 80, "alpha\nbeta\n", "")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		for _, want := range []string{"Working", "alpha", "beta"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("progressbox output does not contain %q:\n%s", want, ttyOut)
+			}
+		}
+	})
+
+	t.Run("unusable input-fd is a localized error", func(t *testing.T) {
+		_, stderr, err := testutil.RunCommand(t, helperCommand(t,
+			boxFirst("--lang", "ru", "--input-fd", "12345", "--msgbox", "x", "8", "40")...), "")
+		if got := exitCode(t, err); got != 1 {
+			t.Errorf("exit = %d, want 1", got)
+		}
+		if !strings.Contains(stderr, "Не удалось открыть input-fd") {
+			t.Errorf("error is not the localized input-fd message: %q", stderr)
+		}
+
+		writeOnly, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer writeOnly.Close()
+		cmd := helperCommand(t, boxFirst("--input-fd", "3", "--msgbox", "x", "8", "40")...)
+		cmd.ExtraFiles = []*os.File{writeOnly}
+		_, stderr, err = testutil.RunCommand(t, cmd, "")
+		if got := exitCode(t, err); got != 1 {
+			t.Errorf("write-only fd: exit = %d, want 1", got)
+		}
+		if !strings.Contains(stderr, "input-fd") {
+			t.Errorf("write-only fd error does not mention input-fd: %q", stderr)
+		}
+	})
+
+	t.Run("input-fd value errors are reported", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"--input-fd"},
+			{"--input-fd", "abc", "--msgbox", "x", "8", "40"},
+			{"--input-fd", "-1", "--msgbox", "x", "8", "40"},
+		} {
+			_, stderr, err := testutil.RunCommand(t, helperCommand(t, boxFirst(args...)...), "")
+			if got := exitCode(t, err); got != 1 {
+				t.Errorf("%v: exit = %d, want 1", args, got)
+			}
+			if stderr == "" {
+				t.Errorf("%v: no error output", args)
+			}
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -2418,7 +2555,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--default-item", "--visit-items", "--column-separator", "--tab-correct", "--tab-len", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
-		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",
+		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--input-fd", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
 		"--form", "--fselect", "--dselect", "--calendar", "--timebox",
 		"--pause", "--progressbox",

@@ -205,7 +205,7 @@ widget family or option.
 - Other widgets keep converting a tab to a single space; without
   `--tab-correct` text is rendered as today.
 
-### Stage 3.15 — `--input-fd`
+### Stage 3.15 — `--input-fd` (complete)
 
 - `--input-fd N` reads keyboard input from file descriptor N instead of stdin,
   so widgets that use stdin as a data pipe (`gauge`, `progressbox`) keep
