@@ -14,7 +14,8 @@
 #    labels, --default-button, --nook/--no-ok, --extra-button/--extra-label,
 #    --help-button/--help-label,
 #    --item-help, --help-tags, --help-status, --no-items/--noitem,
-#    --no-tags/--notags, --default-item, --visit-items, --max-input,
+#    --no-tags/--notags, --default-item, --visit-items, --column-separator,
+#    --max-input,
 #    --timeout, --date-format,
 #    --time-format, --scrolltext and result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
@@ -196,7 +197,7 @@ while (( i < n )); do
         --ok-label|--ok-button|--cancel-label|--cancel-button|\
         --yes-label|--yes-button|--no-label|--no-button|\
         --default-button|--extra-label|--help-label|\
-        --default-item|--max-input|--timeout|\
+        --default-item|--column-separator|--max-input|--timeout|\
         --date-format|--time-format|\
         --output-separator|--separator|--separate-widget)
             if (( i + 1 < n )); then
@@ -243,8 +244,7 @@ while (( i < n )); do
             is_option=1
             ;;
         # dialog/whiptail options taking a value that yoshinon lacks: drop both.
-        --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len|\
-        --column-separator)
+        --backtitle|--fb|--aspect|--sleep|--begin|--input-fd|--tab-len)
             if (( i + 1 < n )); then
                 ((i += 2))
             else

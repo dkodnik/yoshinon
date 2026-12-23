@@ -126,8 +126,8 @@ func runMenu(inv Invocation) Outcome {
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
-		VisitItems: common.VisitItems,
-		HelpTags:   common.HelpTags, NoOK: common.NoOK,
+		VisitItems: common.VisitItems, ColumnSeparator: common.ColumnSeparator,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
@@ -193,8 +193,8 @@ func runRadiolist(inv Invocation) Outcome {
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
-		VisitItems: common.VisitItems,
-		HelpTags:   common.HelpTags, NoOK: common.NoOK,
+		VisitItems: common.VisitItems, ColumnSeparator: common.ColumnSeparator,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
@@ -269,8 +269,8 @@ func runChecklist(inv Invocation) Outcome {
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
 		DefaultButton: common.DefaultButton,
 		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
-		VisitItems: common.VisitItems,
-		HelpTags:   common.HelpTags, NoOK: common.NoOK,
+		VisitItems: common.VisitItems, ColumnSeparator: common.ColumnSeparator,
+		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}

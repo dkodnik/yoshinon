@@ -39,6 +39,7 @@ import (
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
 	"yoshinon/internal/buttoncode"
+	"yoshinon/internal/columns"
 	. "yoshinon/ui"
 
 	tea "charm.land/bubbletea/v2"
@@ -79,35 +80,36 @@ var (
 )
 
 type Menu_config struct {
-	Tags          []string
-	Items         []string
-	Width         int
-	Height        int
-	Listheight    int
-	Message       string
-	Title         string
-	Bgcolor       string
-	Cursorcolor   string
-	Boxcolor      string
-	Border        string
-	OKLabel       string
-	CancelLabel   string
-	ExtraButton   bool
-	ExtraLabel    string
-	HelpButton    bool
-	HelpLabel     string
-	NoCancel      bool
-	NoOK          bool
-	DefaultNo     bool
-	DefaultButton string
-	DefaultItem   string
-	VisitItems    bool
-	ItemHelp      bool
-	HelpTags      bool
-	HelpTexts     []string
-	NoItems       bool
-	NoTags        bool
-	Timeout       int
+	Tags            []string
+	Items           []string
+	Width           int
+	Height          int
+	Listheight      int
+	Message         string
+	Title           string
+	Bgcolor         string
+	Cursorcolor     string
+	Boxcolor        string
+	Border          string
+	OKLabel         string
+	CancelLabel     string
+	ExtraButton     bool
+	ExtraLabel      string
+	HelpButton      bool
+	HelpLabel       string
+	NoCancel        bool
+	NoOK            bool
+	DefaultNo       bool
+	DefaultButton   string
+	DefaultItem     string
+	VisitItems      bool
+	ColumnSeparator string
+	ItemHelp        bool
+	HelpTags        bool
+	HelpTexts       []string
+	NoItems         bool
+	NoTags          bool
+	Timeout         int
 }
 type model struct {
 	// Current chosen choice.
@@ -420,6 +422,7 @@ func RunMenu(m Menu_config) (string, int) {
 	for i := 0; i < len(m.Items); i++ {
 		items[i] = m.Items[i]
 	}
+	items = columns.Align(items, m.ColumnSeparator)
 	message = m.Message
 	title = m.Title
 	if m.Bgcolor != "" {
