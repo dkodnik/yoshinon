@@ -164,7 +164,7 @@ widget family or option.
 - Alone and together with `--extra-button`/`--help-button`; Cancel/Esc
   behaviour is unchanged.
 
-### Stage 3.10 — `--default-button`
+### Stage 3.10 — `--default-button` (complete)
 
 - `--default-button ok|yes|no|cancel|help|extra` preselects the focused button
   on open so Enter activates it; an unknown name is a localized argument

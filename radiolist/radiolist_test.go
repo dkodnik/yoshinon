@@ -34,6 +34,7 @@ func setGlobals() {
 	help_button = false
 	item_help = false
 	default_no = false
+	default_button = ""
 	default_item = ""
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
@@ -537,5 +538,37 @@ func TestItemHelpDisplayAndResult(t *testing.T) {
 	})
 	if strings.Contains(out, "Hint Alpha") {
 		t.Errorf("item help was displayed without --item-help")
+	}
+}
+
+func TestDefaultFocusState(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"ok", func() { default_button = "ok" }, 2},
+		{"yes", func() { default_button = "yes" }, 2},
+		{"no", func() { default_button = "no" }, 3},
+		{"cancel", func() { default_button = "cancel" }, 3},
+		{"extra without button", func() { default_button = "extra" }, 2},
+		{"help without button", func() { default_button = "help" }, 2},
+		{"extra with button", func() { default_button = "extra"; extra_button = true }, 3},
+		{"cancel with extra", func() { default_button = "cancel"; extra_button = true }, 4},
+		{"help with help button", func() { default_button = "help"; help_button = true }, 4},
+		{"help with extra and help", func() { default_button = "help"; extra_button = true; help_button = true }, 5},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 2},
+		{"ok with nook", func() { default_button = "ok"; no_ok = true }, 2},
+		{"ok with nook and extra", func() { default_button = "ok"; no_ok = true; extra_button = true }, 2},
+		{"ok with nook and no-cancel", func() { default_button = "ok"; no_ok = true; no_cancel = true }, 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := defaultFocusState(); got != test.want {
+				t.Errorf("defaultFocusState = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

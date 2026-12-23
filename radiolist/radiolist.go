@@ -38,6 +38,7 @@ import (
 	"syscall"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 
 	tea "charm.land/bubbletea/v2"
@@ -45,62 +46,64 @@ import (
 )
 
 var (
-	tags         []string
-	items        []string
-	status       []int
-	width        int
-	height       int
-	listheight   int
-	listwidth    int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	extra_label  string
-	help_label   string
-	help_texts   []string
-	no_cancel    bool
-	no_ok        bool
-	extra_button bool
-	help_button  bool
-	item_help    bool
-	help_tags    bool
-	default_no   bool
-	default_item string
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	tags           []string
+	items          []string
+	status         []int
+	width          int
+	height         int
+	listheight     int
+	listwidth      int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	extra_label    string
+	help_label     string
+	help_texts     []string
+	no_cancel      bool
+	no_ok          bool
+	extra_button   bool
+	help_button    bool
+	item_help      bool
+	help_tags      bool
+	default_no     bool
+	default_button string
+	default_item   string
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Radiolist_config struct {
-	Tags        []string
-	Items       []string
-	Status      []int
-	Width       int
-	Height      int
-	Listheight  int
-	Message     string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	ExtraButton bool
-	ExtraLabel  string
-	HelpButton  bool
-	HelpLabel   string
-	NoCancel    bool
-	NoOK        bool
-	DefaultNo   bool
-	DefaultItem string
-	ItemHelp    bool
-	HelpTags    bool
-	HelpTexts   []string
-	Timeout     int
+	Tags          []string
+	Items         []string
+	Status        []int
+	Width         int
+	Height        int
+	Listheight    int
+	Message       string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	ExtraButton   bool
+	ExtraLabel    string
+	HelpButton    bool
+	HelpLabel     string
+	NoCancel      bool
+	NoOK          bool
+	DefaultNo     bool
+	DefaultButton string
+	DefaultItem   string
+	ItemHelp      bool
+	HelpTags      bool
+	HelpTexts     []string
+	Timeout       int
 }
 type model struct {
 	// Current chosen choice.
@@ -187,6 +190,23 @@ func isHelpFocus(state int) bool {
 
 func isCancelFocus(state int) bool {
 	return !no_cancel && state == cancelFocusState()
+}
+
+func defaultFocusState() int {
+	buttons := make([]buttoncode.Button, 0, 4)
+	if okShown() {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.OK, Index: 2})
+	}
+	if extra_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: extraFocusState()})
+	}
+	if !no_cancel {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: cancelFocusState()})
+	}
+	if help_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Help, Index: helpFocusState()})
+	}
+	return buttoncode.Resolve(default_button, buttons, 1)
 }
 
 // itemHelpText returns the help text displayed for the focused row.
@@ -419,6 +439,7 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	no_cancel = m.NoCancel
 	no_ok = m.NoOK
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	default_item = m.DefaultItem
 	timeout_secs = m.Timeout
 	listwidth = 0
@@ -456,7 +477,11 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 			position = lh - 1
 		}
 	}
-	p := NewProgram(model{cursor: cursor, position: position, yesno: 1})
+	start := 1
+	if default_button != "" {
+		start = defaultFocusState()
+	}
+	p := NewProgram(model{cursor: cursor, position: position, yesno: start})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

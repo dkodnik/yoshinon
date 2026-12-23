@@ -14,39 +14,42 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 )
 
 type Pause_config struct {
-	Message     string
-	Height      int
-	Width       int
-	Seconds     int
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	NoCancel    bool
-	DefaultNo   bool
+	Message       string
+	Height        int
+	Width         int
+	Seconds       int
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	NoCancel      bool
+	DefaultNo     bool
+	DefaultButton string
 }
 
 var (
-	width        int
-	height       int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	no_cancel    bool
-	default_no   bool
-	seconds_orig int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	no_cancel      bool
+	default_no     bool
+	default_button string
+	seconds_orig   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type tickMsg struct{}
@@ -56,6 +59,14 @@ type model struct {
 	button     int // 0 = OK, 1 = Cancel
 	cancelled  bool
 	cancelCode int
+}
+
+func defaultButtonIndex() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
+	if !no_cancel {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 1})
+	}
+	return buttoncode.Resolve(default_button, buttons, 0)
 }
 
 func (m model) Init() tea.Cmd {
@@ -180,6 +191,7 @@ func RunPause(m Pause_config) int {
 	cancel_label = m.CancelLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	seconds := m.Seconds
 	if seconds <= 0 {
 		seconds = 1
@@ -198,7 +210,9 @@ func RunPause(m Pause_config) int {
 		os.Exit(1)
 	}
 	initial := model{remaining: seconds}
-	if default_no && !no_cancel {
+	if default_button != "" {
+		initial.button = defaultButtonIndex()
+	} else if default_no && !no_cancel {
 		initial.button = 1
 	}
 	p := NewProgram(initial)

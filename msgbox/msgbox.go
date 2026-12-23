@@ -36,6 +36,7 @@ import (
 	"syscall"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,33 +44,37 @@ import (
 )
 
 var (
-	width        int
-	height       int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	extra_label  string
-	extra_button bool
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	extra_label    string
+	extra_button   bool
+	default_no     bool
+	default_button string
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Msgbox_config struct {
-	Width       int
-	Height      int
-	Message     string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	ExtraButton bool
-	ExtraLabel  string
-	Timeout     int
+	Width         int
+	Height        int
+	Message       string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	ExtraButton   bool
+	ExtraLabel    string
+	DefaultNo     bool
+	DefaultButton string
+	Timeout       int
 }
 
 type model struct {
@@ -155,6 +160,20 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
+func initialStatus() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
+	if extra_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: 1})
+	}
+	if default_button != "" {
+		return buttoncode.Resolve(default_button, buttons, 0)
+	}
+	if default_no {
+		return buttoncode.Resolve("cancel", buttons, 0)
+	}
+	return 0
+}
+
 // RunMsgbox shows the message box and returns its dialog exit status
 // (0 OK, 3 Extra, 255 Esc/timeout).
 func RunMsgbox(m Msgbox_config) int {
@@ -178,6 +197,8 @@ func RunMsgbox(m Msgbox_config) int {
 	ok_label = m.OKLabel
 	extra_button = m.ExtraButton
 	extra_label = m.ExtraLabel
+	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -192,7 +213,8 @@ func RunMsgbox(m Msgbox_config) int {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(model{})
+	start := initialStatus()
+	p := NewProgram(model{status: start})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

@@ -30,34 +30,35 @@ package i18n
 // Message IDs for the strings built into yoshinon itself.  English is the
 // source language, so it has no catalog and T() returns the ID unchanged.
 const (
-	MsgOK          = "OK"
-	MsgCancel      = "Cancel"
-	MsgYes         = "Yes"
-	MsgNo          = "No"
-	MsgExtra       = "Extra"
-	MsgHelp        = "Help"
-	MsgBoxOptions  = "Box options:"
-	MsgOptions     = "Options:"
-	MsgListThemes  = "print available themes"
-	MsgPrintHelp   = "print this message"
-	MsgPrintVer    = "print version information"
-	MsgListLangs   = "list available languages"
-	MsgInvalidNum  = "Invalid number: %s"
-	MsgMissingArgs = "Missing arguments!"
-	MsgMissingArg  = "Missing arguments"
-	MsgMissingVal  = "Missing value for %s"
-	MsgMenuBroken  = "Incomplete menu item!"
-	MsgListBroken  = "Incomplete list item!"
-	MsgFormBroken  = "Incomplete form item!"
-	MsgWindowSmall = "window is too small!"
-	MsgNoStdin     = "Cannot read stdin!"
-	MsgNoPipe      = "not running with a pipe!"
-	MsgNotNumber   = "Not a number!"
-	MsgUnknownArg  = "Unknown argument: %s"
-	MsgReport      = "If you think something is wrong, please report at:"
-	MsgModernTUI   = "#Meet the modern TUI"
-	MsgMITLicense  = "Licensed under the MIT License"
-	MsgPoweredBy   = "Powered by Bubble Tea"
+	MsgOK            = "OK"
+	MsgCancel        = "Cancel"
+	MsgYes           = "Yes"
+	MsgNo            = "No"
+	MsgExtra         = "Extra"
+	MsgHelp          = "Help"
+	MsgBoxOptions    = "Box options:"
+	MsgOptions       = "Options:"
+	MsgListThemes    = "print available themes"
+	MsgPrintHelp     = "print this message"
+	MsgPrintVer      = "print version information"
+	MsgListLangs     = "list available languages"
+	MsgInvalidNum    = "Invalid number: %s"
+	MsgMissingArgs   = "Missing arguments!"
+	MsgMissingArg    = "Missing arguments"
+	MsgMissingVal    = "Missing value for %s"
+	MsgMenuBroken    = "Incomplete menu item!"
+	MsgListBroken    = "Incomplete list item!"
+	MsgFormBroken    = "Incomplete form item!"
+	MsgWindowSmall   = "window is too small!"
+	MsgNoStdin       = "Cannot read stdin!"
+	MsgNoPipe        = "not running with a pipe!"
+	MsgNotNumber     = "Not a number!"
+	MsgUnknownArg    = "Unknown argument: %s"
+	MsgUnknownButton = "Button name \"%s\" unknown"
+	MsgReport        = "If you think something is wrong, please report at:"
+	MsgModernTUI     = "#Meet the modern TUI"
+	MsgMITLicense    = "Licensed under the MIT License"
+	MsgPoweredBy     = "Powered by Bubble Tea"
 
 	MsgHelpBgcolor        = "background color"
 	MsgHelpBoxcolor       = "box and border color"
@@ -67,6 +68,7 @@ const (
 	MsgHelpTheme          = "theme name"
 	MsgHelpLang           = "interface language"
 	MsgHelpDefaultNo      = "make No/Cancel the default choice"
+	MsgHelpDefaultButton  = "button focused initially (ok, yes, no, cancel, help, extra)"
 	MsgHelpNoCancel       = "hide the Cancel button"
 	MsgHelpNoOK           = "hide the OK button (Enter still confirms)"
 	MsgHelpOkLabel        = "override the OK button label"
@@ -122,10 +124,10 @@ var CoreKeys = []string{
 	MsgOK, MsgCancel, MsgYes, MsgNo, MsgExtra, MsgHelp, MsgBoxOptions, MsgOptions, MsgListThemes,
 	MsgPrintHelp, MsgPrintVer, MsgListLangs, MsgInvalidNum, MsgMissingArgs,
 	MsgMissingArg, MsgMissingVal, MsgMenuBroken, MsgListBroken, MsgFormBroken, MsgWindowSmall,
-	MsgNoStdin, MsgNoPipe, MsgNotNumber, MsgUnknownArg, MsgReport, MsgModernTUI,
+	MsgNoStdin, MsgNoPipe, MsgNotNumber, MsgUnknownArg, MsgUnknownButton, MsgReport, MsgModernTUI,
 	MsgMITLicense, MsgPoweredBy, MsgHelpBgcolor, MsgHelpBoxcolor,
 	MsgHelpCursorcolor, MsgHelpBorder, MsgHelpTitle, MsgHelpTheme,
-	MsgHelpLang, MsgHelpDefaultNo, MsgHelpNoCancel, MsgHelpNoOK, MsgHelpOkLabel,
+	MsgHelpLang, MsgHelpDefaultNo, MsgHelpDefaultButton, MsgHelpNoCancel, MsgHelpNoOK, MsgHelpOkLabel,
 	MsgHelpCancelLabel, MsgHelpYesLabel, MsgHelpNoLabel, MsgHelpExtraButton,
 	MsgHelpExtraLabel, MsgHelpHelpButton, MsgHelpHelpLabel, MsgHelpItemHelp,
 	MsgHelpHelpTags, MsgHelpHelpStatus,
@@ -162,6 +164,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "Запуск без канала (pipe)!",
 		MsgNotNumber:          "Это не число!",
 		MsgUnknownArg:         "Неизвестный аргумент: %s",
+		MsgUnknownButton:      "Неизвестная кнопка: \"%s\"",
 		MsgReport:             "Если вы считаете, что что-то не так, сообщите здесь:",
 		MsgModernTUI:          "#Современный TUI",
 		MsgMITLicense:         "Лицензия MIT",
@@ -178,6 +181,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "Дополнительно",
 		MsgHelp:               "Справка",
 		MsgHelpDefaultNo:      "сделать выбор «Нет/Отмена» по умолчанию",
+		MsgHelpDefaultButton:  "кнопка, выбранная изначально (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "скрыть кнопку «Отмена»",
 		MsgHelpNoOK:           "скрыть кнопку «ОК» (Enter всё равно подтверждает)",
 		MsgHelpOkLabel:        "переопределить подпись кнопки «ОК»",
@@ -246,6 +250,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "Läuft nicht über eine Pipe!",
 		MsgNotNumber:          "Keine Zahl!",
 		MsgUnknownArg:         "Unbekanntes Argument: %s",
+		MsgUnknownButton:      "Unbekannter Schaltflächenname: „%s“",
 		MsgReport:             "Wenn etwas nicht stimmt, melden Sie es bitte hier:",
 		MsgModernTUI:          "#Die moderne TUI",
 		MsgMITLicense:         "Unter der MIT-Lizenz lizenziert",
@@ -262,6 +267,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "Extra",
 		MsgHelp:               "Hilfe",
 		MsgHelpDefaultNo:      "„Nein/Abbrechen“ als Standardauswahl",
+		MsgHelpDefaultButton:  "anfangs fokussierte Schaltfläche (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "die Schaltfläche „Abbrechen“ ausblenden",
 		MsgHelpNoOK:           "OK-Schaltfläche ausblenden (Eingabe bestätigt weiterhin)",
 		MsgHelpOkLabel:        "Beschriftung der OK-Schaltfläche überschreiben",
@@ -330,6 +336,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "Non è in esecuzione tramite pipe!",
 		MsgNotNumber:          "Non è un numero!",
 		MsgUnknownArg:         "Argomento sconosciuto: %s",
+		MsgUnknownButton:      "Nome del pulsante sconosciuto: \"%s\"",
 		MsgReport:             "Se pensi che qualcosa non vada, segnalalo qui:",
 		MsgModernTUI:          "#La TUI moderna",
 		MsgMITLicense:         "Concesso in licenza MIT",
@@ -346,6 +353,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "Extra",
 		MsgHelp:               "Aiuto",
 		MsgHelpDefaultNo:      "rendi No/Annulla la scelta predefinita",
+		MsgHelpDefaultButton:  "pulsante focalizzato inizialmente (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "nascondi il pulsante Annulla",
 		MsgHelpNoOK:           "nascondi il pulsante OK (Invio conferma comunque)",
 		MsgHelpOkLabel:        "sostituisci l'etichetta del pulsante OK",
@@ -414,6 +422,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "¡No se está ejecutando con una tubería!",
 		MsgNotNumber:          "¡No es un número!",
 		MsgUnknownArg:         "Argumento desconocido: %s",
+		MsgUnknownButton:      "Nombre de botón desconocido: \"%s\"",
 		MsgReport:             "Si crees que algo va mal, informa aquí:",
 		MsgModernTUI:          "#La TUI moderna",
 		MsgMITLicense:         "Licenciado bajo la licencia MIT",
@@ -430,6 +439,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "Extra",
 		MsgHelp:               "Ayuda",
 		MsgHelpDefaultNo:      "hacer de No/Cancelar la opción predeterminada",
+		MsgHelpDefaultButton:  "botón enfocado inicialmente (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "ocultar el botón Cancelar",
 		MsgHelpNoOK:           "ocultar el botón OK (Intro sigue confirmando)",
 		MsgHelpOkLabel:        "cambiar la etiqueta del botón Aceptar",
@@ -498,6 +508,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "N'est pas exécuté via un tube !",
 		MsgNotNumber:          "Ce n'est pas un nombre !",
 		MsgUnknownArg:         "Argument inconnu : %s",
+		MsgUnknownButton:      "Nom de bouton inconnu : %s",
 		MsgReport:             "Si vous pensez qu'il y a un problème, signalez-le ici :",
 		MsgModernTUI:          "#La TUI moderne",
 		MsgMITLicense:         "Sous licence MIT",
@@ -514,6 +525,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "Extra",
 		MsgHelp:               "Aide",
 		MsgHelpDefaultNo:      "définir Non/Annuler comme choix par défaut",
+		MsgHelpDefaultButton:  "bouton sélectionné au départ (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "masquer le bouton Annuler",
 		MsgHelpNoOK:           "masquer le bouton OK (Entrée valide toujours)",
 		MsgHelpOkLabel:        "remplacer le libellé du bouton OK",
@@ -582,6 +594,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "パイプ経由で実行されていません！",
 		MsgNotNumber:          "数値ではありません！",
 		MsgUnknownArg:         "不明な引数: %s",
+		MsgUnknownButton:      "不明なボタン名: %s",
 		MsgReport:             "問題があると思われる場合は、こちらで報告してください:",
 		MsgModernTUI:          "#モダンなTUI",
 		MsgMITLicense:         "MITライセンスで提供",
@@ -598,6 +611,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "拡張",
 		MsgHelp:               "ヘルプ",
 		MsgHelpDefaultNo:      "「いいえ/キャンセル」を既定の選択にする",
+		MsgHelpDefaultButton:  "最初にフォーカスするボタン (ok, yes, no, cancel, help, extra)",
 		MsgHelpNoCancel:       "キャンセルボタンを非表示にする",
 		MsgHelpNoOK:           "OK ボタンを隠す（Enter で確定できます）",
 		MsgHelpOkLabel:        "OK ボタンのラベルを変更",
@@ -666,6 +680,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "未通过管道运行！",
 		MsgNotNumber:          "不是数字！",
 		MsgUnknownArg:         "未知参数：%s",
+		MsgUnknownButton:      "未知按钮名：%s",
 		MsgReport:             "如果认为有问题，请在此报告：",
 		MsgModernTUI:          "#遇见现代 TUI",
 		MsgMITLicense:         "基于 MIT 许可证授权",
@@ -682,6 +697,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "附加",
 		MsgHelp:               "帮助",
 		MsgHelpDefaultNo:      "将“否/取消”设为默认选择",
+		MsgHelpDefaultButton:  "初始聚焦的按钮（ok、yes、no、cancel、help、extra）",
 		MsgHelpNoCancel:       "隐藏取消按钮",
 		MsgHelpNoOK:           "隐藏 OK 按钮（按 Enter 仍可确认）",
 		MsgHelpOkLabel:        "自定义确定按钮标签",
@@ -750,6 +766,7 @@ var catalogs = map[string]map[string]string{
 		MsgNoPipe:             "未透過管道執行！",
 		MsgNotNumber:          "不是數字！",
 		MsgUnknownArg:         "未知參數：%s",
+		MsgUnknownButton:      "未知按鈕名稱：%s",
 		MsgReport:             "如果認為有問題，請在此回報：",
 		MsgModernTUI:          "#遇見現代 TUI",
 		MsgMITLicense:         "依 MIT 授權條款發布",
@@ -766,6 +783,7 @@ var catalogs = map[string]map[string]string{
 		MsgExtra:              "其他",
 		MsgHelp:               "求助",
 		MsgHelpDefaultNo:      "將「否/取消」設為預設選擇",
+		MsgHelpDefaultButton:  "初始聚焦的按鈕（ok、yes、no、cancel、help、extra）",
 		MsgHelpNoCancel:       "隱藏取消按鈕",
 		MsgHelpNoOK:           "隱藏 OK 按鈕（按 Enter 仍可確認）",
 		MsgHelpOkLabel:        "自訂確定按鈕標籤",

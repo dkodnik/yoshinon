@@ -26,6 +26,7 @@ func setGlobals() {
 	no_ok = false
 	extra_button = false
 	default_no = false
+	default_button = ""
 	max_input = 0
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
@@ -306,5 +307,38 @@ func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
 	out := testutil.CaptureStderr(t, 24, 80, func() { m.View() })
 	if strings.Contains(out, "<More>") {
 		t.Errorf("extra label rendered without extra button")
+	}
+}
+
+func TestDefaultButtonInitialModel(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"default", func() {}, 1},
+		{"defaultno", func() { default_no = true }, 3},
+		{"defaultno no-cancel", func() { default_no = true; no_cancel = true }, 2},
+		{"ok", func() { default_button = "ok" }, 2},
+		{"yes", func() { default_button = "yes" }, 2},
+		{"no", func() { default_button = "no" }, 3},
+		{"cancel", func() { default_button = "cancel" }, 3},
+		{"cancel extra", func() { default_button = "cancel"; extra_button = true }, 4},
+		{"extra without button", func() { default_button = "extra" }, 2},
+		{"extra with button", func() { default_button = "extra"; extra_button = true }, 3},
+		{"help without button", func() { default_button = "help" }, 2},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 2},
+		{"nook ok falls back to cancel", func() { default_button = "ok"; no_ok = true }, 2},
+		{"nook ok falls back to extra", func() { default_button = "ok"; no_ok = true; extra_button = true }, 2},
+		{"nook no-cancel keeps ok", func() { default_button = "ok"; no_ok = true; no_cancel = true }, 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := initialModel().yesno; got != test.want {
+				t.Errorf("initial yesno = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

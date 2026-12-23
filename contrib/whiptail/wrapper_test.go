@@ -194,6 +194,15 @@ func TestWrapperForwardsNook(t *testing.T) {
 		"--menu", "--nook", "--no-ok", "Pick", "10", "50", "3", "a", "Alpha")
 }
 
+func TestWrapperForwardsDefaultButton(t *testing.T) {
+	res := runWrapper(t,
+		"--defaultno", "--default-button", "ok",
+		"--yesno", "Q", "8", "40")
+	requireCode(t, res.code, 0)
+	requireArgs(t, res.log,
+		"--yesno", "--defaultno", "--default-button", "ok", "Q", "8", "40")
+}
+
 func TestWrapperDropsUnsupportedOptions(t *testing.T) {
 	res := runWrapper(t, "--backtitle", "X", "--aspect", "10", "--msgbox", "Hello", "8", "40")
 	requireArgs(t, res.log, "--msgbox", "Hello", "8", "40")

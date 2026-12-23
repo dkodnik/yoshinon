@@ -26,6 +26,7 @@ func setGlobals() {
 	no_cancel = false
 	extra_button = false
 	default_no = false
+	default_button = ""
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -306,5 +307,36 @@ func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
 	out := testutil.CaptureStderr(t, 24, 80, func() { m.View() })
 	if strings.Contains(out, "<More>") {
 		t.Errorf("extra label rendered without extra button")
+	}
+}
+
+func TestDefaultButtonFocus(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"ok", func() { default_button = "ok" }, 3},
+		{"yes", func() { default_button = "yes" }, 3},
+		{"no", func() { default_button = "no" }, 4},
+		{"cancel", func() { default_button = "cancel" }, 4},
+		{"extra without button", func() { default_button = "extra" }, 3},
+		{"help without button", func() { default_button = "help" }, 3},
+		{"extra with button", func() { default_button = "extra"; extra_button = true }, 4},
+		{"cancel with extra", func() { default_button = "cancel"; extra_button = true }, 5},
+		{"help with help button", func() { default_button = "help"; help_button = true }, 5},
+		{"help with extra and help", func() { default_button = "help"; extra_button = true; help_button = true }, 6},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 3},
+		{"extra with extra and no-cancel", func() { default_button = "extra"; extra_button = true; no_cancel = true }, 4},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			m := model{items: sampleItems()}
+			if got := m.defaultButtonFocus(); got != test.want {
+				t.Errorf("defaultButtonFocus = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

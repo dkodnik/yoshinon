@@ -23,6 +23,7 @@ func setGlobals() {
 	no_cancel = false
 	extra_button = false
 	default_no = false
+	default_button = ""
 	timeout_secs = 0
 	dselect_mode = false
 	bgcolor = "\033[1;48;2;1;2;3m"
@@ -274,5 +275,33 @@ func TestExtraButtonNoCancelDefaultNoAndLabel(t *testing.T) {
 	})
 	if strings.Contains(out, "<More>") {
 		t.Errorf("extra label rendered without extra button")
+	}
+}
+
+func TestDefaultFocusState(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"ok", func() { default_button = "ok" }, 2},
+		{"yes", func() { default_button = "yes" }, 2},
+		{"no", func() { default_button = "no" }, 3},
+		{"cancel", func() { default_button = "cancel" }, 3},
+		{"extra without button", func() { default_button = "extra" }, 2},
+		{"help without button", func() { default_button = "help" }, 2},
+		{"extra with button", func() { default_button = "extra"; extra_button = true }, 3},
+		{"cancel with extra", func() { default_button = "cancel"; extra_button = true }, 4},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 2},
+		{"extra no-cancel", func() { default_button = "extra"; extra_button = true; no_cancel = true }, 3},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := defaultFocusState(); got != test.want {
+				t.Errorf("defaultFocusState = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

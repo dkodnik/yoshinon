@@ -90,6 +90,10 @@ func reportError(err error) {
 	if errors.As(err, &missing) {
 		Error(i18n.Tf(i18n.MsgMissingVal, missing.Option))
 	}
+	var unknownButton *dialogopt.UnknownButtonError
+	if errors.As(err, &unknownButton) {
+		Error(i18n.Tf(i18n.MsgUnknownButton, unknownButton.Value))
+	}
 	var invalid *dialogopt.InvalidValueError
 	if errors.As(err, &invalid) {
 		Error(i18n.Tf(i18n.MsgInvalidNum, invalid.Value))

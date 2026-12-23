@@ -11,6 +11,8 @@ package dialogopt
 import (
 	"fmt"
 	"strconv"
+
+	"yoshinon/internal/buttoncode"
 )
 
 // Options holds the common visual, button, input and output options of a box.
@@ -25,17 +27,18 @@ type Options struct {
 
 	// Button labels.  They are stored without angle brackets; the widgets add
 	// them when drawing the button.
-	OKLabel     string
-	CancelLabel string
-	YesLabel    string
-	NoLabel     string
-	ExtraButton bool
-	ExtraLabel  string
-	HelpButton  bool
-	HelpLabel   string
-	DefaultNo   bool
-	NoCancel    bool
-	NoOK        bool
+	OKLabel       string
+	CancelLabel   string
+	YesLabel      string
+	NoLabel       string
+	ExtraButton   bool
+	ExtraLabel    string
+	HelpButton    bool
+	HelpLabel     string
+	DefaultNo     bool
+	DefaultButton string
+	NoCancel      bool
+	NoOK          bool
 
 	// List and input options.
 	DefaultItem string
@@ -78,6 +81,16 @@ type InvalidValueError struct {
 
 func (e *InvalidValueError) Error() string {
 	return fmt.Sprintf("invalid value for %s: %s", e.Option, e.Value)
+}
+
+// UnknownButtonError reports a --default-button name that dialog does not
+// recognize.
+type UnknownButtonError struct {
+	Value string
+}
+
+func (e *UnknownButtonError) Error() string {
+	return fmt.Sprintf("unknown button name: %s", e.Value)
 }
 
 // Background renders an R;G;B value as a background color escape sequence.
@@ -216,7 +229,20 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		return i + 1, true, nil
 	case "--defaultno":
 		opts.DefaultNo = true
+		opts.DefaultButton = ""
 		return i + 1, true, nil
+	case "--default-button":
+		value, next, err := optionValue(args, i, "--default-button")
+		if err != nil {
+			return i, true, err
+		}
+		name, ok := buttoncode.Canonical(value)
+		if !ok {
+			return i, true, &UnknownButtonError{Value: value}
+		}
+		opts.DefaultButton = name
+		opts.DefaultNo = buttoncode.Code(name) == buttoncode.Cancel
+		return next + 1, true, nil
 	case "--no-cancel", "--nocancel":
 		opts.NoCancel = true
 		return i + 1, true, nil

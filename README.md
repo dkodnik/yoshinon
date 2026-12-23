@@ -70,6 +70,7 @@ Options:
   --help-tags               always print the item tag on Help, even with --item-help
   --help-status             append the current selection state to the Help result
   --defaultno               make No/Cancel the default choice
+  --default-button <name>   initially focused button (ok, yes, no, cancel, help, extra)
   --no-cancel               hide the Cancel button (--nocancel alias)
   --nook                    hide the OK button (--no-ok alias; Enter still confirms)
   --default-item <tag>      initially selected menu/checklist/radiolist tag
@@ -102,6 +103,15 @@ type for legacy scripts.
   focus starts on Cancel (or OK with `--no-cancel`); typing is ignored until
   the input field is focused with Tab. For list boxes Enter from the content
   area cancels unless you Tab to OK.
+- `--default-button NAME` preselects the focused button when a box opens, so
+  Enter activates it immediately. `NAME` is case-insensitive and accepts `ok`,
+  `yes`, `no`, `cancel`, `help` and `extra` (exit codes `0`, `0`, `1`, `1`, `2`
+  and `3`). A button that is not present or is hidden (for example `cancel`
+  with `--no-cancel`, `ok` with `--nook`, or `help`/`extra` without
+  `--help-button`/`--extra-button`) falls back to the first visible button.
+  `--defaultno` and `--default-button` override each other by the last
+  occurrence; `--default-button no`/`cancel` also sets the default-no state.
+  An unknown name exits `1` with a localized error.
 - `--no-cancel` hides Cancel; Tab cycles through the content and the remaining buttons (OK, plus Extra and Help when enabled).
 - `--nook` (or `--no-ok`) hides the OK button in `--menu`, `--checklist`, `--radiolist` and `--inputbox`; Enter still confirms the value. It combines with `--extra-button`/`--help-button`/`--no-cancel`; if no other button would remain, the OK button is kept so the box still has a button. Cancel and Esc behave as before.
 - Custom labels are enclosed in angle brackets, e.g. `--ok-label Save` renders

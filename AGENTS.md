@@ -56,8 +56,8 @@ go test ./...
 The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
-checklist quoting/separators, Extra/Help buttons, item help, Stage 2 boxes, date/time formats
-and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
+checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
+Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -266,7 +266,8 @@ export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
 The common compatibility options are implemented natively by yoshinon and
 forwarded by the wrapper:
 
-- `--defaultno`, `--no-cancel`/`--nocancel`, `--nook`/`--no-ok`
+- `--defaultno`, `--default-button NAME` (`ok`/`yes`, `no`/`cancel`, `help`,
+  `extra`; case-insensitive), `--no-cancel`/`--nocancel`, `--nook`/`--no-ok`
 - custom button labels: `--ok-label`, `--cancel-label`, `--yes-label`,
   `--no-label` and the `--ok-button`/`--cancel-button`/`--yes-button`/
   `--no-button` aliases
@@ -289,6 +290,12 @@ forwarded by the wrapper:
 - `--nook`/`--no-ok`: hides the OK button in `--menu`, `--checklist`,
   `--radiolist` and `--inputbox` while Enter still confirms the value; works
   with Extra/Help/Cancel buttons and keeps OK if it would be the only button
+- `--default-button NAME`: preselects the focused button so Enter activates it
+  immediately (`ok`/`yes` → 0, `no`/`cancel` → 1, `help` → 2, `extra` → 3;
+  names are case-insensitive). Hidden or missing buttons fall back to the
+  first visible button; the last of `--defaultno`/`--default-button` wins and
+  `no`/`cancel` set the default-no state. Unknown names exit `1` with a
+  localized error.
 - `--help-tags`: the Help exit always prints the item's tag (or form field
   label), even when `--item-help` is active
 - `--help-status`: after the Help text, append the current state (checked
