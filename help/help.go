@@ -87,6 +87,8 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--default-item <tag>", i18n.T(i18n.MsgHelpDefaultItem))
 	fmt.Printf("  %-26s %s\n", "--visit-items", i18n.T(i18n.MsgHelpVisitItems))
 	fmt.Printf("  %-26s %s\n", "--column-separator <sep>", i18n.T(i18n.MsgHelpColumnSeparator))
+	fmt.Printf("  %-26s %s\n", "--tab-correct", i18n.T(i18n.MsgHelpTabCorrect))
+	fmt.Printf("  %-26s %s\n", "--tab-len <n>", i18n.T(i18n.MsgHelpTabLen))
 	fmt.Printf("  %-26s %s\n", "--max-input <n>", i18n.T(i18n.MsgHelpMaxInput))
 	fmt.Printf("  %-26s %s\n", "--timeout <seconds>", i18n.T(i18n.MsgHelpTimeout))
 	fmt.Printf("  %-26s %s\n", "--date-format <fmt>", i18n.T(i18n.MsgHelpDateFormat))

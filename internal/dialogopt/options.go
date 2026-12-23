@@ -44,6 +44,8 @@ type Options struct {
 	DefaultItem     string
 	VisitItems      bool
 	ColumnSeparator string
+	TabCorrect      bool
+	TabLen          int // tab width for --textbox; 0 means the default 8
 	ItemHelp        bool
 	HelpTags        bool
 	HelpStatus      bool
@@ -269,6 +271,20 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.ColumnSeparator = value
+		return next + 1, true, nil
+	case "--tab-correct":
+		opts.TabCorrect = true
+		return i + 1, true, nil
+	case "--tab-len":
+		value, next, err := optionValue(args, i, "--tab-len")
+		if err != nil {
+			return i, true, err
+		}
+		n, err := nonNegativeInt("--tab-len", value)
+		if err != nil {
+			return i, true, err
+		}
+		opts.TabLen = n
 		return next + 1, true, nil
 	case "--item-help":
 		opts.ItemHelp = true

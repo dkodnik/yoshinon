@@ -2259,6 +2259,154 @@ func TestStage313ColumnSeparator(t *testing.T) {
 	})
 }
 
+func TestStage314TabCorrect(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tabs.txt")
+	if err := os.WriteFile(path, []byte("a\tb\nab\tcd\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("textbox expands tabs to tab stops", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			want []string
+		}{
+			{
+				"default width 8",
+				[]string{"--tab-correct", "--textbox", path, "10", "50"},
+				[]string{"a       b", "ab      cd"},
+			},
+			{
+				"explicit width 4",
+				[]string{"--tab-correct", "--tab-len", "4", "--textbox", path, "10", "50"},
+				[]string{"a   b", "ab  cd"},
+			},
+			{
+				"zero width uses default 8",
+				[]string{"--tab-correct", "--tab-len", "0", "--textbox", path, "10", "50"},
+				[]string{"a       b", "ab      cd"},
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+				}
+				if stdout != "" {
+					t.Errorf("stdout = %q, want empty", stdout)
+				}
+				for _, want := range tc.want {
+					if !strings.Contains(ttyOut, want) {
+						t.Errorf("output does not contain expanded %q:\n%s", want, ttyOut)
+					}
+				}
+				if strings.Contains(ttyOut, "\t") {
+					t.Errorf("output still contains raw tab bytes:\n%q", ttyOut)
+				}
+			})
+		}
+	})
+
+	t.Run("without tab-correct textbox leaves tabs unchanged", func(t *testing.T) {
+		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--tab-len", "4", "--textbox", path, "10", "50")...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if !strings.Contains(ttyOut, "\t") {
+			t.Errorf("output lost raw tabs without --tab-correct:\n%q", ttyOut)
+		}
+		if strings.Contains(ttyOut, "a   b") {
+			t.Errorf("textbox expanded tabs without --tab-correct:\n%q", ttyOut)
+		}
+	})
+
+	t.Run("other widgets map tabs to a single space", func(t *testing.T) {
+		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--tab-correct", "--tab-len", "4", "--msgbox", "a\tb", "8", "40")...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("msgbox exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if !strings.Contains(ttyOut, "a b") {
+			t.Errorf("msgbox output does not contain a single-space tab replacement:\n%s", ttyOut)
+		}
+		if strings.Contains(ttyOut, "a   b") {
+			t.Errorf("msgbox used --tab-len instead of a single space:\n%s", ttyOut)
+		}
+		if strings.Contains(ttyOut, "\t") {
+			t.Errorf("msgbox output still contains a raw tab")
+		}
+
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--tab-correct", "--menu", "Pick\tnow", "10", "50", "3",
+				"tagA", "Name\tAlpha", "tagB", "Bravo")...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("menu exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if stdout != "tagA" {
+			t.Errorf("menu stdout = %q, want tagA", stdout)
+		}
+		for _, want := range []string{"Pick now", "Name Alpha"} {
+			if !strings.Contains(ttyOut, want) {
+				t.Errorf("menu output does not contain %q:\n%s", want, ttyOut)
+			}
+		}
+		if strings.Contains(ttyOut, "\t") {
+			t.Errorf("menu output still contains a raw tab")
+		}
+	})
+
+	t.Run("without tab-correct other widgets keep raw tabs", func(t *testing.T) {
+		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--tab-len", "4", "--msgbox", "a\tb", "8", "40")...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
+		}
+		if !strings.Contains(ttyOut, "\t") {
+			t.Errorf("msgbox lost raw tab without --tab-correct:\n%q", ttyOut)
+		}
+	})
+
+	t.Run("progressbox converts tabs when tab-correct is set", func(t *testing.T) {
+		out, err := testutil.RunCommandPTY(t, helperCommand(t,
+			boxFirst("--progressbox", "Working", "8", "40")...), 24, 80,
+			"a\tb\n", false)
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("progressbox without flag exit = %d, want 0\n%s", got, out)
+		}
+		if !strings.Contains(out, "\t") {
+			t.Errorf("progressbox lost raw tab without --tab-correct:\n%q", out)
+		}
+		out, err = testutil.RunCommandPTY(t, helperCommand(t,
+			boxFirst("--tab-correct", "--progressbox", "Working", "8", "40")...), 24, 80,
+			"a\tb\n", false)
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("progressbox with flag exit = %d, want 0\n%s", got, out)
+		}
+		if !strings.Contains(out, "a b") || strings.Contains(out, "\t") {
+			t.Errorf("progressbox did not convert tabs under --tab-correct:\n%q", out)
+		}
+	})
+
+	t.Run("tab-len errors are reported", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"--tab-len"},
+			{"--tab-len", "abc", "--msgbox", "x", "8", "40"},
+			{"--tab-len", "-1", "--msgbox", "x", "8", "40"},
+		} {
+			_, stderr, err := testutil.RunCommand(t, helperCommand(t, args...), "")
+			if got := exitCode(t, err); got != 1 {
+				t.Errorf("%v: exit = %d, want 1", args, got)
+			}
+			if stderr == "" {
+				t.Errorf("%v: no error output", args)
+			}
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -2267,7 +2415,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 	for _, option := range []string{
 		"--defaultno", "--default-button", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
-		"--default-item", "--visit-items", "--column-separator", "--max-input",
+		"--default-item", "--visit-items", "--column-separator", "--tab-correct", "--tab-len", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
 		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--output-fd", "--stdout",

@@ -87,6 +87,8 @@ const (
 	MsgHelpDefaultItem     = "initially selected list tag"
 	MsgHelpVisitItems      = "include the item list in Tab focus (starts on the list)"
 	MsgHelpColumnSeparator = "split and align item columns on SEP"
+	MsgHelpTabCorrect      = "expand tabs to spaces"
+	MsgHelpTabLen          = "tab width for --textbox (default 8)"
 	MsgHelpMaxInput        = "maximum input length"
 	MsgHelpTimeout         = "close after N seconds without input"
 	MsgHelpSeparateOutput  = "print checklist results one per line"
@@ -139,6 +141,8 @@ var CoreKeys = []string{
 	MsgHelpDefaultItem,
 	MsgHelpVisitItems,
 	MsgHelpColumnSeparator,
+	MsgHelpTabCorrect,
+	MsgHelpTabLen,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
 	MsgHelpStdout, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
@@ -207,6 +211,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "пункт списка, выбранный изначально",
 		MsgHelpVisitItems:      "включить список пунктов в обход по Tab (фокус изначально на списке)",
 		MsgHelpColumnSeparator: "разделять и выравнивать колонки описания по SEP",
+		MsgHelpTabCorrect:      "преобразовывать табуляции в пробелы",
+		MsgHelpTabLen:          "ширина табуляции для --textbox (по умолчанию 8)",
 		MsgHelpMaxInput:        "максимальная длина ввода",
 		MsgHelpTimeout:         "закрыть через N секунд без ввода",
 		MsgHelpSeparateOutput:  "выводить отмеченные пункты по одному в строке",
@@ -297,6 +303,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "anfangs ausgewähltes Listen-Tag",
 		MsgHelpVisitItems:      "Elementliste in die Tab-Navigation einbeziehen (Fokus beginnt auf der Liste)",
 		MsgHelpColumnSeparator: "Elementspalten an SEP trennen und ausrichten",
+		MsgHelpTabCorrect:      "Tabulatoren in Leerzeichen umwandeln",
+		MsgHelpTabLen:          "Tabulatorbreite für --textbox (Standard 8)",
 		MsgHelpMaxInput:        "maximale Eingabelänge",
 		MsgHelpTimeout:         "nach N Sekunden ohne Eingabe schließen",
 		MsgHelpSeparateOutput:  "Checklisten-Ergebnisse zeilenweise ausgeben",
@@ -387,6 +395,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "tag dell'elenco selezionato inizialmente",
 		MsgHelpVisitItems:      "includi l'elenco degli elementi nella navigazione con Tab (il cursore parte dall'elenco)",
 		MsgHelpColumnSeparator: "dividi e allinea le colonne degli elementi su SEP",
+		MsgHelpTabCorrect:      "converte le tabulazioni in spazi",
+		MsgHelpTabLen:          "larghezza tabulazione per --textbox (predefinita 8)",
 		MsgHelpMaxInput:        "lunghezza massima dell'input",
 		MsgHelpTimeout:         "chiudi dopo N secondi senza input",
 		MsgHelpSeparateOutput:  "stampa i risultati della checklist uno per riga",
@@ -477,6 +487,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "etiqueta de lista seleccionada inicialmente",
 		MsgHelpVisitItems:      "incluir la lista de elementos en la navegación con Tab (el cursor empieza en la lista)",
 		MsgHelpColumnSeparator: "dividir y alinear las columnas de elementos en SEP",
+		MsgHelpTabCorrect:      "convertir tabulaciones en espacios",
+		MsgHelpTabLen:          "ancho de tabulación para --textbox (por defecto 8)",
 		MsgHelpMaxInput:        "longitud máxima de entrada",
 		MsgHelpTimeout:         "cerrar tras N segundos sin entrada",
 		MsgHelpSeparateOutput:  "mostrar los resultados de la lista de verificación uno por línea",
@@ -567,6 +579,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "balise de liste sélectionnée au départ",
 		MsgHelpVisitItems:      "inclure la liste des éléments dans la navigation par Tab (le curseur démarre sur la liste)",
 		MsgHelpColumnSeparator: "séparer et aligner les colonnes des éléments sur SEP",
+		MsgHelpTabCorrect:      "convertir les tabulations en espaces",
+		MsgHelpTabLen:          "largeur de tabulation pour --textbox (par défaut 8)",
 		MsgHelpMaxInput:        "longueur maximale de saisie",
 		MsgHelpTimeout:         "fermer après N secondes sans saisie",
 		MsgHelpSeparateOutput:  "afficher les résultats de la liste à cocher un par ligne",
@@ -657,6 +671,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "最初に選択するリスト項目のタグ",
 		MsgHelpVisitItems:      "項目リストを Tab 移動の対象に含める（最初はリストにフォーカス）",
 		MsgHelpColumnSeparator: "SEP で項目の列を分割して整列",
+		MsgHelpTabCorrect:      "タブ文字を空白に展開",
+		MsgHelpTabLen:          "--textbox のタブ幅（既定値 8）",
 		MsgHelpMaxInput:        "入力の最大長",
 		MsgHelpTimeout:         "入力が N 秒ない場合に閉じる",
 		MsgHelpSeparateOutput:  "チェックリストの結果を 1 行ずつ表示",
@@ -747,6 +763,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "初始选中的列表标签",
 		MsgHelpVisitItems:      "将项目列表纳入 Tab 切换范围（初始焦点位于列表）",
 		MsgHelpColumnSeparator: "按 SEP 拆分并对齐项目列",
+		MsgHelpTabCorrect:      "将制表符展开为空格",
+		MsgHelpTabLen:          "--textbox 的制表符宽度（默认 8）",
 		MsgHelpMaxInput:        "最大输入长度",
 		MsgHelpTimeout:         "无输入 N 秒后关闭",
 		MsgHelpSeparateOutput:  "每行输出一个复选列表结果",
@@ -837,6 +855,8 @@ var catalogs = map[string]map[string]string{
 		MsgHelpDefaultItem:     "初始選取的清單標籤",
 		MsgHelpVisitItems:      "將項目清單納入 Tab 切換範圍（初始焦點位於清單）",
 		MsgHelpColumnSeparator: "依 SEP 分割並對齊項目欄",
+		MsgHelpTabCorrect:      "將定位字元展開為空格",
+		MsgHelpTabLen:          "--textbox 的定位字元寬度（預設 8）",
 		MsgHelpMaxInput:        "最大輸入長度",
 		MsgHelpTimeout:         "無輸入 N 秒後關閉",
 		MsgHelpSeparateOutput:  "每行輸出一個勾選清單結果",

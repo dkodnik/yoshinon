@@ -198,7 +198,7 @@ widget family or option.
   rows and aligns the parts into columns; tags and results are unchanged.
 - Without the flag rows render as today.
 
-### Stage 3.14 — `--tab-correct` and `--tab-len`
+### Stage 3.14 — `--tab-correct` and `--tab-len` (complete)
 
 - `--tab-correct` expands tab characters to spaces; `--tab-len N` sets the tab
   width (default 8) and applies to `--textbox` only, matching dialog.
