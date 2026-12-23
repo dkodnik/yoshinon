@@ -31,6 +31,7 @@ type Textbox_config struct {
 	TabCorrect  bool
 	TabLen      int
 	Timeout     int
+	Input       *os.File
 }
 
 var (
@@ -267,7 +268,7 @@ func RunTextbox(m Textbox_config) int {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(model{})
+	p := NewProgram(model{}, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

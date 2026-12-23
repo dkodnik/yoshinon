@@ -90,6 +90,7 @@ Options:
   --and-widget              run next chained box even after Cancel/No
   --quoted                  quote string results when needed
   --single-quoted           use single quotes for quoted results
+  --input-fd    <n>         read keyboard input from file descriptor N
   --output-fd   <n>         write the result to file descriptor N
   --stdout                  write the result to stdout
   --list-themes             print available themes
@@ -181,6 +182,11 @@ type for legacy scripts.
   and `--output-separator` (or `--separator`) overrides the separator. Joined
   checklist output uses dialog's quoting rules. `--quoted`/`--single-quoted`
   affect menu, radiolist, inputbox, passwordbox and separated checklist items.
+- `--input-fd N` reads keyboard input from file descriptor `N` instead of
+  stdin. Raw mode and Bubble Tea input are attached to that descriptor, so
+  stdin remains available as a data pipe for `--gauge` and `--progressbox`.
+  An invalid or unreadable descriptor exits with status `1` and a localized
+  error; without the flag stdin is used as before.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
 - `--separate-widget STR` joins the results of chained widgets with `STR`

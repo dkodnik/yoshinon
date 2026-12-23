@@ -49,8 +49,12 @@ import (
 // clears it after the dialog has already been drawn, leaving the screen blank
 // until the next key press.  Input handling and raw terminal mode are set up
 // as usual.
-func NewProgram(m tea.Model) *tea.Program {
-	return tea.NewProgram(m, tea.WithOutput(io.Discard))
+func NewProgram(m tea.Model, input ...*os.File) *tea.Program {
+	opts := []tea.ProgramOption{tea.WithOutput(io.Discard)}
+	if len(input) > 0 && input[0] != nil {
+		opts = append(opts, tea.WithInput(input[0]))
+	}
+	return tea.NewProgram(m, opts...)
 }
 
 const (

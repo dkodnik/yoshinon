@@ -38,6 +38,7 @@ type Timebox_config struct {
 	DefaultNo     bool
 	DefaultButton string
 	Timeout       int
+	Input         *os.File
 }
 
 var (
@@ -286,7 +287,7 @@ func RunTimebox(m Timebox_config) (string, int) {
 	} else if default_no && !no_cancel {
 		initial.focus = 4
 	}
-	p := NewProgram(initial)
+	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

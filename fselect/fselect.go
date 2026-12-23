@@ -38,6 +38,7 @@ type Fselect_config struct {
 	DefaultNo     bool
 	DefaultButton string
 	Timeout       int
+	Input         *os.File
 }
 
 type entry struct {
@@ -512,7 +513,7 @@ func RunFselect(m Fselect_config) (string, int) {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	p := NewProgram(initialModel(m.Path))
+	p := NewProgram(initialModel(m.Path), m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

@@ -57,8 +57,8 @@ The suite includes unit tests plus PTY/subprocess tests for the real exit
 codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
-`--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`, Stage 2
-boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
+`--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
+`--input-fd`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -320,6 +320,10 @@ forwarded by the wrapper:
   sets the tab stop width for `--textbox` (default 8), while other widgets
   display a tab as a single space
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
+- `--input-fd N` reads keyboard input from file descriptor `N` instead of
+  stdin, keeping stdin available for `--gauge`/`--progressbox` data pipes;
+  raw mode and Bubble Tea input use that descriptor, and invalid/unreadable
+  descriptors exit `1` with a localized error
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
   `--stdout`

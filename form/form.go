@@ -60,6 +60,7 @@ type Form_config struct {
 	DefaultButton string
 	VisitItems    bool
 	Timeout       int
+	Input         *os.File
 }
 
 var (
@@ -539,7 +540,7 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 			initial.focusField(initial.cancelIndex())
 		}
 	}
-	p := NewProgram(initial)
+	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

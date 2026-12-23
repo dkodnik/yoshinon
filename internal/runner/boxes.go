@@ -3,6 +3,7 @@
 package runner
 
 import (
+	"os"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"yoshinon/gauge"
 	i18n "yoshinon/i18n"
 	"yoshinon/inputbox"
+	"yoshinon/internal/dialogopt"
 	"yoshinon/internal/result"
 	"yoshinon/internal/tabtext"
 	"yoshinon/menu"
@@ -25,6 +27,8 @@ import (
 	"yoshinon/textbox"
 	"yoshinon/timebox"
 	"yoshinon/yesno"
+
+	"golang.org/x/sys/unix"
 )
 
 // ToInt parses a decimal argument and exits with a localized error when the
@@ -54,9 +58,34 @@ func correctTabs(enabled bool, s string) string {
 	return tabtext.Correct(s)
 }
 
+// boxInput resolves --input-fd into a duplicated file for Bubble Tea input.
+// A nil file means the flag was absent and the widget uses stdin as before.
+func boxInput(common dialogopt.Options) (*os.File, func()) {
+	if !common.InputFDSet {
+		return nil, func() {}
+	}
+	fd := common.InputFD
+	flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0)
+	if err != nil || flags&unix.O_ACCMODE == unix.O_WRONLY {
+		yoshinonerror.Error(i18n.T(i18n.MsgCannotOpenInputFD))
+	}
+	dup, err := unix.Dup(fd)
+	if err != nil {
+		yoshinonerror.Error(i18n.T(i18n.MsgCannotOpenInputFD))
+	}
+	file := os.NewFile(uintptr(dup), "input-fd")
+	if file == nil {
+		_ = unix.Close(dup)
+		yoshinonerror.Error(i18n.T(i18n.MsgCannotOpenInputFD))
+	}
+	return file, func() { _ = file.Close() }
+}
+
 func runGauge(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	_, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := gauge.Gauge_config{
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
@@ -74,8 +103,11 @@ func runGauge(inv Invocation) Outcome {
 func runPasswordbox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := passwordbox.Passwordbox_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -99,8 +131,11 @@ func runPasswordbox(inv Invocation) Outcome {
 func runInputbox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := inputbox.Inputbox_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -127,8 +162,11 @@ func runInputbox(inv Invocation) Outcome {
 func runMenu(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := menu.Menu_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -197,8 +235,11 @@ func runMenu(inv Invocation) Outcome {
 func runRadiolist(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := radiolist.Radiolist_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -276,8 +317,11 @@ func runRadiolist(inv Invocation) Outcome {
 func runChecklist(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := checklist.Checklist_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -359,8 +403,11 @@ func runChecklist(inv Invocation) Outcome {
 func runMsgbox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := msgbox.Msgbox_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, ExtraButton: common.ExtraButton,
@@ -378,6 +425,8 @@ func runMsgbox(inv Invocation) Outcome {
 func runInfobox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	_, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := msgbox.Msgbox_config{
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
@@ -396,8 +445,11 @@ func runInfobox(inv Invocation) Outcome {
 func runTextbox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := textbox.Textbox_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, Timeout: common.Timeout,
@@ -417,8 +469,11 @@ func runTextbox(inv Invocation) Outcome {
 func runForm(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := form.Form_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -490,8 +545,11 @@ func runDselect(inv Invocation) Outcome {
 func runFileSelect(inv Invocation, dselect bool) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := fselect.Fselect_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -514,8 +572,11 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 func runCalendar(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := calendar.Calendar_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -547,8 +608,11 @@ func runCalendar(inv Invocation) Outcome {
 func runTimebox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := timebox.Timebox_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -581,8 +645,11 @@ func runTimebox(inv Invocation) Outcome {
 func runPause(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := pause.Pause_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -601,6 +668,8 @@ func runPause(inv Invocation) Outcome {
 func runProgressbox(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	_, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 2)
 	m := progressbox.Progressbox_config{
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
@@ -624,8 +693,11 @@ func runProgressbox(inv Invocation) Outcome {
 func runYesno(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
+	input, closeInput := boxInput(common)
+	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := yesno.Yesno_config{
+		Input:   input,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		YesLabel: common.YesLabel, NoLabel: common.NoLabel,

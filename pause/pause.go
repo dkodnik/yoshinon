@@ -33,6 +33,7 @@ type Pause_config struct {
 	NoCancel      bool
 	DefaultNo     bool
 	DefaultButton string
+	Input         *os.File
 }
 
 var (
@@ -215,7 +216,7 @@ func RunPause(m Pause_config) int {
 	} else if default_no && !no_cancel {
 		initial.button = 1
 	}
-	p := NewProgram(initial)
+	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)

@@ -58,6 +58,10 @@ type Options struct {
 	DateFormat string
 	TimeFormat string
 
+	// Input options.
+	InputFD    int // keyboard input file descriptor; 0 means stdin
+	InputFDSet bool
+
 	// Result formatting options.
 	OutputFD        int // file descriptor, defaults to stdout (1)
 	SeparateOutput  bool
@@ -364,6 +368,18 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 	case "--stdout":
 		opts.OutputFD = 1
 		return i + 1, true, nil
+	case "--input-fd":
+		value, next, err := optionValue(args, i, "--input-fd")
+		if err != nil {
+			return i, true, err
+		}
+		n, err := nonNegativeInt("--input-fd", value)
+		if err != nil {
+			return i, true, err
+		}
+		opts.InputFD = n
+		opts.InputFDSet = true
+		return next + 1, true, nil
 	case "--output-fd":
 		value, next, err := optionValue(args, i, "--output-fd")
 		if err != nil {

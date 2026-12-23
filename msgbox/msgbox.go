@@ -75,6 +75,7 @@ type Msgbox_config struct {
 	DefaultNo     bool
 	DefaultButton string
 	Timeout       int
+	Input         *os.File
 }
 
 type model struct {
@@ -214,7 +215,7 @@ func RunMsgbox(m Msgbox_config) int {
 		os.Exit(1)
 	}
 	start := initialStatus()
-	p := NewProgram(model{status: start})
+	p := NewProgram(model{status: start}, m.Input)
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {

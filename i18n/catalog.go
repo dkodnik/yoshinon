@@ -30,35 +30,36 @@ package i18n
 // Message IDs for the strings built into yoshinon itself.  English is the
 // source language, so it has no catalog and T() returns the ID unchanged.
 const (
-	MsgOK            = "OK"
-	MsgCancel        = "Cancel"
-	MsgYes           = "Yes"
-	MsgNo            = "No"
-	MsgExtra         = "Extra"
-	MsgHelp          = "Help"
-	MsgBoxOptions    = "Box options:"
-	MsgOptions       = "Options:"
-	MsgListThemes    = "print available themes"
-	MsgPrintHelp     = "print this message"
-	MsgPrintVer      = "print version information"
-	MsgListLangs     = "list available languages"
-	MsgInvalidNum    = "Invalid number: %s"
-	MsgMissingArgs   = "Missing arguments!"
-	MsgMissingArg    = "Missing arguments"
-	MsgMissingVal    = "Missing value for %s"
-	MsgMenuBroken    = "Incomplete menu item!"
-	MsgListBroken    = "Incomplete list item!"
-	MsgFormBroken    = "Incomplete form item!"
-	MsgWindowSmall   = "window is too small!"
-	MsgNoStdin       = "Cannot read stdin!"
-	MsgNoPipe        = "not running with a pipe!"
-	MsgNotNumber     = "Not a number!"
-	MsgUnknownArg    = "Unknown argument: %s"
-	MsgUnknownButton = "Button name \"%s\" unknown"
-	MsgReport        = "If you think something is wrong, please report at:"
-	MsgModernTUI     = "#Meet the modern TUI"
-	MsgMITLicense    = "Licensed under the MIT License"
-	MsgPoweredBy     = "Powered by Bubble Tea"
+	MsgOK                = "OK"
+	MsgCancel            = "Cancel"
+	MsgYes               = "Yes"
+	MsgNo                = "No"
+	MsgExtra             = "Extra"
+	MsgHelp              = "Help"
+	MsgBoxOptions        = "Box options:"
+	MsgOptions           = "Options:"
+	MsgListThemes        = "print available themes"
+	MsgPrintHelp         = "print this message"
+	MsgPrintVer          = "print version information"
+	MsgListLangs         = "list available languages"
+	MsgInvalidNum        = "Invalid number: %s"
+	MsgMissingArgs       = "Missing arguments!"
+	MsgMissingArg        = "Missing arguments"
+	MsgMissingVal        = "Missing value for %s"
+	MsgMenuBroken        = "Incomplete menu item!"
+	MsgListBroken        = "Incomplete list item!"
+	MsgFormBroken        = "Incomplete form item!"
+	MsgWindowSmall       = "window is too small!"
+	MsgNoStdin           = "Cannot read stdin!"
+	MsgNoPipe            = "not running with a pipe!"
+	MsgCannotOpenInputFD = "Cannot open input-fd"
+	MsgNotNumber         = "Not a number!"
+	MsgUnknownArg        = "Unknown argument: %s"
+	MsgUnknownButton     = "Button name \"%s\" unknown"
+	MsgReport            = "If you think something is wrong, please report at:"
+	MsgModernTUI         = "#Meet the modern TUI"
+	MsgMITLicense        = "Licensed under the MIT License"
+	MsgPoweredBy         = "Powered by Bubble Tea"
 
 	MsgHelpBgcolor         = "background color"
 	MsgHelpBoxcolor        = "box and border color"
@@ -98,6 +99,7 @@ const (
 	MsgHelpQuoted          = "quote all string results as needed"
 	MsgHelpSingleQuoted    = "use single quotes for quoted results"
 	MsgHelpOutputFD        = "write the result to file descriptor N"
+	MsgHelpInputFD         = "read keyboard input from file descriptor N"
 	MsgHelpStdout          = "write the result to stdout"
 	MsgCannotReadFile      = "Cannot read file: %s"
 	MsgHelpDateFormat      = "strftime format for the calendar result"
@@ -130,7 +132,7 @@ var CoreKeys = []string{
 	MsgOK, MsgCancel, MsgYes, MsgNo, MsgExtra, MsgHelp, MsgBoxOptions, MsgOptions, MsgListThemes,
 	MsgPrintHelp, MsgPrintVer, MsgListLangs, MsgInvalidNum, MsgMissingArgs,
 	MsgMissingArg, MsgMissingVal, MsgMenuBroken, MsgListBroken, MsgFormBroken, MsgWindowSmall,
-	MsgNoStdin, MsgNoPipe, MsgNotNumber, MsgUnknownArg, MsgUnknownButton, MsgReport, MsgModernTUI,
+	MsgNoStdin, MsgNoPipe, MsgCannotOpenInputFD, MsgNotNumber, MsgUnknownArg, MsgUnknownButton, MsgReport, MsgModernTUI,
 	MsgMITLicense, MsgPoweredBy, MsgHelpBgcolor, MsgHelpBoxcolor,
 	MsgHelpCursorcolor, MsgHelpBorder, MsgHelpTitle, MsgHelpTheme,
 	MsgHelpLang, MsgHelpDefaultNo, MsgHelpDefaultButton, MsgHelpNoCancel, MsgHelpNoOK, MsgHelpOkLabel,
@@ -145,7 +147,7 @@ var CoreKeys = []string{
 	MsgHelpTabLen,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
-	MsgHelpStdout, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
+	MsgHelpStdout, MsgHelpInputFD, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
 	MsgDaySun, MsgDayMon, MsgDayTue, MsgDayWed, MsgDayThu, MsgDayFri, MsgDaySat,
 	MsgMonthJan, MsgMonthFeb, MsgMonthMar, MsgMonthApr, MsgMonthMay, MsgMonthJun,
 	MsgMonthJul, MsgMonthAug, MsgMonthSep, MsgMonthOct, MsgMonthNov, MsgMonthDec,
@@ -173,6 +175,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "Окно слишком маленькое!",
 		MsgNoStdin:             "Не удалось прочитать stdin!",
 		MsgNoPipe:              "Запуск без канала (pipe)!",
+		MsgCannotOpenInputFD:   "Не удалось открыть input-fd",
 		MsgNotNumber:           "Это не число!",
 		MsgUnknownArg:          "Неизвестный аргумент: %s",
 		MsgUnknownButton:       "Неизвестная кнопка: \"%s\"",
@@ -222,6 +225,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "при необходимости заключать результаты в кавычки",
 		MsgHelpSingleQuoted:    "использовать одинарные кавычки для результатов",
 		MsgHelpOutputFD:        "записать результат в файловый дескриптор N",
+		MsgHelpInputFD:         "читать ввод с клавиатуры из файлового дескриптора N",
 		MsgHelpStdout:          "записать результат в stdout",
 		MsgCannotReadFile:      "Не удалось прочитать файл: %s",
 		MsgHelpDateFormat:      "формат strftime для результата календаря",
@@ -265,6 +269,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "Fenster ist zu klein!",
 		MsgNoStdin:             "stdin kann nicht gelesen werden!",
 		MsgNoPipe:              "Läuft nicht über eine Pipe!",
+		MsgCannotOpenInputFD:   "input-fd kann nicht geöffnet werden",
 		MsgNotNumber:           "Keine Zahl!",
 		MsgUnknownArg:          "Unbekanntes Argument: %s",
 		MsgUnknownButton:       "Unbekannter Schaltflächenname: „%s“",
@@ -314,6 +319,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "alle Zeichenketten-Ergebnisse bei Bedarf in Anführungszeichen setzen",
 		MsgHelpSingleQuoted:    "einfache Anführungszeichen für Ergebnisse verwenden",
 		MsgHelpOutputFD:        "Ergebnis in Dateideskriptor N schreiben",
+		MsgHelpInputFD:         "Tastatureingabe von Dateideskriptor N lesen",
 		MsgHelpStdout:          "Ergebnis nach stdout schreiben",
 		MsgCannotReadFile:      "Datei kann nicht gelesen werden: %s",
 		MsgHelpDateFormat:      "strftime-Format für das Kalenderergebnis",
@@ -357,6 +363,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "Finestra troppo piccola!",
 		MsgNoStdin:             "Impossibile leggere stdin!",
 		MsgNoPipe:              "Non è in esecuzione tramite pipe!",
+		MsgCannotOpenInputFD:   "Impossibile aprire input-fd",
 		MsgNotNumber:           "Non è un numero!",
 		MsgUnknownArg:          "Argomento sconosciuto: %s",
 		MsgUnknownButton:       "Nome del pulsante sconosciuto: \"%s\"",
@@ -406,6 +413,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "racchiudi tra virgolette i risultati quando necessario",
 		MsgHelpSingleQuoted:    "usa virgolette singole per i risultati",
 		MsgHelpOutputFD:        "scrivi il risultato sul descrittore di file N",
+		MsgHelpInputFD:         "leggi l'input da tastiera dal descrittore di file N",
 		MsgHelpStdout:          "scrivi il risultato su stdout",
 		MsgCannotReadFile:      "Impossibile leggere il file: %s",
 		MsgHelpDateFormat:      "formato strftime per il risultato del calendario",
@@ -449,6 +457,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "¡La ventana es demasiado pequeña!",
 		MsgNoStdin:             "¡No se puede leer stdin!",
 		MsgNoPipe:              "¡No se está ejecutando con una tubería!",
+		MsgCannotOpenInputFD:   "No se puede abrir input-fd",
 		MsgNotNumber:           "¡No es un número!",
 		MsgUnknownArg:          "Argumento desconocido: %s",
 		MsgUnknownButton:       "Nombre de botón desconocido: \"%s\"",
@@ -498,6 +507,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "entrecomillar los resultados de texto cuando sea necesario",
 		MsgHelpSingleQuoted:    "usar comillas simples para los resultados",
 		MsgHelpOutputFD:        "escribir el resultado en el descriptor de archivo N",
+		MsgHelpInputFD:         "leer la entrada del teclado desde el descriptor de archivo N",
 		MsgHelpStdout:          "escribir el resultado en stdout",
 		MsgCannotReadFile:      "No se puede leer el archivo: %s",
 		MsgHelpDateFormat:      "formato strftime para el resultado del calendario",
@@ -541,6 +551,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "Fenêtre trop petite !",
 		MsgNoStdin:             "Impossible de lire stdin !",
 		MsgNoPipe:              "N'est pas exécuté via un tube !",
+		MsgCannotOpenInputFD:   "Impossible d'ouvrir input-fd",
 		MsgNotNumber:           "Ce n'est pas un nombre !",
 		MsgUnknownArg:          "Argument inconnu : %s",
 		MsgUnknownButton:       "Nom de bouton inconnu : %s",
@@ -590,6 +601,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "mettre entre guillemets les résultats textuels si nécessaire",
 		MsgHelpSingleQuoted:    "utiliser des guillemets simples pour les résultats",
 		MsgHelpOutputFD:        "écrire le résultat dans le descripteur de fichier N",
+		MsgHelpInputFD:         "lire la saisie clavier depuis le descripteur de fichier N",
 		MsgHelpStdout:          "écrire le résultat sur stdout",
 		MsgCannotReadFile:      "Impossible de lire le fichier : %s",
 		MsgHelpDateFormat:      "format strftime pour le résultat du calendrier",
@@ -633,6 +645,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "ウィンドウが小さすぎます！",
 		MsgNoStdin:             "標準入力を読み取れません！",
 		MsgNoPipe:              "パイプ経由で実行されていません！",
+		MsgCannotOpenInputFD:   "input-fd を開けません",
 		MsgNotNumber:           "数値ではありません！",
 		MsgUnknownArg:          "不明な引数: %s",
 		MsgUnknownButton:       "不明なボタン名: %s",
@@ -682,6 +695,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "必要に応じて文字列結果を引用符で囲む",
 		MsgHelpSingleQuoted:    "結果に単一引用符を使う",
 		MsgHelpOutputFD:        "結果をファイル記述子 N に書き込む",
+		MsgHelpInputFD:         "ファイル記述子 N からキーボード入力を受け取る",
 		MsgHelpStdout:          "結果を stdout に書き込む",
 		MsgCannotReadFile:      "ファイルを読み込めません: %s",
 		MsgHelpDateFormat:      "カレンダー結果の strftime 形式",
@@ -725,6 +739,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "窗口太小！",
 		MsgNoStdin:             "无法读取标准输入！",
 		MsgNoPipe:              "未通过管道运行！",
+		MsgCannotOpenInputFD:   "无法打开 input-fd",
 		MsgNotNumber:           "不是数字！",
 		MsgUnknownArg:          "未知参数：%s",
 		MsgUnknownButton:       "未知按钮名：%s",
@@ -774,6 +789,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "必要时为字符串结果加引号",
 		MsgHelpSingleQuoted:    "对结果使用单引号",
 		MsgHelpOutputFD:        "将结果写入文件描述符 N",
+		MsgHelpInputFD:         "从文件描述符 N 读取键盘输入",
 		MsgHelpStdout:          "将结果写入标准输出",
 		MsgCannotReadFile:      "无法读取文件：%s",
 		MsgHelpDateFormat:      "日历结果的 strftime 格式",
@@ -817,6 +833,7 @@ var catalogs = map[string]map[string]string{
 		MsgWindowSmall:         "視窗太小！",
 		MsgNoStdin:             "無法讀取標準輸入！",
 		MsgNoPipe:              "未透過管道執行！",
+		MsgCannotOpenInputFD:   "無法開啟 input-fd",
 		MsgNotNumber:           "不是數字！",
 		MsgUnknownArg:          "未知參數：%s",
 		MsgUnknownButton:       "未知按鈕名稱：%s",
@@ -866,6 +883,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpQuoted:          "必要時為字串結果加上引號",
 		MsgHelpSingleQuoted:    "對結果使用單引號",
 		MsgHelpOutputFD:        "將結果寫入檔案描述元 N",
+		MsgHelpInputFD:         "從檔案描述元 N 讀取鍵盤輸入",
 		MsgHelpStdout:          "將結果寫入標準輸出",
 		MsgCannotReadFile:      "無法讀取檔案：%s",
 		MsgHelpDateFormat:      "日曆結果的 strftime 格式",
