@@ -70,7 +70,8 @@ func runPasswordbox(inv Invocation) Outcome {
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		MaxInput: common.MaxInput, Timeout: common.Timeout,
+		DefaultButton: common.DefaultButton,
+		MaxInput:      common.MaxInput, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -94,8 +95,8 @@ func runInputbox(inv Invocation) Outcome {
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, NoOK: common.NoOK,
-		DefaultNo: common.DefaultNo,
-		MaxInput:  common.MaxInput, Timeout: common.Timeout,
+		DefaultNo: common.DefaultNo, DefaultButton: common.DefaultButton,
+		MaxInput: common.MaxInput, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -123,7 +124,8 @@ func runMenu(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		DefaultButton: common.DefaultButton,
+		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		Timeout: common.Timeout,
 	}
@@ -179,7 +181,8 @@ func runRadiolist(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		DefaultButton: common.DefaultButton,
+		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		Timeout: common.Timeout,
 	}
@@ -243,7 +246,8 @@ func runChecklist(inv Invocation) Outcome {
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		DefaultItem: common.DefaultItem, ItemHelp: common.ItemHelp,
+		DefaultButton: common.DefaultButton,
+		DefaultItem:   common.DefaultItem, ItemHelp: common.ItemHelp,
 		HelpTags: common.HelpTags, NoOK: common.NoOK,
 		Timeout: common.Timeout,
 	}
@@ -308,7 +312,8 @@ func runMsgbox(inv Invocation) Outcome {
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, ExtraButton: common.ExtraButton,
-		ExtraLabel: common.ExtraLabel, Timeout: common.Timeout,
+		ExtraLabel: common.ExtraLabel, DefaultNo: common.DefaultNo,
+		DefaultButton: common.DefaultButton, Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -368,7 +373,8 @@ func runForm(inv Invocation) Outcome {
 		HelpButton: common.HelpButton, HelpLabel: common.HelpLabel,
 		ItemHelp: common.ItemHelp, HelpTags: common.HelpTags,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		Timeout: common.Timeout,
+		DefaultButton: common.DefaultButton,
+		Timeout:       common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -436,7 +442,8 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		Timeout: common.Timeout, Dselect: dselect,
+		DefaultButton: common.DefaultButton,
+		Timeout:       common.Timeout, Dselect: dselect,
 	}
 	m.Path = rest[0]
 	m.Height = ToInt(rest[1])
@@ -458,7 +465,8 @@ func runCalendar(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		Timeout: common.Timeout, DateFormat: common.DateFormat,
+		DefaultButton: common.DefaultButton,
+		Timeout:       common.Timeout, DateFormat: common.DateFormat,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -490,7 +498,8 @@ func runTimebox(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
-		Timeout: common.Timeout, TimeFormat: common.TimeFormat,
+		DefaultButton: common.DefaultButton,
+		Timeout:       common.Timeout, TimeFormat: common.TimeFormat,
 		Hour: -1, Minute: -1, Second: -1,
 	}
 	m.Message = rest[0]
@@ -523,6 +532,7 @@ func runPause(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,
+		DefaultButton: common.DefaultButton,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
@@ -564,7 +574,8 @@ func runYesno(inv Invocation) Outcome {
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		YesLabel: common.YesLabel, NoLabel: common.NoLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
-		DefaultNo: common.DefaultNo, Timeout: common.Timeout,
+		DefaultNo: common.DefaultNo, DefaultButton: common.DefaultButton,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])

@@ -22,6 +22,7 @@ func setGlobals() {
 	cancel_label = ""
 	no_cancel = false
 	default_no = false
+	default_button = ""
 	date_format = ""
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
@@ -130,5 +131,30 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestDefaultFocusState(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"ok", func() { default_button = "ok" }, 3},
+		{"yes", func() { default_button = "yes" }, 3},
+		{"no", func() { default_button = "no" }, 4},
+		{"cancel", func() { default_button = "cancel" }, 4},
+		{"extra without button", func() { default_button = "extra" }, 3},
+		{"help without button", func() { default_button = "help" }, 3},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 3},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := defaultFocusState(); got != test.want {
+				t.Errorf("defaultFocusState = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

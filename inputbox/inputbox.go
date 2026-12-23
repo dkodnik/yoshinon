@@ -37,6 +37,7 @@ import (
 	"syscall"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 
 	"charm.land/bubbles/v2/textinput"
@@ -45,47 +46,49 @@ import (
 )
 
 var (
-	_init        string
-	width        int
-	height       int
-	listheight   int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	extra_label  string
-	no_cancel    bool
-	no_ok        bool
-	extra_button bool
-	default_no   bool
-	max_input    int
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	_init          string
+	width          int
+	height         int
+	listheight     int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	extra_label    string
+	no_cancel      bool
+	no_ok          bool
+	extra_button   bool
+	default_no     bool
+	default_button string
+	max_input      int
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Inputbox_config struct {
-	Init        string
-	Width       int
-	Height      int
-	Listheight  int
-	Message     string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	ExtraButton bool
-	ExtraLabel  string
-	NoCancel    bool
-	NoOK        bool
-	DefaultNo   bool
-	MaxInput    int
-	Timeout     int
+	Init          string
+	Width         int
+	Height        int
+	Listheight    int
+	Message       string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	ExtraButton   bool
+	ExtraLabel    string
+	NoCancel      bool
+	NoOK          bool
+	DefaultNo     bool
+	DefaultButton string
+	MaxInput      int
+	Timeout       int
 }
 type model struct {
 	textInput textinput.Model
@@ -190,7 +193,19 @@ func initialModel() model {
 		ti.SetValue(_init)
 	}
 	start := 1
-	if default_no {
+	if default_button != "" {
+		buttons := make([]buttoncode.Button, 0, 3)
+		if okShown() {
+			buttons = append(buttons, buttoncode.Button{Code: buttoncode.OK, Index: 2})
+		}
+		if extra_button {
+			buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: extraFocusState()})
+		}
+		if !no_cancel {
+			buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: cancelFocusState()})
+		}
+		start = buttoncode.Resolve(default_button, buttons, 2)
+	} else if default_no {
 		if no_cancel {
 			start = 2
 		} else {
@@ -327,6 +342,7 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	no_cancel = m.NoCancel
 	no_ok = m.NoOK
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	max_input = m.MaxInput
 	timeout_secs = m.Timeout
 	// Check window size.

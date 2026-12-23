@@ -16,26 +16,28 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 )
 
 type Fselect_config struct {
-	Path        string
-	Height      int
-	Width       int
-	Title       string
-	Dselect     bool
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	ExtraButton bool
-	ExtraLabel  string
-	NoCancel    bool
-	DefaultNo   bool
-	Timeout     int
+	Path          string
+	Height        int
+	Width         int
+	Title         string
+	Dselect       bool
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	ExtraButton   bool
+	ExtraLabel    string
+	NoCancel      bool
+	DefaultNo     bool
+	DefaultButton string
+	Timeout       int
 }
 
 type entry struct {
@@ -44,21 +46,22 @@ type entry struct {
 }
 
 var (
-	width        int
-	height       int
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	extra_label  string
-	no_cancel    bool
-	extra_button bool
-	default_no   bool
-	timeout_secs int
-	dselect_mode bool
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	extra_label    string
+	no_cancel      bool
+	extra_button   bool
+	default_no     bool
+	default_button string
+	timeout_secs   int
+	dselect_mode   bool
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type model struct {
@@ -125,6 +128,17 @@ func listRows() int {
 	return rows
 }
 
+func defaultFocusState() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 2}}
+	if extra_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: 3})
+	}
+	if !no_cancel {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: cancelFocusState()})
+	}
+	return buttoncode.Resolve(default_button, buttons, 2)
+}
+
 func initialModel(path string) model {
 	ti := textinput.New()
 	ti.Prompt = ""
@@ -136,7 +150,10 @@ func initialModel(path string) model {
 	dir := currentDirFor(path)
 	entries := readEntries(dir, dselect_mode)
 	focus := 0
-	if default_no && !no_cancel {
+	if default_button != "" {
+		focus = defaultFocusState()
+		ti.Blur()
+	} else if default_no && !no_cancel {
 		focus = cancelFocusState()
 		ti.Blur()
 	}
@@ -481,6 +498,7 @@ func RunFselect(m Fselect_config) (string, int) {
 	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {

@@ -14,45 +14,48 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	"yoshinon/internal/strftime"
 	. "yoshinon/ui"
 )
 
 type Calendar_config struct {
-	Message     string
-	Height      int
-	Width       int
-	Day         int
-	Month       int
-	Year        int
-	DateFormat  string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	NoCancel    bool
-	DefaultNo   bool
-	Timeout     int
+	Message       string
+	Height        int
+	Width         int
+	Day           int
+	Month         int
+	Year          int
+	DateFormat    string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	NoCancel      bool
+	DefaultNo     bool
+	DefaultButton string
+	Timeout       int
 }
 
 var (
-	width        int
-	height       int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	no_cancel    bool
-	default_no   bool
-	date_format  string
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	no_cancel      bool
+	default_no     bool
+	default_button string
+	date_format    string
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type model struct {
@@ -96,6 +99,14 @@ func (m *model) adjust(delta int) {
 	case 2:
 		m.date = dateWithClamp(m.date.Year()+delta, m.date.Month(), m.date.Day())
 	}
+}
+
+func defaultFocusState() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 3}}
+	if !no_cancel {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 4})
+	}
+	return buttoncode.Resolve(default_button, buttons, 3)
 }
 
 func (m model) Init() tea.Cmd {
@@ -344,6 +355,7 @@ func RunCalendar(m Calendar_config) (string, int) {
 	cancel_label = m.CancelLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -358,7 +370,9 @@ func RunCalendar(m Calendar_config) (string, int) {
 		os.Exit(1)
 	}
 	initial := model{date: time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local)}
-	if default_no && !no_cancel {
+	if default_button != "" {
+		initial.focus = defaultFocusState()
+	} else if default_no && !no_cancel {
 		initial.focus = 4
 	}
 	p := NewProgram(initial)

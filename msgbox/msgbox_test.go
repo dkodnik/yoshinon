@@ -20,6 +20,8 @@ func setGlobals() {
 	ok_label = ""
 	extra_label = ""
 	extra_button = false
+	default_no = false
+	default_button = ""
 	timeout_secs = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -203,5 +205,32 @@ func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
 	})
 	if strings.Contains(out, "<More>") {
 		t.Errorf("extra label rendered without --extra-button")
+	}
+}
+
+func TestDefaultButtonStatus(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"default", func() {}, 0},
+		{"defaultno", func() { default_no = true }, 0},
+		{"ok", func() { default_button = "ok" }, 0},
+		{"yes", func() { default_button = "yes" }, 0},
+		{"cancel without button", func() { default_button = "cancel" }, 0},
+		{"no without button", func() { default_button = "no" }, 0},
+		{"extra without button", func() { default_button = "extra" }, 0},
+		{"extra with button", func() { default_button = "extra"; extra_button = true }, 1},
+		{"help without button", func() { default_button = "help" }, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := initialStatus(); got != test.want {
+				t.Errorf("initialStatus = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

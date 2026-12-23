@@ -36,6 +36,7 @@ import (
 	"syscall"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,36 +44,39 @@ import (
 )
 
 var (
-	width        int
-	height       int
-	message      string
-	title        string
-	border       string
-	yes_label    string
-	no_label     string
-	extra_label  string
-	extra_button bool
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	message        string
+	title          string
+	border         string
+	yes_label      string
+	no_label       string
+	extra_label    string
+	extra_button   bool
+	default_no     bool
+	default_button string
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Yesno_config struct {
-	Width       int
-	Height      int
-	Message     string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	YesLabel    string
-	NoLabel     string
-	ExtraButton bool
-	ExtraLabel  string
-	DefaultNo   bool
-	Timeout     int
+	Width         int
+	Height        int
+	Message       string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	YesLabel      string
+	NoLabel       string
+	ExtraButton   bool
+	ExtraLabel    string
+	DefaultNo     bool
+	DefaultButton string
+	Timeout       int
 }
 
 type model struct {
@@ -172,6 +176,25 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
+func initialStatus() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
+	if extra_button {
+		buttons = append(buttons,
+			buttoncode.Button{Code: buttoncode.Extra, Index: 1},
+			buttoncode.Button{Code: buttoncode.Cancel, Index: 2},
+		)
+	} else {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 1})
+	}
+	if default_button != "" {
+		return buttoncode.Resolve(default_button, buttons, 0)
+	}
+	if default_no {
+		return buttonCount() - 1
+	}
+	return 0
+}
+
 func Yesno(m Yesno_config) int {
 	height = m.Height
 	width = m.Width
@@ -194,6 +217,8 @@ func Yesno(m Yesno_config) int {
 	no_label = m.NoLabel
 	extra_button = m.ExtraButton
 	extra_label = m.ExtraLabel
+	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -208,10 +233,7 @@ func Yesno(m Yesno_config) int {
 		Error(i18n.T(i18n.MsgWindowSmall))
 		os.Exit(1)
 	}
-	start := 0
-	if m.DefaultNo {
-		start = buttonCount() - 1
-	}
+	start := initialStatus()
 	p := NewProgram(model{status: start})
 	r, _ := p.Run()
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")

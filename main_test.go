@@ -149,6 +149,7 @@ func TestMissingArgumentsExit(t *testing.T) {
 		{"theme value", []string{"--theme"}},
 		{"date format value", []string{"--calendar", "--date-format"}},
 		{"time format value", []string{"--timebox", "--time-format"}},
+		{"default button value", []string{"--msgbox", "--default-button"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1571,6 +1572,148 @@ func TestStage39Nook(t *testing.T) {
 	})
 }
 
+func TestStage310DefaultButton(t *testing.T) {
+	dir := t.TempDir()
+	selected := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(selected, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("cancel preselects cancel in every widget", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+		}{
+			{"yesno", []string{"--default-button", "no", "--yesno", "Q", "8", "40"}},
+			{"inputbox", []string{"--default-button", "CANCEL", "--inputbox", "Value", "8", "40", "seed"}},
+			{"passwordbox", []string{"--default-button", "cancel", "--passwordbox", "Secret", "8", "40"}},
+			{"menu", []string{"--default-button", "no", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}},
+			{"checklist", []string{"--default-button", "cancel", "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}},
+			{"radiolist", []string{"--default-button", "no", "--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}},
+			{"form", []string{"--default-button", "cancel", "--form", "Profile", "12", "50", "2", "Name:", "1", "1", "Alice", "1", "10", "5", "5"}},
+			{"fselect", []string{"--default-button", "cancel", "--fselect", selected, "12", "50"}},
+			{"calendar", []string{"--default-button", "no", "--calendar", "Pick date", "12", "50", "15", "6", "2026"}},
+			{"timebox", []string{"--default-button", "cancel", "--timebox", "Pick time", "12", "50", "12", "34", "56"}},
+			{"pause", []string{"--default-button", "cancel", "--pause", "Wait", "8", "40", "5"}},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != 1 {
+					t.Fatalf("exit = %d, want 1\n%s", got, ttyOut)
+				}
+				if stdout != "" {
+					t.Errorf("stdout = %q, want empty", stdout)
+				}
+			})
+		}
+	})
+
+	t.Run("affirmative extra and help buttons", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			args   []string
+			code   int
+			stdout string
+		}{
+			{"yesno yes", []string{"--default-button", "YES", "--yesno", "Q", "8", "40"}, 0, ""},
+			{"yesno extra", []string{"--default-button", "extra", "--extra-button", "--yesno", "Q", "8", "40"}, 3, ""},
+			{"yesno missing extra falls back to yes", []string{"--default-button", "extra", "--yesno", "Q", "8", "40"}, 0, ""},
+			{"msgbox extra", []string{"--default-button", "extra", "--extra-button", "--msgbox", "Hi", "8", "40"}, 3, ""},
+			{"msgbox cancel falls back to ok", []string{"--default-button", "cancel", "--msgbox", "Hi", "8", "40"}, 0, ""},
+			{"inputbox ok", []string{"--default-button", "yes", "--inputbox", "Value", "8", "40", "seed"}, 0, "seed"},
+			{"inputbox extra", []string{"--default-button", "extra", "--extra-button", "--inputbox", "Value", "8", "40", "seed"}, 3, "seed"},
+			{"passwordbox extra", []string{"--default-button", "extra", "--extra-button", "--passwordbox", "Secret", "8", "40"}, 3, ""},
+			{"menu ok", []string{"--default-button", "ok", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 0, "a"},
+			{"menu extra", []string{"--default-button", "extra", "--extra-button", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 3, "a"},
+			{"menu missing extra falls back to ok", []string{"--default-button", "extra", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 0, "a"},
+			{"menu help", []string{"--default-button", "help", "--help-button", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 2, "HELP a"},
+			{"menu missing help falls back to ok", []string{"--default-button", "help", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 0, "a"},
+			{"checklist extra", []string{"--default-button", "extra", "--extra-button", "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}, 3, "a"},
+			{"checklist help", []string{"--default-button", "help", "--help-button", "--checklist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}, 2, "HELP a"},
+			{"radiolist extra", []string{"--default-button", "extra", "--extra-button", "--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}, 3, "a"},
+			{"radiolist help", []string{"--default-button", "help", "--help-button", "--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "ON", "b", "Bravo", "OFF"}, 2, "HELP a"},
+			{"form extra", []string{"--default-button", "extra", "--extra-button", "--form", "Profile", "12", "50", "2", "Name:", "1", "1", "Alice", "1", "10", "5", "5"}, 3, "Alice\n"},
+			{"form help", []string{"--default-button", "help", "--help-button", "--form", "Profile", "12", "50", "2", "Name:", "1", "1", "Alice", "1", "10", "5", "5"}, 2, "HELP Name:"},
+			{"fselect ok", []string{"--default-button", "ok", "--fselect", selected, "12", "50"}, 0, selected},
+			{"fselect extra", []string{"--default-button", "extra", "--extra-button", "--fselect", selected, "12", "50"}, 3, selected},
+			{"calendar ok", []string{"--default-button", "ok", "--calendar", "Pick date", "12", "50", "15", "6", "2026"}, 0, "15/06/2026"},
+			{"timebox ok", []string{"--default-button", "yes", "--timebox", "Pick time", "12", "50", "12", "34", "56"}, 0, "12:34:56"},
+			{"pause ok", []string{"--default-button", "ok", "--pause", "Wait", "8", "40", "5"}, 0, ""},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != tc.code {
+					t.Fatalf("exit = %d, want %d\n%s", got, tc.code, ttyOut)
+				}
+				if stdout != tc.stdout {
+					t.Errorf("stdout = %q, want %q", stdout, tc.stdout)
+				}
+			})
+		}
+	})
+
+	t.Run("precedence with defaultno nook and no-cancel", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			args   []string
+			code   int
+			stdout string
+		}{
+			{"defaultno then default-button ok", []string{"--defaultno", "--default-button", "ok", "--yesno", "Q", "8", "40"}, 0, ""},
+			{"default-button ok then defaultno", []string{"--default-button", "ok", "--defaultno", "--yesno", "Q", "8", "40"}, 1, ""},
+			{"default-button cancel then defaultno", []string{"--default-button", "cancel", "--defaultno", "--yesno", "Q", "8", "40"}, 1, ""},
+			{"defaultno then default-button extra", []string{"--defaultno", "--default-button", "extra", "--extra-button", "--yesno", "Q", "8", "40"}, 3, ""},
+			{"no-cancel hides selected cancel and falls back to ok", []string{"--default-button", "cancel", "--no-cancel", "--inputbox", "Value", "8", "40", "seed"}, 0, "seed"},
+			{"nook hides selected ok and falls back to cancel", []string{"--nook", "--default-button", "ok", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 1, ""},
+			{"nook selects first visible extra", []string{"--nook", "--extra-button", "--default-button", "ok", "--menu", "Pick", "10", "50", "3", "a", "Alpha", "b", "Bravo"}, 3, "a"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(tc.args...)...), 24, 80, "\r")
+				if got := exitCode(t, err); got != tc.code {
+					t.Fatalf("exit = %d, want %d\n%s", got, tc.code, ttyOut)
+				}
+				if stdout != tc.stdout {
+					t.Errorf("stdout = %q, want %q", stdout, tc.stdout)
+				}
+			})
+		}
+	})
+
+	t.Run("unknown button name is a localized error", func(t *testing.T) {
+		args := boxFirst("--default-button", "bogus", "--msgbox", "Hi", "8", "40")
+		stdout, stderr, err := testutil.RunCommand(t, helperCommand(t, args...), "")
+		if got := exitCode(t, err); got != 1 {
+			t.Fatalf("exit = %d, want 1", got)
+		}
+		if stdout != "" {
+			t.Errorf("stdout = %q, want empty", stdout)
+		}
+		if !strings.Contains(stderr, `Button name "bogus" unknown`) {
+			t.Errorf("error output = %q, want unknown button message", stderr)
+		}
+
+		cmd := helperCommand(t, args...)
+		for i, env := range cmd.Env {
+			if strings.HasPrefix(env, "YOSHINON_LANG=") {
+				cmd.Env[i] = "YOSHINON_LANG=ru"
+			}
+		}
+		stdout, stderr, err = testutil.RunCommand(t, cmd, "")
+		if got := exitCode(t, err); got != 1 {
+			t.Fatalf("localized exit = %d, want 1", got)
+		}
+		if stdout != "" {
+			t.Errorf("localized stdout = %q, want empty", stdout)
+		}
+		if !strings.Contains(stderr, "Неизвестная кнопка") || !strings.Contains(stderr, "bogus") {
+			t.Errorf("localized error output = %q", stderr)
+		}
+	})
+}
+
 func TestExtraButtonLocalizedLabel(t *testing.T) {
 	cmd := helperCommand(t, "--extra-button", "--yesno", "Q", "8", "40")
 	for i, env := range cmd.Env {
@@ -1622,7 +1765,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		t.Fatalf("exit = %d, want 0", got)
 	}
 	for _, option := range []string{
-		"--defaultno", "--no-cancel", "--ok-label", "--cancel-label",
+		"--defaultno", "--default-button", "--no-cancel", "--ok-label", "--cancel-label",
 		"--yes-label", "--no-label", "--extra-button", "--extra-label",
 		"--default-item", "--max-input",
 		"--help-tags", "--help-status", "--nook",

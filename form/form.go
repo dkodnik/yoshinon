@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 )
 
@@ -36,49 +37,51 @@ type Item struct {
 type FormItem = Item
 
 type Form_config struct {
-	Message     string
-	Height      int
-	Width       int
-	FormHeight  int
-	Items       []Item
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	ExtraButton bool
-	ExtraLabel  string
-	HelpButton  bool
-	HelpLabel   string
-	ItemHelp    bool
-	HelpTags    bool
-	NoCancel    bool
-	DefaultNo   bool
-	Timeout     int
+	Message       string
+	Height        int
+	Width         int
+	FormHeight    int
+	Items         []Item
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	ExtraButton   bool
+	ExtraLabel    string
+	HelpButton    bool
+	HelpLabel     string
+	ItemHelp      bool
+	HelpTags      bool
+	NoCancel      bool
+	DefaultNo     bool
+	DefaultButton string
+	Timeout       int
 }
 
 var (
-	width        int
-	height       int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	extra_label  string
-	help_label   string
-	no_cancel    bool
-	extra_button bool
-	help_button  bool
-	item_help    bool
-	help_tags    bool
-	default_no   bool
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	extra_label    string
+	help_label     string
+	no_cancel      bool
+	extra_button   bool
+	help_button    bool
+	item_help      bool
+	help_tags      bool
+	default_no     bool
+	default_button string
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type model struct {
@@ -224,6 +227,20 @@ func (m model) isCancelFocus() bool {
 
 func (m model) isHelpFocus() bool {
 	return help_button && m.focus == m.helpIndex()
+}
+
+func (m model) defaultButtonFocus() int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: len(m.items)}}
+	if extra_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: m.extraIndex()})
+	}
+	if !no_cancel {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: m.cancelIndex()})
+	}
+	if help_button {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Help, Index: m.helpIndex()})
+	}
+	return buttoncode.Resolve(default_button, buttons, len(m.items))
 }
 
 // itemHelpText returns the help text displayed for the focused form item.
@@ -493,6 +510,7 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	help_tags = m.HelpTags
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
 	items := make([]Item, len(m.Items))
 	copy(items, m.Items)
@@ -509,7 +527,9 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 		os.Exit(1)
 	}
 	initial := initialModel(items)
-	if default_no && !no_cancel {
+	if default_button != "" {
+		initial.focusField(initial.defaultButtonFocus())
+	} else if default_no && !no_cancel {
 		initial.focusField(initial.cancelIndex())
 	}
 	p := NewProgram(initial)

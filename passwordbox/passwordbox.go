@@ -39,6 +39,7 @@ import (
 	"unicode/utf8"
 	. "yoshinon/error"
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
 	. "yoshinon/ui"
 
 	"charm.land/bubbles/v2/textinput"
@@ -47,43 +48,45 @@ import (
 )
 
 var (
-	width        int
-	height       int
-	listheight   int
-	message      string
-	title        string
-	border       string
-	ok_label     string
-	cancel_label string
-	extra_label  string
-	no_cancel    bool
-	extra_button bool
-	default_no   bool
-	max_input    int
-	timeout_secs int
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width          int
+	height         int
+	listheight     int
+	message        string
+	title          string
+	border         string
+	ok_label       string
+	cancel_label   string
+	extra_label    string
+	no_cancel      bool
+	extra_button   bool
+	default_no     bool
+	default_button string
+	max_input      int
+	timeout_secs   int
+	bgcolor        = "\033[1;48;2;100;149;237m"
+	cursorcolor    = "\033[1;48;2;152;245;225m"
+	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Passwordbox_config struct {
-	Width       int
-	Height      int
-	Listheight  int
-	Message     string
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	CancelLabel string
-	ExtraButton bool
-	ExtraLabel  string
-	NoCancel    bool
-	DefaultNo   bool
-	MaxInput    int
-	Timeout     int
+	Width         int
+	Height        int
+	Listheight    int
+	Message       string
+	Title         string
+	Bgcolor       string
+	Cursorcolor   string
+	Boxcolor      string
+	Border        string
+	OKLabel       string
+	CancelLabel   string
+	ExtraButton   bool
+	ExtraLabel    string
+	NoCancel      bool
+	DefaultNo     bool
+	DefaultButton string
+	MaxInput      int
+	Timeout       int
 }
 type model struct {
 	textInput textinput.Model
@@ -166,7 +169,16 @@ func initialModel() model {
 	ti.CharLimit = limit
 	ti.SetWidth(20)
 	start := 1
-	if default_no {
+	if default_button != "" {
+		buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 2}}
+		if extra_button {
+			buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: 3})
+		}
+		if !no_cancel {
+			buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: cancelFocusState()})
+		}
+		start = buttoncode.Resolve(default_button, buttons, 2)
+	} else if default_no {
 		if no_cancel {
 			start = 2
 		} else {
@@ -296,6 +308,7 @@ func RunPasswordbox(m Passwordbox_config) (string, int) {
 	extra_label = m.ExtraLabel
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
+	default_button = m.DefaultButton
 	max_input = m.MaxInput
 	timeout_secs = m.Timeout
 	// Check window size.

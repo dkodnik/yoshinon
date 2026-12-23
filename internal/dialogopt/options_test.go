@@ -4,6 +4,7 @@ package dialogopt
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -216,5 +217,72 @@ func TestParseInvalidNumbers(t *testing.T) {
 		if !errors.As(err, &invalid) {
 			t.Errorf("%v: error = %v, want InvalidValueError", args, err)
 		}
+	}
+}
+
+func TestParseDefaultButton(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		canonical string
+		defaultNo bool
+	}{
+		{"ok", []string{"--default-button", "ok"}, "ok", false},
+		{"yes", []string{"--default-button", "yes"}, "yes", false},
+		{"no", []string{"--default-button", "no"}, "no", true},
+		{"cancel", []string{"--default-button", "cancel"}, "cancel", true},
+		{"help", []string{"--default-button", "help"}, "help", false},
+		{"extra", []string{"--default-button", "extra"}, "extra", false},
+		{"case insensitive", []string{"--default-button", "CaNcEl"}, "cancel", true},
+		{"defaultno then ok", []string{"--defaultno", "--default-button", "ok"}, "ok", false},
+		{"defaultno then cancel", []string{"--defaultno", "--default-button", "cancel"}, "cancel", true},
+		{"defaultno then help", []string{"--defaultno", "--default-button", "help"}, "help", false},
+		{"ok then defaultno", []string{"--default-button", "ok", "--defaultno"}, "", true},
+		{"cancel then defaultno", []string{"--default-button", "cancel", "--defaultno"}, "", true},
+		{"last occurrence wins", []string{"--default-button", "ok", "--default-button", "no"}, "no", true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, rest, err := Parse(append(test.args, "Message"), Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.DefaultButton != test.canonical {
+				t.Errorf("DefaultButton = %q, want %q", got.DefaultButton, test.canonical)
+			}
+			if got.DefaultNo != test.defaultNo {
+				t.Errorf("DefaultNo = %v, want %v", got.DefaultNo, test.defaultNo)
+			}
+			if !reflect.DeepEqual(rest, []string{"Message"}) {
+				t.Errorf("rest = %#v", rest)
+			}
+		})
+	}
+}
+
+func TestParseUnknownDefaultButton(t *testing.T) {
+	for _, value := range []string{"", "unknown", "okay", "OK!"} {
+		_, _, err := Parse([]string{"--default-button", value, "Message"}, Options{})
+		var unknown *UnknownButtonError
+		if !errors.As(err, &unknown) {
+			t.Fatalf("%q: error = %v, want UnknownButtonError", value, err)
+		}
+		if unknown.Value != value {
+			t.Errorf("%q: Value = %q", value, unknown.Value)
+		}
+		if !strings.Contains(unknown.Error(), value) {
+			t.Errorf("%q: error message = %q", value, unknown.Error())
+		}
+	}
+}
+
+func TestParseDefaultButtonMissingValue(t *testing.T) {
+	_, _, err := Parse([]string{"--default-button"}, Options{})
+	var missing *MissingValueError
+	if !errors.As(err, &missing) {
+		t.Fatalf("error = %v, want MissingValueError", err)
+	}
+	if missing.Option != "--default-button" {
+		t.Errorf("option = %q, want --default-button", missing.Option)
 	}
 }

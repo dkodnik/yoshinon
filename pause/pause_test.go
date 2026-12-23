@@ -19,6 +19,7 @@ func setGlobals() {
 	cancel_label = ""
 	no_cancel = false
 	default_no = false
+	default_button = ""
 	seconds_orig = 5
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
@@ -84,5 +85,30 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q", want)
 		}
+	}
+}
+
+func TestDefaultButtonIndex(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func()
+		want  int
+	}{
+		{"ok", func() { default_button = "ok" }, 0},
+		{"yes", func() { default_button = "yes" }, 0},
+		{"no", func() { default_button = "no" }, 1},
+		{"cancel", func() { default_button = "cancel" }, 1},
+		{"extra without button", func() { default_button = "extra" }, 0},
+		{"help without button", func() { default_button = "help" }, 0},
+		{"cancel no-cancel", func() { default_button = "cancel"; no_cancel = true }, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setGlobals()
+			test.setup()
+			if got := defaultButtonIndex(); got != test.want {
+				t.Errorf("defaultButtonIndex = %d, want %d", got, test.want)
+			}
+		})
 	}
 }

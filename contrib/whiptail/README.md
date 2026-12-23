@@ -18,7 +18,7 @@ output conventions of the original tools.
   in the calling script does not break rendering.
 - `--output-fd N` and `--stdout` (forwarded natively while the wrapper routes
   legacy stdout/stderr conventions).
-- `--defaultno`, `--no-cancel` (`--nocancel`), custom button labels
+- `--defaultno`, `--default-button NAME`, `--no-cancel` (`--nocancel`), custom button labels
   (`--ok-label`, `--cancel-label`, `--yes-label`, `--no-label` and the
   `--ok-button`/`--cancel-button`/`--yes-button`/`--no-button` aliases),
   `--nook`/`--no-ok`, `--extra-button`/`--extra-label`,
@@ -123,7 +123,10 @@ For automated, non-interactive setup instructions aimed at AI agents, see
   (`--yesno`, `--msgbox`, `--menu`, `--checklist`, `--radiolist`,
   `--inputbox`, `--passwordbox`, `--form` and `--fselect`/`--dselect`).
   `--nook`/`--no-ok` hides the OK button in list and input boxes while Enter
-  still confirms.
+  still confirms. `--default-button NAME` preselects a button on open
+  (`ok`/`yes`, `no`/`cancel`, `help`, `extra`; case-insensitive), falling back
+  to the first visible button when the named button is missing or hidden; an
+  unknown name fails with exit code 1 and a localized error.
   `--help-button` is honored by `--menu`, `--checklist`, `--radiolist` and
   `--form`; it writes `HELP` followed by the focused item's tag (or form field
   label) and exits with code 2. With `--item-help`, list and form rows carry
