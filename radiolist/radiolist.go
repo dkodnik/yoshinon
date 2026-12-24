@@ -75,6 +75,7 @@ var (
 	default_item   string
 	visit_items    bool
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -113,6 +114,7 @@ type Radiolist_config struct {
 	NoTags          bool
 	Timeout         int
 	Input           *os.File
+	NoMouse         bool
 }
 type model struct {
 	// Current chosen choice.
@@ -124,6 +126,7 @@ type model struct {
 	// Set when Esc/Ctrl+C is pressed.
 	cancelled  bool
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 // okShown reports whether the OK button is rendered.  Like dialog, --nook is
@@ -255,6 +258,7 @@ func rowBody(i int) string {
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	// Correct the value of listheight.
 	if listheight > len(items) {
 		listheight = len(items)
@@ -284,6 +288,13 @@ func (m model) Init() tea.Cmd {
 	return TimeoutCmd(timeout_secs, 0)
 }
 
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if default_no && !visit_items && !no_cancel && m.yesno == 1 {
+		m.yesno = cancelFocusState()
+	}
+	return m, tea.Quit
+}
+
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case TimeoutMsg:
@@ -297,10 +308,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
 		switch msg.String() {
 		case "enter":
-			if default_no && !visit_items && !no_cancel && m.yesno == 1 {
-				m.yesno = cancelFocusState()
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
@@ -343,6 +351,56 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				status[i] = 0
 			}
 			status[m.cursor] = 1
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		labels := []string{}
+		if okShown() {
+			labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+		}
+		if extra_button {
+			labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+		}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if help_button {
+			labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+		}
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		row := (wsrow-height)/2 + height
+		col := (wscol-width)/2 + 3
+		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+			m.yesno = idx + 2
+			if double {
+				return m.activate()
+			}
+			return m, timer
+		}
+		listRow := ((wsrow / 2) - (listheight / 2)) + 2
+		listCol := ((wscol - (listwidth + 3)) / 2) + 2
+		windowStart := ListVisibleStart(m.cursor, m.position)
+		if idx := HitListRow(listRow, listCol, listheight, listwidth+3, windowStart, len(items), msg.X, msg.Y); idx >= 0 {
+			m.yesno = 1
+			m.cursor = idx
+			m.position = idx - windowStart
+		}
+		return m, timer
+	case tea.MouseWheelMsg:
+		if no_mouse {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		_, dy := WheelDirection(msg)
+		if dy != 0 {
+			m.cursor, m.position = ScrollList(m.cursor, m.position, dy, len(items), listheight)
 		}
 		return m, timer
 	}
@@ -474,6 +532,7 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	default_item = m.DefaultItem
 	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	listwidth = 0
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -517,6 +576,7 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	}
 	p := NewProgram(model{cursor: cursor, position: position, yesno: start}, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancelled {

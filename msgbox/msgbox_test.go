@@ -23,6 +23,7 @@ func setGlobals() {
 	default_no = false
 	default_button = ""
 	timeout_secs = 0
+	no_mouse = false
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -233,4 +234,45 @@ func TestDefaultButtonStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMouseClick(t *testing.T) {
+	setGlobals()
+	extra_button = true
+	extra_label = "More"
+	// Terminal 24x80, box 10x40: buttons at row 17, column 23; OK covers
+	// columns 23..26 and Extra columns 55..60.
+	clickExtra := tea.MouseClickMsg{Button: tea.MouseLeft, X: 55, Y: 16}
+	clickOK := tea.MouseClickMsg{Button: tea.MouseLeft, X: 23, Y: 16}
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd := (model{status: 0}).Update(clickExtra)
+		got := updated.(model)
+		if got.status != 1 || cmd != nil {
+			t.Errorf("click Extra = status %d cmd %v, want 1 nil", got.status, cmd)
+		}
+		updated, cmd = (model{status: 0}).Update(tea.MouseClickMsg{Button: tea.MouseRight, X: 55, Y: 16})
+		if got := updated.(model); got.status != 0 || cmd != nil {
+			t.Errorf("right click changed status: %+v cmd=%v", got, cmd)
+		}
+		updated, cmd = (model{status: 1}).Update(clickOK)
+		if got := updated.(model); got.status != 0 || cmd != nil {
+			t.Errorf("click OK = status %d cmd %v, want 0 nil", got.status, cmd)
+		}
+		first, cmd := (model{status: 0}).Update(clickExtra)
+		if got := first.(model); got.status != 1 || cmd != nil {
+			t.Errorf("first click Extra = status %d cmd %v, want 1 nil", got.status, cmd)
+		}
+		_, cmd = first.(model).Update(clickExtra)
+		if cmd == nil {
+			t.Error("double click Extra did not quit")
+		}
+	})
+	no_mouse = true
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd := (model{status: 0}).Update(clickExtra)
+		if got := updated.(model); got.status != 0 || cmd != nil {
+			t.Errorf("no-mouse click changed model: %+v cmd=%v", got, cmd)
+		}
+	})
+	no_mouse = false
 }

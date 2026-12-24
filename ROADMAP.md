@@ -214,7 +214,7 @@ widget family or option.
   descriptor is a localized error. Without the flag stdin is used as today.
 - Wrapper stops listing `--input-fd` as ignored and forwards it.
 
-### Stage 3.16 — Mouse support
+### Stage 3.16 — Mouse support (complete)
 
 - Click selects a focused button/list row, double-click activates the button,
   wheel scrolls lists and `textbox`; `--no-mouse` disables mouse tracking so

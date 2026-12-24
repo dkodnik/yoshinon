@@ -39,6 +39,7 @@ type Calendar_config struct {
 	DefaultButton string
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 
 var (
@@ -54,6 +55,7 @@ var (
 	default_button string
 	date_format    string
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -66,6 +68,7 @@ type model struct {
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 func daysInMonth(year int, month time.Month) int {
@@ -112,7 +115,18 @@ func defaultFocusState() int {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return TimeoutCmd(timeout_secs, 0)
+}
+
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if m.focus == 4 && !no_cancel {
+		m.cancel = true
+		m.cancelCode = 1
+	} else {
+		m.chosen = true
+	}
+	return m, tea.Quit
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -134,13 +148,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch key {
 		case "enter":
-			if m.focus == 4 && !no_cancel {
-				m.cancel = true
-				m.cancelCode = 1
-			} else {
-				m.chosen = true
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "esc", "ctrl+c":
 			m.cancel = true
 			m.cancelCode = 255
@@ -198,6 +206,67 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.shiftMonth(-1)
 		case "pgdown":
 			m.shiftMonth(1)
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		buttonRow := (wsrow-height)/2 + height
+		buttonCol := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if idx := HitButton(width, labels, buttonRow, buttonCol, msg.X, msg.Y); idx >= 0 {
+			m.focus = 3 + idx
+			if double {
+				return m.activate()
+			}
+			return m, timer
+		}
+		topRow := max((wsrow-height)/2+1, 1)
+		innerCol := (wscol-width)/2 + 2
+		if innerCol < 1 {
+			innerCol = 1
+		}
+		innerWidth := width - 2
+		if innerWidth < 1 {
+			innerWidth = 1
+		}
+		cellWidth := 4
+		gridWidth := cellWidth * 7
+		if gridWidth > innerWidth {
+			gridWidth = innerWidth
+		}
+		gridCol := innerCol + max((innerWidth-gridWidth)/2, 0)
+		if msg.Y+1 == topRow+3 {
+			if msg.X+1 >= innerCol && msg.X+1 < innerCol+18 {
+				m.focus = 1
+				return m, timer
+			}
+			if msg.X+1 >= innerCol+19 && msg.X+1 < innerCol+28 {
+				m.focus = 2
+				return m, timer
+			}
+		}
+		weekTop := topRow + 5
+		if msg.Y+1 >= weekTop && msg.X+1 >= gridCol && msg.X+1 < gridCol+gridWidth {
+			weekRow := msg.Y + 1 - weekTop
+			cell := (msg.X + 1 - gridCol) / cellWidth
+			if weekRow >= 0 && weekRow < 6 && cell >= 0 && cell < 7 {
+				first := time.Date(m.date.Year(), m.date.Month(), 1, 0, 0, 0, 0, time.Local)
+				day := 1 - int(first.Weekday()) + weekRow*7 + cell
+				totalDays := daysInMonth(m.date.Year(), m.date.Month())
+				if day >= 1 && day <= totalDays {
+					m.date = dateWithClamp(m.date.Year(), m.date.Month(), day)
+					m.focus = 0
+				}
+			}
 		}
 		return m, timer
 	}
@@ -358,6 +427,7 @@ func RunCalendar(m Calendar_config) (string, int) {
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
 		panic(err)
@@ -378,6 +448,7 @@ func RunCalendar(m Calendar_config) (string, int) {
 	}
 	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancel || !res.chosen {

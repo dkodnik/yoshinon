@@ -100,6 +100,7 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--quoted", i18n.T(i18n.MsgHelpQuoted))
 	fmt.Printf("  %-26s %s\n", "--single-quoted", i18n.T(i18n.MsgHelpSingleQuoted))
 	fmt.Printf("  %-26s %s\n", "--input-fd <n>", i18n.T(i18n.MsgHelpInputFD))
+	fmt.Printf("  %-26s %s\n", "--no-mouse", i18n.T(i18n.MsgHelpNoMouse))
 	fmt.Printf("  %-26s %s\n", "--output-fd <n>", i18n.T(i18n.MsgHelpOutputFD))
 	fmt.Printf("  %-26s %s\n", "--stdout", i18n.T(i18n.MsgHelpStdout))
 	fmt.Printf("  %-26s %s\n", "--list-themes", i18n.T(i18n.MsgListThemes))

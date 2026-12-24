@@ -15,9 +15,9 @@
 #    --help-button/--help-label,
 #    --item-help, --help-tags, --help-status, --no-items/--noitem,
 #    --no-tags/--notags, --default-item, --visit-items, --column-separator,
-#    --tab-correct, --tab-len, --input-fd, --max-input,
-#    --timeout, --date-format,
-#    --time-format, --scrolltext and result formatting options
+#    --tab-correct, --tab-len, --input-fd, --no-mouse, --max-input,
+#    --timeout, --date-format, --time-format, --scrolltext, --scrollbar and
+#    result formatting options
 #    (--separate-output, --output-separator, --quoted, ...) are forwarded
 #    natively to yoshinon.
 #  * Stage 2 boxes (--textbox, --form, --fselect, --dselect, --calendar,
@@ -232,7 +232,8 @@ while (( i < n )); do
         --no-items|--noitem|--no-tags|--notags|--visit-items|--tab-correct|\
         --extra-button|--help-button|--item-help|\
         --help-tags|--help-status|\
-        --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext)
+        --separate-output|--quoted|--single-quoted|--no-i18n|--list-langs|--scrolltext|\
+        --no-mouse|--scrollbar)
             item=("$a")
             ((i++))
             is_option=1

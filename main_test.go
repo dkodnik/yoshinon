@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -2544,6 +2545,209 @@ func TestStage315InputFD(t *testing.T) {
 	})
 }
 
+func TestStage316Mouse(t *testing.T) {
+	click := func(col, row int) string {
+		return fmt.Sprintf("\033[<0;%d;%dM\033[<0;%d;%dm", col, row, col, row)
+	}
+	wheel := func(button int) string {
+		return fmt.Sprintf("\033[<%d;40;14M", button)
+	}
+	run := func(t *testing.T, input string, args ...string) (ttyOut, stdout string, code int) {
+		t.Helper()
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, input)
+		return ttyOut, stdout, exitCode(t, err)
+	}
+
+	t.Run("tracking sequences toggle and no-mouse is silent", func(t *testing.T) {
+		out, _, code := run(t, "\r", "--yesno", "Q", "8", "40")
+		if code != 0 {
+			t.Fatalf("default yesno exit = %d, want 0\n%s", code, out)
+		}
+		for _, seq := range []string{
+			"\033[?1002h", "\033[?1006h",
+			"\033[?1002l", "\033[?1003l", "\033[?1006l",
+		} {
+			if !strings.Contains(out, seq) {
+				t.Errorf("default mouse output does not contain %q", seq)
+			}
+		}
+		noMouse, _, code := run(t, "\r", "--no-mouse", "--yesno", "Q", "8", "40")
+		if code != 0 {
+			t.Fatalf("--no-mouse yesno exit = %d, want 0\n%s", code, noMouse)
+		}
+		for _, seq := range []string{"\033[?1002", "\033[?1003", "\033[?1006"} {
+			if strings.Contains(noMouse, seq) {
+				t.Errorf("--no-mouse output contains tracking sequence %q", seq)
+			}
+		}
+		sanitized := strings.NewReplacer(
+			"\033[?1002h", "", "\033[?1006h", "",
+			"\033[?1002l", "", "\033[?1003l", "", "\033[?1006l", "",
+		).Replace(out)
+		if sanitized != noMouse {
+			t.Errorf("non-mouse output changed besides tracking sequences:\n default: %q\n no-mouse: %q", sanitized, noMouse)
+		}
+	})
+
+	t.Run("button click focuses and double-click activates", func(t *testing.T) {
+		// Terminal 24x80, yesno 8x40: buttons at row 16, column 23.
+		out, _, code := run(t, click(58, 16)+"\r", "--yesno", "Q", "8", "40")
+		if code != 1 {
+			t.Errorf("click No then Enter exit = %d, want 1\n%s", code, out)
+		}
+		out, _, code = run(t, click(25, 16)+click(25, 16), "--yesno", "Q", "8", "40")
+		if code != 0 {
+			t.Errorf("double-click Yes exit = %d, want 0\n%s", code, out)
+		}
+		out, _, code = run(t, click(58, 16)+"\r", "--no-mouse", "--yesno", "Q", "8", "40")
+		if code != 0 {
+			t.Errorf("--no-mouse ignored No click? exit = %d, want 0\n%s", code, out)
+		}
+		// 8x40 msgbox with Extra: OK starts at column 23, Extra at column 55.
+		out, _, code = run(t, click(56, 16)+"\r", "--msgbox", "--extra-button", "Hi", "8", "40")
+		if code != 3 {
+			t.Errorf("msgbox Extra click + Enter exit = %d, want 3\n%s", code, out)
+		}
+		out, _, code = run(t, click(56, 16)+click(56, 16), "--msgbox", "--extra-button", "Hi", "8", "40")
+		if code != 3 {
+			t.Errorf("msgbox double-click Extra exit = %d, want 3\n%s", code, out)
+		}
+	})
+
+	menuArgs := []string{
+		"--menu", "Pick", "10", "50", "3",
+		"a", "Alpha", "b", "Bravo", "c", "Charlie", "d", "Delta", "e", "Echo",
+	}
+	t.Run("menu click selects row and wheel scrolls", func(t *testing.T) {
+		// 10x50 menu, 3 visible rows: list starts at row 13, column 38.
+		out, stdout, code := run(t, click(38, 15)+"\r", menuArgs...)
+		if code != 0 || stdout != "c" {
+			t.Errorf("click row 3 + Enter = code %d stdout %q, want 0 and c\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, strings.Repeat(wheel(65), 4)+"\r", menuArgs...)
+		if code != 0 || stdout != "e" {
+			t.Errorf("wheel down 4 + Enter = code %d stdout %q, want 0 and e\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, wheel(65)+wheel(65)+wheel(64)+"\r", menuArgs...)
+		if code != 0 || stdout != "b" {
+			t.Errorf("wheel down 2 up 1 + Enter = code %d stdout %q, want 0 and b\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, click(38, 15)+"\r", append([]string{"--no-mouse"}, menuArgs...)...)
+		if code != 0 || stdout != "a" {
+			t.Errorf("--no-mouse click + Enter = code %d stdout %q, want 0 and a\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, strings.Repeat(wheel(65), 4)+"\r", append([]string{"--no-mouse"}, menuArgs...)...)
+		if code != 0 || stdout != "a" {
+			t.Errorf("--no-mouse wheel + Enter = code %d stdout %q, want 0 and a\n%s", code, stdout, out)
+		}
+	})
+
+	t.Run("textbox wheel scrolls", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "lines.txt")
+		var lines strings.Builder
+		for i := 1; i <= 10; i++ {
+			fmt.Fprintf(&lines, "L%02d\n", i)
+		}
+		if err := os.WriteFile(file, []byte(lines.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		// 8x40 textbox shows 5 content rows; two wheel downs reveal L07.
+		out, _, code := run(t, wheel(65)+wheel(65)+"\r", "--textbox", file, "8", "40")
+		if code != 0 {
+			t.Fatalf("textbox wheel exit = %d, want 0\n%s", code, out)
+		}
+		if !strings.Contains(out, "L07") {
+			t.Errorf("textbox wheel did not scroll to L07:\n%s", out)
+		}
+		noMouse, _, code := run(t, wheel(65)+wheel(65)+"\r", "--no-mouse", "--textbox", file, "8", "40")
+		if code != 0 {
+			t.Fatalf("--no-mouse textbox exit = %d, want 0\n%s", code, noMouse)
+		}
+		if strings.Contains(noMouse, "L07") {
+			t.Errorf("--no-mouse textbox scrolled unexpectedly:\n%s", noMouse)
+		}
+	})
+
+	t.Run("text input widgets accept field clicks and button clicks", func(t *testing.T) {
+		// 8x40 inputbox: field row 14, column 23; Cancel button row 16, column 53.
+		out, stdout, code := run(t, click(25, 14)+"hi\r", "--inputbox", "Name", "8", "40")
+		if code != 0 || stdout != "hi" {
+			t.Errorf("inputbox field click = code %d stdout %q, want 0 and hi\n%s", code, stdout, out)
+		}
+		out, _, code = run(t, click(55, 16)+"\r", "--inputbox", "Name", "8", "40")
+		if code != 1 {
+			t.Errorf("inputbox Cancel click + Enter exit = %d, want 1\n%s", code, out)
+		}
+		out, stdout, code = run(t, click(25, 14)+"pw\r", "--passwordbox", "Pass", "8", "40")
+		if code != 0 || stdout != "pw" {
+			t.Errorf("passwordbox field click = code %d stdout %q, want 0 and pw\n%s", code, stdout, out)
+		}
+	})
+
+	t.Run("list widgets select clicked rows", func(t *testing.T) {
+		checkArgs := []string{
+			"--checklist", "Pick", "10", "50", "3",
+			"a", "Alpha", "off", "b", "Bravo", "off", "c", "Charlie", "off",
+		}
+		out, stdout, code := run(t, click(38, 15)+" \r", checkArgs...)
+		if code != 0 || stdout != "c" {
+			t.Errorf("checklist click + space = code %d stdout %q, want 0 and c\n%s", code, stdout, out)
+		}
+		radioArgs := []string{
+			"--radiolist", "Pick", "10", "50", "3",
+			"a", "Alpha", "off", "b", "Bravo", "off", "c", "Charlie", "off",
+		}
+		out, stdout, code = run(t, click(38, 14)+" \r", radioArgs...)
+		if code != 0 || stdout != "b" {
+			t.Errorf("radiolist click + space = code %d stdout %q, want 0 and b\n%s", code, stdout, out)
+		}
+	})
+
+	t.Run("form fselect calendar timebox and pause mouse", func(t *testing.T) {
+		// 12x50 form: base row 10, second field row 11 col 41; field x=25
+		// relative to inner column 17.
+		formArgs := []string{
+			"--form", "F", "12", "50", "2",
+			"Name:", "1", "1", "Alice", "2", "1", "10", "0",
+			"City:", "1", "25", "Paris", "2", "25", "10", "0",
+		}
+		out, stdout, code := run(t, click(42, 11)+"!\r", formArgs...)
+		if code != 0 || stdout != "Alice\nParis!\n" {
+			t.Errorf("form field click = code %d stdout %q, want 0 and Alice\\nParis!\\n\n%s", code, stdout, out)
+		}
+
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "aa.txt"), []byte("a"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "bb.txt"), []byte("b"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, stdout, code = run(t, click(20, 13)+"\r", "--fselect", dir+"/", "10", "50")
+		if code != 0 || stdout != filepath.Join(dir, "bb.txt") {
+			t.Errorf("fselect list click = code %d stdout %q, want 0 and %q\n%s", code, stdout, filepath.Join(dir, "bb.txt"), out)
+		}
+
+		// 12x50 calendar for December 2026: day 10 is at row 13, column 43.
+		out, stdout, code = run(t, click(43, 13)+"\r", "--calendar", "D", "12", "50", "24", "12", "2026")
+		if code != 0 || stdout != "10/12/2026" {
+			t.Errorf("calendar day click = code %d stdout %q, want 0 and 10/12/2026\n%s", code, stdout, out)
+		}
+
+		// 8x40 timebox: time row 13, hour cell columns 34..37.
+		out, stdout, code = run(t, click(35, 13)+"+\r", "--timebox", "T", "8", "40", "10", "20", "30")
+		if code != 0 || stdout != "11:20:30" {
+			t.Errorf("timebox hour click = code %d stdout %q, want 0 and 11:20:30\n%s", code, stdout, out)
+		}
+
+		// 8x40 pause: Cancel button row 16, column 53.
+		out, _, code = run(t, click(55, 16)+click(55, 16), "--pause", "P", "8", "40", "5")
+		if code != 1 {
+			t.Errorf("pause double-click Cancel exit = %d, want 1\n%s", code, out)
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -2555,7 +2759,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--default-item", "--visit-items", "--column-separator", "--tab-correct", "--tab-len", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
-		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--input-fd", "--output-fd", "--stdout",
+		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--input-fd", "--no-mouse", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
 		"--form", "--fselect", "--dselect", "--calendar", "--timebox",
 		"--pause", "--progressbox",

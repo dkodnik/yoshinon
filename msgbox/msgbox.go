@@ -55,6 +55,7 @@ var (
 	default_no     bool
 	default_button string
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -76,12 +77,14 @@ type Msgbox_config struct {
 	DefaultButton string
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 
 type model struct {
 	status     int
 	cancelled  bool
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 func buttonCount() int {
@@ -111,6 +114,7 @@ func (m model) exitCode() int {
 func (m model) Init() tea.Cmd {
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return TimeoutCmd(timeout_secs, 0)
 }
 
@@ -134,6 +138,24 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		return m, TimeoutCmd(timeout_secs, m.timeoutSeq)
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		labels := buttonLabels()
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		row := (wsrow-height)/2 + height
+		col := (wscol-width)/2 + 3
+		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+			m.status = idx
+			if double {
+				return m, tea.Quit
+			}
+		}
+		return m, timer
 	}
 	return m, nil
 }
@@ -201,6 +223,7 @@ func RunMsgbox(m Msgbox_config) int {
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -217,6 +240,7 @@ func RunMsgbox(m Msgbox_config) int {
 	start := initialStatus()
 	p := NewProgram(model{status: start}, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
 		return 255

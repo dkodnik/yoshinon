@@ -255,3 +255,54 @@ func TestDefaultButtonStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestMouseClick(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	// Terminal 24x80, box 10x40: buttons at row 17, column 23.
+	clickNo := tea.MouseClickMsg{Button: tea.MouseLeft, X: 56, Y: 16}
+	clickYes := tea.MouseClickMsg{Button: tea.MouseLeft, X: 22, Y: 16}
+	var updated tea.Model
+	var cmd tea.Cmd
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = (model{status: 0}).Update(clickNo)
+	})
+	if got := updated.(model); got.status != 1 {
+		t.Errorf("click No status = %d, want 1", got.status)
+	}
+	if cmd != nil {
+		t.Errorf("single click returned a command: %v", cmd)
+	}
+	// The second click at the same spot is a double click and activates.
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = updated.(model).Update(clickNo)
+	})
+	if got := updated.(model); got.status != 1 || cmd == nil {
+		t.Errorf("double click No: status=%d cmd=%v, want 1 and quit", got.status, cmd)
+	}
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = (model{status: 1}).Update(clickYes)
+	})
+	if got := updated.(model); got.status != 0 || cmd != nil {
+		t.Errorf("click Yes: status=%d cmd=%v, want 0 and nil", got.status, cmd)
+	}
+	// Right clicks are ignored.
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = (model{status: 0}).Update(tea.MouseClickMsg{Button: tea.MouseRight, X: 56, Y: 16})
+	})
+	if got := updated.(model); got.status != 0 || cmd != nil {
+		t.Errorf("right click changed status: %+v cmd=%v", got, cmd)
+	}
+	// --no-mouse ignores even a left click.
+	no_mouse = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = (model{status: 0}).Update(clickNo)
+	})
+	if got := updated.(model); got.status != 0 || cmd != nil {
+		t.Errorf("no-mouse click changed status: %+v cmd=%v", got, cmd)
+	}
+	if strings.Contains(out, "\033[?1002") {
+		t.Errorf("no-mouse Update emitted tracking sequences: %q", out)
+	}
+	no_mouse = false
+}

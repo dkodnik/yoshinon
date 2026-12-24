@@ -644,3 +644,72 @@ func TestVisitItemsKeepsListFocusWithDefaultNo(t *testing.T) {
 		t.Errorf("visit-items defaultno enter = %+v, cmd %v", got, cmd)
 	}
 }
+
+func TestMouseClickAndWheel(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	// Terminal 24x80, box 12x40, list 2 rows.  The list is drawn at row 13,
+	// column 38, and the buttons at row 18, column 23.
+	listClick := tea.MouseClickMsg{Button: tea.MouseLeft, X: 37, Y: 13} // row 14, item b
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd := (model{cursor: 0, position: 0, yesno: 1}).Update(listClick)
+		got := updated.(model)
+		if got.cursor != 1 || got.position != 1 || got.yesno != 1 || cmd != nil {
+			t.Errorf("list click = {cursor:%d position:%d yesno:%d cmd:%v}, want {1,1,1,nil}",
+				got.cursor, got.position, got.yesno, cmd)
+		}
+		// A repeated left click on a list row selects it again but never
+		// activates it; only button double-clicks activate.
+		updated, cmd = got.Update(listClick)
+		got = updated.(model)
+		if got.cursor != 1 || got.position != 1 || cmd != nil {
+			t.Errorf("double list click = {cursor:%d position:%d cmd:%v}, want {1,1,nil}",
+				got.cursor, got.position, cmd)
+		}
+		for _, tc := range []struct {
+			name             string
+			button           tea.MouseButton
+			start            model
+			cursor, position int
+		}{
+			{"down", tea.MouseWheelDown, model{cursor: 0, position: 0}, 1, 1},
+			{"down at end", tea.MouseWheelDown, model{cursor: 2, position: 1}, 2, 1},
+			{"up", tea.MouseWheelUp, model{cursor: 2, position: 1}, 1, 0},
+			{"up at start", tea.MouseWheelUp, model{cursor: 0, position: 0}, 0, 0},
+		} {
+			wmsg := tea.MouseWheelMsg{Button: tc.button, X: 38, Y: 13}
+			next, _ := tc.start.Update(wmsg)
+			got := next.(model)
+			if got.cursor != tc.cursor || got.position != tc.position {
+				t.Errorf("wheel %s from %+v = {cursor:%d position:%d}, want {%d,%d}",
+					tc.name, tc.start, got.cursor, got.position, tc.cursor, tc.position)
+			}
+		}
+	})
+	// Click Cancel once focuses it; the second click activates it.
+	cancelClick := tea.MouseClickMsg{Button: tea.MouseLeft, X: 52, Y: 17} // row 18, column 53
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd := (model{cursor: 0, position: 0, yesno: 1}).Update(cancelClick)
+		got := updated.(model)
+		if got.yesno != 3 || cmd != nil {
+			t.Errorf("click Cancel = yesno %d cmd %v, want 3 nil", got.yesno, cmd)
+		}
+		_, cmd = got.Update(cancelClick)
+		if cmd == nil {
+			t.Error("double click Cancel did not quit")
+		}
+	})
+	no_mouse = true
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd := (model{cursor: 0, position: 0, yesno: 1}).Update(listClick)
+		if got := updated.(model); got.cursor != 0 || got.position != 0 || cmd != nil {
+			t.Errorf("no-mouse click changed model: %+v cmd=%v", got, cmd)
+		}
+		updated, _ = (model{cursor: 1, position: 1}).Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		if got := updated.(model); got.cursor != 1 || got.position != 1 {
+			t.Errorf("no-mouse wheel changed model: %+v", got)
+		}
+	})
+	no_mouse = false
+}

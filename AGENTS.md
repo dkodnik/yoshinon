@@ -58,7 +58,7 @@ codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
 `--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
-`--input-fd`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
+`--input-fd`, `--no-mouse`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -324,6 +324,12 @@ forwarded by the wrapper:
   stdin, keeping stdin available for `--gauge`/`--progressbox` data pipes;
   raw mode and Bubble Tea input use that descriptor, and invalid/unreadable
   descriptors exit `1` with a localized error
+- mouse support is on by default via `ui.EnableMouse`/`ui.DisableMouse` in
+  `ui/mouse.go` (SGR tracking written to stderr and reset on exit): left clicks
+  focus buttons, list rows and input fields, button double-clicks activate,
+  and the wheel scrolls list widgets and `textbox`; `--no-mouse` emits no
+  tracking sequences and ignores mouse messages while leaving other output
+  unchanged
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
   `--stdout`

@@ -34,6 +34,7 @@ type Pause_config struct {
 	DefaultNo     bool
 	DefaultButton string
 	Input         *os.File
+	NoMouse       bool
 }
 
 var (
@@ -48,6 +49,7 @@ var (
 	default_no     bool
 	default_button string
 	seconds_orig   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -60,6 +62,7 @@ type model struct {
 	button     int // 0 = OK, 1 = Cancel
 	cancelled  bool
 	cancelCode int
+	clicks     ClickTracker
 }
 
 func defaultButtonIndex() int {
@@ -72,7 +75,16 @@ func defaultButtonIndex() int {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return tea.Tick(time.Second, func(time.Time) tea.Msg { return tickMsg{} })
+}
+
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if m.button == 1 {
+		m.cancelled = true
+		m.cancelCode = 1
+	}
+	return m, tea.Quit
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -95,15 +107,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "enter":
-			if m.button == 1 {
-				m.cancelled = true
-				m.cancelCode = 1
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			m.cancelCode = 255
 			return m, tea.Quit
+		}
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		row := (wsrow-height)/2 + height
+		col := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+			m.button = idx
+			if double {
+				return m.activate()
+			}
 		}
 	}
 	return m, nil
@@ -193,6 +219,7 @@ func RunPause(m Pause_config) int {
 	no_cancel = m.NoCancel
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
+	no_mouse = m.NoMouse
 	seconds := m.Seconds
 	if seconds <= 0 {
 		seconds = 1
@@ -218,6 +245,7 @@ func RunPause(m Pause_config) int {
 	}
 	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancelled {
