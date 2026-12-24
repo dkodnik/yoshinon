@@ -91,6 +91,7 @@ Options:
   --quoted                  quote string results when needed
   --single-quoted           use single quotes for quoted results
   --input-fd    <n>         read keyboard input from file descriptor N
+  --no-mouse                disable mouse tracking
   --output-fd   <n>         write the result to file descriptor N
   --stdout                  write the result to stdout
   --list-themes             print available themes
@@ -187,6 +188,12 @@ type for legacy scripts.
   stdin remains available as a data pipe for `--gauge` and `--progressbox`.
   An invalid or unreadable descriptor exits with status `1` and a localized
   error; without the flag stdin is used as before.
+- Mouse reporting is enabled by default with SGR tracking sequences written to
+  stderr and cleared before the cursor is restored on exit. Clicking focuses a
+  button, list row or input field; double-clicking a button activates it; the
+  wheel scrolls `--menu`, `--checklist`, `--radiolist`, `--fselect` and
+  `--textbox`. `--no-mouse` emits no tracking sequences and ignores mouse
+  events, leaving results and other terminal output unchanged.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
 - `--separate-widget STR` joins the results of chained widgets with `STR`

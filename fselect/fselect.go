@@ -39,6 +39,7 @@ type Fselect_config struct {
 	DefaultButton string
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 
 type entry struct {
@@ -59,6 +60,7 @@ var (
 	default_no     bool
 	default_button string
 	timeout_secs   int
+	no_mouse       bool
 	dselect_mode   bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
@@ -77,6 +79,7 @@ type model struct {
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 func currentDirFor(path string) string {
@@ -168,6 +171,7 @@ func initialModel(path string) model {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return tea.Batch(textinput.Blink, TimeoutCmd(timeout_secs, 0))
 }
 
@@ -255,6 +259,22 @@ func (m *model) acceptSelection() {
 	m.refreshForPath()
 }
 
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if m.focus == 1 {
+		m.acceptSelection()
+	}
+	if m.isCancelFocus() {
+		m.cancel = true
+		m.cancelCode = 1
+	} else if m.isExtraFocus() {
+		m.chosen = true
+		m.extra = true
+	} else {
+		m.chosen = true
+	}
+	return m, tea.Quit
+}
+
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case TimeoutMsg:
@@ -274,19 +294,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelCode = 255
 			return m, tea.Quit
 		case "enter":
-			if m.focus == 1 {
-				m.acceptSelection()
-			}
-			if m.isCancelFocus() {
-				m.cancel = true
-				m.cancelCode = 1
-			} else if m.isExtraFocus() {
-				m.chosen = true
-				m.extra = true
-			} else {
-				m.chosen = true
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "tab":
 			m.setFocus(m.focus + 1)
 			return m, timer
@@ -383,6 +391,78 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.input, cmd = m.input.Update(msg)
 			m.refreshForPath()
 			return m, tea.Batch(cmd, timer)
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		buttonRow := (wsrow-height)/2 + height
+		buttonCol := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if extra_button {
+			labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+		}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if idx := HitButton(width, labels, buttonRow, buttonCol, msg.X, msg.Y); idx >= 0 {
+			m.setFocus(idx + 2)
+			if double {
+				return m.activate()
+			}
+			return m, timer
+		}
+		topRow := max((wsrow-height)/2+1, 1)
+		innerCol := (wscol-width)/2 + 2
+		if innerCol < 1 {
+			innerCol = 1
+		}
+		innerWidth := width - 2
+		if innerWidth < 1 {
+			innerWidth = 1
+		}
+		pathRow := topRow + 2
+		if HitRect(pathRow, innerCol, 1, innerWidth, msg.X, msg.Y) {
+			m.setFocus(0)
+			return m, timer
+		}
+		listStart := topRow + 4
+		rows := listRows()
+		maxRows := (wsrow-height)/2 + height - 1 - listStart
+		if rows > maxRows {
+			rows = maxRows
+		}
+		if rows < 1 {
+			rows = 1
+		}
+		if idx := HitListRow(listStart, innerCol, rows, innerWidth, m.offset, len(m.entries), msg.X, msg.Y); idx >= 0 {
+			m.setFocus(1)
+			m.selected = idx
+			m.clampOffset()
+			return m, timer
+		}
+		return m, timer
+	case tea.MouseWheelMsg:
+		if no_mouse {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		_, dy := WheelDirection(msg)
+		if dy != 0 && len(m.entries) > 0 {
+			m.selected += dy
+			if m.selected < 0 {
+				m.selected = 0
+			}
+			if m.selected >= len(m.entries) {
+				m.selected = len(m.entries) - 1
+			}
+			m.clampOffset()
 		}
 		return m, timer
 	}
@@ -501,6 +581,7 @@ func RunFselect(m Fselect_config) (string, int) {
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
 		panic(err)
@@ -515,6 +596,7 @@ func RunFselect(m Fselect_config) (string, int) {
 	}
 	p := NewProgram(initialModel(m.Path), m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancel || !res.chosen {

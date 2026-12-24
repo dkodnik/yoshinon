@@ -61,6 +61,7 @@ type Options struct {
 	// Input options.
 	InputFD    int // keyboard input file descriptor; 0 means stdin
 	InputFDSet bool
+	NoMouse    bool // disable terminal mouse tracking
 
 	// Result formatting options.
 	OutputFD        int // file descriptor, defaults to stdout (1)
@@ -380,6 +381,9 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		opts.InputFD = n
 		opts.InputFDSet = true
 		return next + 1, true, nil
+	case "--no-mouse":
+		opts.NoMouse = true
+		return i + 1, true, nil
 	case "--output-fd":
 		value, next, err := optionValue(args, i, "--output-fd")
 		if err != nil {

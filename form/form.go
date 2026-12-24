@@ -61,6 +61,7 @@ type Form_config struct {
 	VisitItems    bool
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 
 var (
@@ -82,6 +83,7 @@ var (
 	default_button string
 	visit_items    bool
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -98,6 +100,7 @@ type model struct {
 	cancel     bool
 	cancelCode int
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 func ordinate(v int) int {
@@ -160,6 +163,7 @@ func initialModel(items []Item) model {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return tea.Batch(textinput.Blink, TimeoutCmd(timeout_secs, 0))
 }
 
@@ -283,6 +287,26 @@ func (m *model) moveFocus(delta int) {
 	m.focusField(next)
 }
 
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if m.focus < len(m.items) {
+		m.chosen = true
+		return m, tea.Quit
+	}
+	if m.isCancelFocus() {
+		m.cancel = true
+		m.cancelCode = 1
+	} else if m.isExtraFocus() {
+		m.chosen = true
+		m.extra = true
+	} else if m.isHelpFocus() {
+		m.chosen = true
+		m.help = true
+	} else if m.focus == len(m.items) || no_cancel {
+		m.chosen = true
+	}
+	return m, tea.Quit
+}
+
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case TimeoutMsg:
@@ -302,23 +326,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelCode = 255
 			return m, tea.Quit
 		case "enter":
-			if m.focus < len(m.items) {
-				m.chosen = true
-				return m, tea.Quit
-			}
-			if m.isCancelFocus() {
-				m.cancel = true
-				m.cancelCode = 1
-			} else if m.isExtraFocus() {
-				m.chosen = true
-				m.extra = true
-			} else if m.isHelpFocus() {
-				m.chosen = true
-				m.help = true
-			} else if m.focus == len(m.items) || no_cancel {
-				m.chosen = true
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "tab":
 			m.moveFocus(1)
 			return m, timer
@@ -379,6 +387,51 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			inputs[m.focus], cmd = inputs[m.focus].Update(msg)
 			m.inputs = inputs
 			return m, tea.Batch(cmd, timer)
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		buttonRow := (wsrow-height)/2 + height
+		buttonCol := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if extra_button {
+			labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+		}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if help_button {
+			labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+		}
+		if idx := HitButton(width, labels, buttonRow, buttonCol, msg.X, msg.Y); idx >= 0 {
+			m.focusField(len(m.items) + idx)
+			if double {
+				return m.activate()
+			}
+			return m, timer
+		}
+		topRow := max((wsrow-height)/2+1, 1)
+		innerCol := (wscol-width)/2 + 2
+		if innerCol < 1 {
+			innerCol = 1
+		}
+		baseRow := topRow + 3
+		for i, item := range m.items {
+			if !editable(item) {
+				continue
+			}
+			itemRow := baseRow + ordinate(item.ItemY)
+			itemCol := innerCol + ordinate(item.ItemX)
+			if HitRect(itemRow, itemCol, 1, displayWidth(item), msg.X, msg.Y) {
+				m.focusField(i)
+				break
+			}
 		}
 		return m, timer
 	}
@@ -516,6 +569,7 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	default_button = m.DefaultButton
 	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	items := make([]Item, len(m.Items))
 	copy(items, m.Items)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
@@ -542,6 +596,7 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	}
 	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancel || !res.chosen {

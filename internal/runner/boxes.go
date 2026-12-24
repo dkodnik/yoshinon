@@ -108,6 +108,7 @@ func runPasswordbox(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := passwordbox.Passwordbox_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -136,6 +137,7 @@ func runInputbox(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := inputbox.Inputbox_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -167,6 +169,7 @@ func runMenu(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 4)
 	m := menu.Menu_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -240,6 +243,7 @@ func runRadiolist(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 4)
 	m := radiolist.Radiolist_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -322,6 +326,7 @@ func runChecklist(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 4)
 	m := checklist.Checklist_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -408,6 +413,7 @@ func runMsgbox(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := msgbox.Msgbox_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, ExtraButton: common.ExtraButton,
@@ -450,6 +456,7 @@ func runTextbox(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := textbox.Textbox_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, Timeout: common.Timeout,
@@ -474,6 +481,7 @@ func runForm(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 4)
 	m := form.Form_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -550,6 +558,7 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := fselect.Fselect_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -577,6 +586,7 @@ func runCalendar(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := calendar.Calendar_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -613,6 +623,7 @@ func runTimebox(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := timebox.Timebox_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -650,6 +661,7 @@ func runPause(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 4)
 	m := pause.Pause_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
@@ -698,6 +710,7 @@ func runYesno(inv Invocation) Outcome {
 	NeedArgs(rest, 0, 3)
 	m := yesno.Yesno_config{
 		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		YesLabel: common.YesLabel, NoLabel: common.NoLabel,

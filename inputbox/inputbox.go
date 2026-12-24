@@ -63,6 +63,7 @@ var (
 	default_button string
 	max_input      int
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -90,6 +91,7 @@ type Inputbox_config struct {
 	MaxInput      int
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 type model struct {
 	textInput textinput.Model
@@ -97,6 +99,7 @@ type model struct {
 	yesno      int
 	cancelled  bool
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 // okShown reports whether the OK button is rendered.  Like dialog, --nook is
@@ -224,6 +227,7 @@ func (m model) Init() tea.Cmd {
 	}
 	// See ui.go
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return tea.Batch(textinput.Blink, TimeoutCmd(timeout_secs, 0))
 }
 
@@ -266,6 +270,40 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textInput, cmd = m.textInput.Update(msg)
 		}
 		return m, tea.Batch(cmd, timer)
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		labels := []string{}
+		if okShown() {
+			labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+		}
+		if extra_button {
+			labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+		}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		row := (wsrow-height)/2 + height
+		col := (wscol-width)/2 + 3
+		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+			m.yesno = idx + 2
+			if double {
+				return m, tea.Quit
+			}
+			return m, timer
+		}
+		fieldRow := ((wsrow / 2) - (listheight / 2)) + 2
+		fieldCol := ((wscol - width) / 2) + 3
+		if HitRect(fieldRow, fieldCol, 1, width-2, msg.X, msg.Y) {
+			m.yesno = 1
+			m.textInput.Focus()
+		}
+		return m, timer
 	}
 	return m, nil
 }
@@ -346,6 +384,7 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	default_button = m.DefaultButton
 	max_input = m.MaxInput
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
@@ -361,6 +400,7 @@ func RunInputbox(m Inputbox_config) (string, int) {
 	}
 	p := NewProgram(initialModel(), m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancelled {

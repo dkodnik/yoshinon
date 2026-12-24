@@ -39,6 +39,7 @@ type Timebox_config struct {
 	DefaultButton string
 	Timeout       int
 	Input         *os.File
+	NoMouse       bool
 }
 
 var (
@@ -54,6 +55,7 @@ var (
 	default_button string
 	time_format    string
 	timeout_secs   int
+	no_mouse       bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -66,6 +68,7 @@ type model struct {
 	cancel               bool
 	cancelCode           int
 	timeoutSeq           int
+	clicks               ClickTracker
 }
 
 func wrap(v, max int) int {
@@ -100,7 +103,18 @@ func defaultFocusState() int {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return TimeoutCmd(timeout_secs, 0)
+}
+
+func (m model) activate() (tea.Model, tea.Cmd) {
+	if m.focus == 4 && !no_cancel {
+		m.cancel = true
+		m.cancelCode = 1
+	} else {
+		m.chosen = true
+	}
+	return m, tea.Quit
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -122,13 +136,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch key {
 		case "enter":
-			if m.focus == 4 && !no_cancel {
-				m.cancel = true
-				m.cancelCode = 1
-			} else {
-				m.chosen = true
-			}
-			return m, tea.Quit
+			return m.activate()
 		case "esc", "ctrl+c":
 			m.cancel = true
 			m.cancelCode = 255
@@ -160,6 +168,49 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.focus++
 			} else {
 				m.focus = 0
+			}
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		buttonRow := (wsrow-height)/2 + height
+		buttonCol := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		if idx := HitButton(width, labels, buttonRow, buttonCol, msg.X, msg.Y); idx >= 0 {
+			m.focus = 3 + idx
+			if double {
+				return m.activate()
+			}
+			return m, timer
+		}
+		topRow := max((wsrow-height)/2+1, 1)
+		innerCol := (wscol-width)/2 + 2
+		if innerCol < 1 {
+			innerCol = 1
+		}
+		innerWidth := width - 2
+		if innerWidth < 1 {
+			innerWidth = 1
+		}
+		left := max((innerWidth-14)/2, 0)
+		timeRow := topRow + 4
+		if msg.Y+1 == timeRow {
+			start := innerCol + left
+			if HitRect(timeRow, start, 1, 4, msg.X, msg.Y) {
+				m.focus = 0
+			} else if HitRect(timeRow, start+5, 1, 4, msg.X, msg.Y) {
+				m.focus = 1
+			} else if HitRect(timeRow, start+10, 1, 4, msg.X, msg.Y) {
+				m.focus = 2
 			}
 		}
 		return m, timer
@@ -269,6 +320,7 @@ func RunTimebox(m Timebox_config) (string, int) {
 	default_no = m.DefaultNo
 	default_button = m.DefaultButton
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
 	if err != nil {
 		panic(err)
@@ -289,6 +341,7 @@ func RunTimebox(m Timebox_config) (string, int) {
 	}
 	p := NewProgram(initial, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	res := r.(model)
 	if res.cancel || !res.chosen {

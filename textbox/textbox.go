@@ -32,6 +32,7 @@ type Textbox_config struct {
 	TabLen      int
 	Timeout     int
 	Input       *os.File
+	NoMouse     bool
 }
 
 var (
@@ -43,6 +44,7 @@ var (
 	border       string
 	ok_label     string
 	timeout_secs int
+	no_mouse     bool
 	bgcolor      = "\033[1;48;2;100;149;237m"
 	cursorcolor  = "\033[1;48;2;152;245;225m"
 	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -53,6 +55,7 @@ type model struct {
 	scrollX    int
 	cancelled  bool
 	timeoutSeq int
+	clicks     ClickTracker
 }
 
 func pageRows() int {
@@ -110,6 +113,7 @@ func sliceColumns(s string, offset, width int) string {
 
 func (m model) Init() tea.Cmd {
 	Draw_borders(bgcolor, boxcolor, border, height, width)
+	EnableMouse(no_mouse)
 	return TimeoutCmd(timeout_secs, 0)
 }
 
@@ -162,6 +166,40 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollX = 0
 		case "tab", "shift+tab":
 			// Only the EXIT/OK button is present, so Tab simply keeps it active.
+		}
+		return m, timer
+	case tea.MouseClickMsg:
+		if no_mouse || !IsLeftClick(msg) {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		double := m.clicks.Click(msg)
+		wsrow, wscol := TermSize()
+		row := (wsrow-height)/2 + height
+		col := (wscol-width)/2 + 3
+		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
+		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 && double {
+			return m, tea.Quit
+		}
+		return m, timer
+	case tea.MouseWheelMsg:
+		if no_mouse {
+			return m, nil
+		}
+		m.timeoutSeq++
+		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
+		dx, dy := WheelDirection(msg)
+		m.scrollY += dy
+		if m.scrollY < 0 {
+			m.scrollY = 0
+		}
+		if m.scrollY > maxScrollY() {
+			m.scrollY = maxScrollY()
+		}
+		m.scrollX += dx
+		if m.scrollX < 0 {
+			m.scrollX = 0
 		}
 		return m, timer
 	}
@@ -250,6 +288,7 @@ func RunTextbox(m Textbox_config) int {
 	border = m.Border
 	ok_label = m.OKLabel
 	timeout_secs = m.Timeout
+	no_mouse = m.NoMouse
 	lines = read_lines(file)
 	if m.TabCorrect {
 		for i := range lines {
@@ -270,6 +309,7 @@ func RunTextbox(m Textbox_config) int {
 	}
 	p := NewProgram(model{}, m.Input)
 	r, _ := p.Run()
+	DisableMouse(no_mouse)
 	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 	if r.(model).cancelled {
 		return 255

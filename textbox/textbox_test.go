@@ -113,3 +113,55 @@ func TestUpdateAndView(t *testing.T) {
 		t.Errorf("timeout should fire for seq %d: %+v", seq, got)
 	}
 }
+
+func TestMouseWheelAndButton(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	// height 10 -> pageRows 7, 10 lines -> maxScrollY 3.
+	m := model{}
+	wheelDown := tea.MouseWheelMsg{Button: tea.MouseWheelDown}
+	wheelUp := tea.MouseWheelMsg{Button: tea.MouseWheelUp}
+	for _, want := range []int{1, 2, 3, 3} {
+		updated, _ := m.Update(wheelDown)
+		m = updated.(model)
+		if m.scrollY != want {
+			t.Errorf("wheel down scrollY = %d, want %d", m.scrollY, want)
+		}
+	}
+	updated, _ := m.Update(wheelUp)
+	m = updated.(model)
+	if m.scrollY != 2 {
+		t.Errorf("wheel up scrollY = %d, want 2", m.scrollY)
+	}
+	updated, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelRight})
+	m = updated.(model)
+	if m.scrollX != 1 {
+		t.Errorf("wheel right scrollX = %d, want 1", m.scrollX)
+	}
+	updated, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelLeft})
+	m = updated.(model)
+	if m.scrollX != 0 {
+		t.Errorf("wheel left scrollX = %d, want 0", m.scrollX)
+	}
+	// OK button at row 17, column 23; width 40 centers <OK> at col 40.
+	okClick := tea.MouseClickMsg{Button: tea.MouseLeft, X: 39, Y: 16}
+	var cmd tea.Cmd
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, cmd = m.Update(okClick)
+		if cmd != nil {
+			t.Errorf("single click on OK returned cmd %v", cmd)
+		}
+		updated, cmd = updated.(model).Update(okClick)
+		if cmd == nil {
+			t.Error("double click on OK did not quit")
+		}
+	})
+	no_mouse = true
+	testutil.CaptureStderr(t, 24, 80, func() {
+		updated, _ := m.Update(wheelDown)
+		if got := updated.(model); got.scrollY != m.scrollY {
+			t.Errorf("no-mouse wheel changed scrollY: %d -> %d", m.scrollY, got.scrollY)
+		}
+	})
+	no_mouse = false
+}
