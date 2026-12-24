@@ -76,6 +76,7 @@ var (
 	visit_items    bool
 	timeout_secs   int
 	no_mouse       bool
+	scrollbar      bool
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -115,6 +116,7 @@ type Radiolist_config struct {
 	Timeout         int
 	Input           *os.File
 	NoMouse         bool
+	Scrollbar       bool
 }
 type model struct {
 	// Current chosen choice.
@@ -443,6 +445,12 @@ func (m model) View() tea.View {
 		fmt.Fprint(os.Stderr, "\033[0m"+bgcolor)
 		row++
 	}
+	if scrollbar {
+		listRow := ((wsrow / 2) - (listheight / 2)) + 2
+		rightCol := (wscol-width)/2 + width + 1
+		DrawScrollbar(rightCol, listRow, listheight, len(items), listheight,
+			ListVisibleStart(m.cursor, m.position), cursorcolor, boxcolor)
+	}
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
@@ -533,6 +541,7 @@ func RunRadiolistState(m Radiolist_config) (string, []string, int) {
 	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
 	no_mouse = m.NoMouse
+	scrollbar = m.Scrollbar
 	listwidth = 0
 	// Check window size.
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)

@@ -101,6 +101,7 @@ const (
 	MsgHelpOutputFD        = "write the result to file descriptor N"
 	MsgHelpInputFD         = "read keyboard input from file descriptor N"
 	MsgHelpNoMouse         = "disable mouse tracking"
+	MsgHelpScrollbar       = "draw a scrollbar when content overflows"
 	MsgHelpStdout          = "write the result to stdout"
 	MsgCannotReadFile      = "Cannot read file: %s"
 	MsgHelpDateFormat      = "strftime format for the calendar result"
@@ -148,7 +149,7 @@ var CoreKeys = []string{
 	MsgHelpTabLen,
 	MsgHelpMaxInput, MsgHelpTimeout, MsgHelpSeparateOutput, MsgHelpOutputSep,
 	MsgHelpSeparateWidget, MsgHelpAndWidget, MsgHelpQuoted, MsgHelpSingleQuoted, MsgHelpOutputFD,
-	MsgHelpStdout, MsgHelpInputFD, MsgHelpNoMouse, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
+	MsgHelpStdout, MsgHelpInputFD, MsgHelpNoMouse, MsgHelpScrollbar, MsgCannotReadFile, MsgHelpDateFormat, MsgHelpTimeFormat,
 	MsgDaySun, MsgDayMon, MsgDayTue, MsgDayWed, MsgDayThu, MsgDayFri, MsgDaySat,
 	MsgMonthJan, MsgMonthFeb, MsgMonthMar, MsgMonthApr, MsgMonthMay, MsgMonthJun,
 	MsgMonthJul, MsgMonthAug, MsgMonthSep, MsgMonthOct, MsgMonthNov, MsgMonthDec,
@@ -228,6 +229,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "записать результат в файловый дескриптор N",
 		MsgHelpInputFD:         "читать ввод с клавиатуры из файлового дескриптора N",
 		MsgHelpNoMouse:         "отключить отслеживание мыши",
+		MsgHelpScrollbar:       "показывать полосу прокрутки при переполнении содержимого",
 		MsgHelpStdout:          "записать результат в stdout",
 		MsgCannotReadFile:      "Не удалось прочитать файл: %s",
 		MsgHelpDateFormat:      "формат strftime для результата календаря",
@@ -323,6 +325,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "Ergebnis in Dateideskriptor N schreiben",
 		MsgHelpInputFD:         "Tastatureingabe von Dateideskriptor N lesen",
 		MsgHelpNoMouse:         "Mausverfolgung deaktivieren",
+		MsgHelpScrollbar:       "Bildlaufleiste anzeigen, wenn der Inhalt überläuft",
 		MsgHelpStdout:          "Ergebnis nach stdout schreiben",
 		MsgCannotReadFile:      "Datei kann nicht gelesen werden: %s",
 		MsgHelpDateFormat:      "strftime-Format für das Kalenderergebnis",
@@ -418,6 +421,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "scrivi il risultato sul descrittore di file N",
 		MsgHelpInputFD:         "leggi l'input da tastiera dal descrittore di file N",
 		MsgHelpNoMouse:         "disabilita il tracciamento del mouse",
+		MsgHelpScrollbar:       "mostra una barra di scorrimento quando il contenuto supera lo spazio",
 		MsgHelpStdout:          "scrivi il risultato su stdout",
 		MsgCannotReadFile:      "Impossibile leggere il file: %s",
 		MsgHelpDateFormat:      "formato strftime per il risultato del calendario",
@@ -513,6 +517,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "escribir el resultado en el descriptor de archivo N",
 		MsgHelpInputFD:         "leer la entrada del teclado desde el descriptor de archivo N",
 		MsgHelpNoMouse:         "desactivar el seguimiento del ratón",
+		MsgHelpScrollbar:       "mostrar una barra de desplazamiento cuando el contenido se desborda",
 		MsgHelpStdout:          "escribir el resultado en stdout",
 		MsgCannotReadFile:      "No se puede leer el archivo: %s",
 		MsgHelpDateFormat:      "formato strftime para el resultado del calendario",
@@ -608,6 +613,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "écrire le résultat dans le descripteur de fichier N",
 		MsgHelpInputFD:         "lire la saisie clavier depuis le descripteur de fichier N",
 		MsgHelpNoMouse:         "désactiver le suivi de la souris",
+		MsgHelpScrollbar:       "afficher une barre de défilement lorsque le contenu déborde",
 		MsgHelpStdout:          "écrire le résultat sur stdout",
 		MsgCannotReadFile:      "Impossible de lire le fichier : %s",
 		MsgHelpDateFormat:      "format strftime pour le résultat du calendrier",
@@ -703,6 +709,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "結果をファイル記述子 N に書き込む",
 		MsgHelpInputFD:         "ファイル記述子 N からキーボード入力を受け取る",
 		MsgHelpNoMouse:         "マウス追跡を無効にする",
+		MsgHelpScrollbar:       "内容があふれたときにスクロールバーを表示",
 		MsgHelpStdout:          "結果を stdout に書き込む",
 		MsgCannotReadFile:      "ファイルを読み込めません: %s",
 		MsgHelpDateFormat:      "カレンダー結果の strftime 形式",
@@ -798,6 +805,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "将结果写入文件描述符 N",
 		MsgHelpInputFD:         "从文件描述符 N 读取键盘输入",
 		MsgHelpNoMouse:         "禁用鼠标跟踪",
+		MsgHelpScrollbar:       "内容溢出时显示滚动条",
 		MsgHelpStdout:          "将结果写入标准输出",
 		MsgCannotReadFile:      "无法读取文件：%s",
 		MsgHelpDateFormat:      "日历结果的 strftime 格式",
@@ -893,6 +901,7 @@ var catalogs = map[string]map[string]string{
 		MsgHelpOutputFD:        "將結果寫入檔案描述元 N",
 		MsgHelpInputFD:         "從檔案描述元 N 讀取鍵盤輸入",
 		MsgHelpNoMouse:         "停用滑鼠追蹤",
+		MsgHelpScrollbar:       "內容溢出時顯示捲軸",
 		MsgHelpStdout:          "將結果寫入標準輸出",
 		MsgCannotReadFile:      "無法讀取檔案：%s",
 		MsgHelpDateFormat:      "日曆結果的 strftime 格式",

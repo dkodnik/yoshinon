@@ -168,9 +168,10 @@ func runMenu(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := menu.Menu_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
@@ -242,9 +243,10 @@ func runRadiolist(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := radiolist.Radiolist_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
@@ -325,9 +327,10 @@ func runChecklist(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := checklist.Checklist_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
@@ -455,9 +458,10 @@ func runTextbox(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := textbox.Textbox_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, Timeout: common.Timeout,
 		TabCorrect: common.TabCorrect, TabLen: common.TabLen,
@@ -480,9 +484,10 @@ func runForm(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 4)
 	m := form.Form_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,

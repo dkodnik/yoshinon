@@ -25,13 +25,14 @@ output conventions of the original tools.
   `--help-button`/`--help-label`,
   `--item-help`, `--help-tags`, `--help-status`, `--no-items`/`--noitem`,
   `--no-tags`/`--notags`, `--default-item`, `--visit-items`,
-  `--column-separator`, `--tab-correct`, `--tab-len`, `--input-fd`, `--no-mouse`, `--max-input`, `--timeout` and
+  `--column-separator`, `--tab-correct`, `--tab-len`, `--input-fd`, `--no-mouse`, `--scrollbar`, `--max-input`, `--timeout` and
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
 - Mouse reporting is enabled by default in yoshinon; `--no-mouse` is forwarded
-  and disables terminal mouse tracking.
+  and disables terminal mouse tracking. `--scrollbar` is forwarded for a
+  purely visual right-margin scroll indicator on overflowing scrollable boxes.
 - Chained widgets: a second box option starts the next box, `--and-widget` is
   forwarded, each widget's options are reordered independently, and checklist
   statuses are normalized per widget.

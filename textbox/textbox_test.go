@@ -19,6 +19,7 @@ func setGlobals() {
 	border = "rounded"
 	ok_label = ""
 	timeout_secs = 0
+	scrollbar = false
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -111,6 +112,41 @@ func TestUpdateAndView(t *testing.T) {
 	updated, cmd = updated.(model).Update(TimeoutMsg{Seq: seq})
 	if got := updated.(model); !got.cancelled || cmd == nil {
 		t.Errorf("timeout should fire for seq %d: %+v", seq, got)
+	}
+}
+
+func TestScrollbarView(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	scrollbar = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if !strings.Contains(out, ScrollbarThumbCell) || !strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("overflowing textbox did not draw a scrollbar:\n%q", out)
+	}
+	// Scrolling to the end moves the thumb but keeps the indicator visible.
+	m := model{scrollY: maxScrollY()}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	if !strings.Contains(out, ScrollbarThumbCell) || !strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("scrolled textbox did not draw a scrollbar:\n%q", out)
+	}
+	lines = []string{"only", "two"}
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if strings.Contains(out, ScrollbarThumbCell) || strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("fitting textbox drew a scrollbar:\n%q", out)
+	}
+	lines = []string{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"}
+	scrollbar = false
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{}).View()
+	})
+	if strings.Contains(out, ScrollbarThumbCell) || strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("textbox drew a scrollbar without --scrollbar:\n%q", out)
 	}
 }
 

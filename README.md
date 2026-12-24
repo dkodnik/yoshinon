@@ -12,7 +12,7 @@ Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
 Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `2` for Help (`--help-button`), `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
-`--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` is accepted as a compatibility flag.
+`--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` draws a right-margin scroll indicator when `--textbox`, `--menu`, `--checklist`, `--radiolist` or `--form` content overflows. The scrollbar is purely visual and does not react to mouse clicks; without the flag nothing is drawn.
 The Stage 2 boxes follow the same result and exit-code conventions:
 
 - `--textbox FILE HEIGHT WIDTH` shows a file with arrow/vi/PageUp/PageDown/Home/End scrolling and an `<OK>` button. Enter/OK exits `0`, Esc/Ctrl+C exits `255`, and unreadable files exit `1` with a localized error.
@@ -92,6 +92,7 @@ Options:
   --single-quoted           use single quotes for quoted results
   --input-fd    <n>         read keyboard input from file descriptor N
   --no-mouse                disable mouse tracking
+  --scrollbar               draw a scrollbar when content overflows
   --output-fd   <n>         write the result to file descriptor N
   --stdout                  write the result to stdout
   --list-themes             print available themes
@@ -177,8 +178,13 @@ type for legacy scripts.
   like Esc/Cancel and exits with status `255`; `0` disables the timer.
   `--pause` ignores `--timeout` because it has its own countdown.
 - `--date-format` and `--time-format` use `strftime` directives for
-  `--calendar` and `--timebox`. `--scrolltext`/`--scrollbar` are accepted for
-  whiptail compatibility.
+  `--calendar` and `--timebox`. `--scrolltext` is accepted for whiptail
+  compatibility (and as a `--textbox` alias).
+- `--scrollbar` draws a vertical scroll indicator on the right margin of
+  `--textbox`, `--menu`, `--checklist`, `--radiolist` and `--form` only when
+  the content overflows the visible area. The track/thumb are display-only
+  and ignore the mouse; without the flag no scrollbar is drawn, and auto-fit
+  and minimum-size errors are unchanged.
 - `--separate-output` emits one checklist tag per line (raw unless `--quoted`),
   and `--output-separator` (or `--separator`) overrides the separator. Joined
   checklist output uses dialog's quoting rules. `--quoted`/`--single-quoted`
@@ -193,7 +199,8 @@ type for legacy scripts.
   button, list row or input field; double-clicking a button activates it; the
   wheel scrolls `--menu`, `--checklist`, `--radiolist`, `--fselect` and
   `--textbox`. `--no-mouse` emits no tracking sequences and ignores mouse
-  events, leaving results and other terminal output unchanged.
+  events, leaving results and other terminal output unchanged. A `--scrollbar`
+  indicator is purely visual and ignores mouse events as well.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
 - `--separate-widget STR` joins the results of chained widgets with `STR`

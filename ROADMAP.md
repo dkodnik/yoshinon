@@ -222,7 +222,7 @@ widget family or option.
 - Mouse is on by default like in dialog; PTY/subprocess tests confirm that
   non-mouse runs and captured output do not change.
 
-### Stage 3.17 — `--scrollbar`
+### Stage 3.17 — `--scrollbar` (complete)
 
 - `--scrollbar` (already accepted as a no-op) draws a scroll indicator on the
   right margin of scrollable widgets (`textbox`, `menu`, `checklist`,
