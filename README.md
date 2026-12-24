@@ -13,6 +13,7 @@ If the requested box is larger than the terminal, it is automatically shrunk to 
 Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `2` for Help (`--help-button`), `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
 `--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` draws a right-margin scroll indicator when `--textbox`, `--menu`, `--checklist`, `--radiolist` or `--form` content overflows. The scrollbar is purely visual and does not react to mouse clicks; without the flag nothing is drawn.
+Long `--menu`, `--checklist` and `--radiolist` lists support Home/End, PageUp/PageDown and first-letter shortcuts that cycle through matching rows while keeping the cursor visible.
 The Stage 2 boxes follow the same result and exit-code conventions:
 
 - `--textbox FILE HEIGHT WIDTH` shows a file with arrow/vi/PageUp/PageDown/Home/End scrolling and an `<OK>` button. Enter/OK exits `0`, Esc/Ctrl+C exits `255`, and unreadable files exit `1` with a localized error.
@@ -159,6 +160,15 @@ type for legacy scripts.
   separator). Both leave the exit code at `2`.
 - `--default-item TAG` matches a list tag exactly and positions the cursor and
   scroll offset so it is visible initially.
+- Long lists in `--menu`, `--checklist` and `--radiolist` navigate with
+  Up/Down (or `j`/`k`), Home/End, PageUp/PageDown and first-letter shortcuts
+  (case-insensitive). Repeated shortcut presses cycle through matching rows
+  after the cursor and wrap around, and every movement keeps the cursor inside
+  the visible viewport. Shortcuts match the row's displayed label: the tag
+  normally and with `--no-items`, or the description with `--no-tags`; button
+  letter shortcuts (the capitalized letter of each label, e.g. `o`/`c` for
+  OK/Cancel) follow focus. With `--visit-items`, Tab from the list reaches the
+  buttons and letter shortcuts then target buttons instead of moving the list.
 - `--visit-items` makes the item list a focus state in Tab/Shift+Tab traversal
   for `--menu`, `--checklist`, `--radiolist` and `--form`; the cursor starts
   on the list. When combined with `--defaultno` or `--default-button`, the

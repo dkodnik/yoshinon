@@ -22,6 +22,8 @@
 #    natively to yoshinon.
 #  * --scrollbar draws a non-interactive right-margin scrollbar on overflowing
 #    scrollable boxes; --tab-correct/--tab-len and --no-mouse are forwarded.
+#  * List navigation keys (Home/End/PageUp/PageDown and first-letter shortcuts)
+#    are not translated and reach yoshinon unchanged for menu/checklist/radiolist.
 #  * Stage 2 boxes (--textbox, --form, --fselect, --dselect, --calendar,
 #    --timebox, --pause, --progressbox) are forwarded to yoshinon.
 #  * --infobox is non-blocking here (yoshinon has no infobox).

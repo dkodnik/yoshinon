@@ -230,7 +230,7 @@ widget family or option.
 - Without the flag nothing is drawn; auto-fit and minimum-size errors stay
   unchanged.
 
-### Stage 3.18 — Long-list and keyboard navigation
+### Stage 3.18 — Long-list and keyboard navigation (complete)
 
 - First-letter tag shortcuts in `menu`, `radiolist` and `checklist`, plus
   Home/End and PageUp/PageDown; the cursor always stays visible while
