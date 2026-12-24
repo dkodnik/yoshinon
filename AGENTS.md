@@ -58,8 +58,11 @@ codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
 `--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
-`--input-fd`, `--no-mouse`, `--scrollbar`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
-interactive boxes directly in automation.
+`--input-fd`, `--no-mouse`, `--scrollbar`, long-list navigation and
+first-letter tag/button shortcuts (`--default-item`, `--no-items`/`--no-tags`,
+`--visit-items`), Stage 2 boxes, date/time formats and wrapper forwarding).
+Tests that launch a box always use a PTY helper; do not run interactive boxes
+directly in automation.
 
 ## 2. Install
 
@@ -319,6 +322,15 @@ forwarded by the wrapper:
 - `--tab-correct`: expands tabs to spaces in displayed text; `--tab-len N`
   sets the tab stop width for `--textbox` (default 8), while other widgets
   display a tab as a single space
+- long-list keyboard navigation in `--menu`, `--checklist` and `--radiolist`
+  via `ui.MoveListCursor`, `ui.FindListHotkey`, `ui.FindButtonHotkey` and
+  `ui.HotkeyRune` in `ui/listnav.go`: Up/Down (`j`/`k`), Home/End,
+  PageUp/PageDown, and case-insensitive first-letter shortcuts that cycle
+  through matching rows and keep the cursor in the visible viewport;
+  shortcuts match the displayed row (tag, or description under `--no-tags`),
+  work with `--default-item` and `--no-items`/`--no-tags`, and follow focus so
+  with `--visit-items` button focus applies letter shortcuts to button labels
+  (first uppercase label letter) instead of the list
 - `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
 - `--input-fd N` reads keyboard input from file descriptor `N` instead of
   stdin, keeping stdin available for `--gauge`/`--progressbox` data pipes;

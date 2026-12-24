@@ -137,6 +137,24 @@ func okShown() bool {
 	return !(no_ok && (extra_button || !no_cancel || help_button))
 }
 
+// buttonLabels returns the visible button labels in focus-state order.
+func buttonLabels() []string {
+	labels := []string{}
+	if okShown() {
+		labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+	}
+	if extra_button {
+		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+	}
+	if !no_cancel {
+		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+	}
+	if help_button {
+		labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
+	}
+	return labels
+}
+
 func lastFocusState() int {
 	// State 1 is the content area and state 2 is the first visible button.
 	// OK, Extra, Cancel and Help follow in the same order as they are drawn.
@@ -244,6 +262,14 @@ func helpResult(m model) string {
 	return ""
 }
 
+// listPage is the PageUp/PageDown step for the current list viewport.
+func listPage(height int) int {
+	if height < 1 {
+		return 1
+	}
+	return height
+}
+
 // rowBody returns the visible text of list row i.  --no-tags hides the tag
 // and shows only the description; --no-items shows only the tag.  When both
 // flags are set --no-items is ignored and the description wins, as in dialog.
@@ -332,25 +358,44 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "down", "j":
 			if m.yesno == 1 {
-				if m.cursor < len(items)-1 {
-					m.cursor++
-				}
-				if m.position < listheight-1 {
-					m.position++
-				}
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, 1, len(items), listheight)
 			} else {
 				m.yesno = cycleFocus(m.yesno, 1)
 			}
 		case "up", "k":
 			if m.yesno == 1 {
-				if m.cursor > 0 {
-					m.cursor--
-				}
-				if m.position > 0 {
-					m.position--
-				}
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, -1, len(items), listheight)
 			} else {
 				m.yesno = cycleFocus(m.yesno, -1)
+			}
+		case "home":
+			if m.yesno == 1 {
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, -len(items), len(items), listheight)
+			}
+		case "end":
+			if m.yesno == 1 {
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, len(items), len(items), listheight)
+			}
+		case "pgup":
+			if m.yesno == 1 {
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, -listPage(listheight), len(items), listheight)
+			}
+		case "pgdown":
+			if m.yesno == 1 {
+				m.cursor, m.position = MoveListCursor(m.cursor, m.position, listPage(listheight), len(items), listheight)
+			}
+		default:
+			if key, ok := HotkeyRune(msg.String()); ok {
+				if m.yesno == 1 {
+					if idx, found := FindListHotkey(m.cursor, len(items), key, rowBody); found {
+						m.cursor, m.position = MoveListCursor(m.cursor, m.position, idx-m.cursor, len(items), listheight)
+					}
+				} else if m.yesno >= 2 {
+					if idx := FindButtonHotkey(key, buttonLabels()); idx >= 0 {
+						m.yesno = idx + 2
+						return m.activate()
+					}
+				}
 			}
 		}
 		return m, timer
@@ -449,19 +494,7 @@ func (m model) View() tea.View {
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
 	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := []string{}
-	if okShown() {
-		labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
-	}
-	if extra_button {
-		labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
-	}
-	if !no_cancel {
-		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
-	}
-	if help_button {
-		labels = append(labels, i18n.Label(help_label, i18n.MsgHelp))
-	}
+	labels := buttonLabels()
 	active := -1
 	if m.yesno >= 2 && m.yesno <= lastFocusState() {
 		active = m.yesno - 2

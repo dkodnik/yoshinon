@@ -2845,6 +2845,146 @@ func TestStage317Scrollbar(t *testing.T) {
 	})
 }
 
+func TestStage318NavigationAndShortcuts(t *testing.T) {
+	run := func(t *testing.T, args []string, input string) (ttyOut, stdout string, code int) {
+		t.Helper()
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, input)
+		return ttyOut, stdout, exitCode(t, err)
+	}
+
+	longMenu := []string{"--menu", "Pick", "12", "50", "3",
+		"alpha", "Alpha", "bravo", "Bravo", "charlie", "Charlie",
+		"delta", "Delta", "echo", "Echo", "foxtrot", "Foxtrot"}
+
+	t.Run("menu Home End PageUp PageDown and default-item", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			args  []string
+			input string
+			want  string
+		}{
+			{"end", longMenu, "\x1b[F\r", "foxtrot"},
+			{"home", append([]string{"--default-item", "delta"}, longMenu...), "\x1b[H\r", "alpha"},
+			{"pgdown", longMenu, "\x1b[6~\r", "delta"},
+			{"pgup", longMenu, "\x1b[F\x1b[5~\r", "charlie"},
+			{"default-item", append([]string{"--default-item", "delta"}, longMenu...), "\r", "delta"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				out, stdout, code := run(t, tc.args, tc.input)
+				if code != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", code, out)
+				}
+				if stdout != tc.want {
+					t.Errorf("stdout = %q, want %q\n%s", stdout, tc.want, out)
+				}
+			})
+		}
+	})
+
+	t.Run("first-letter tag shortcuts cycle and ignore case", func(t *testing.T) {
+		args := []string{"--menu", "Pick", "12", "50", "3",
+			"alpha", "Alpha", "bravo", "Bravo", "alice", "Alice", "charlie", "Charlie"}
+		for _, tc := range []struct {
+			name  string
+			input string
+			want  string
+		}{
+			{"next match", "a\r", "alice"},
+			{"cycle matches", "aa\r", "alpha"},
+			{"uppercase key", "A\r", "alice"},
+			{"unknown letter", "z\r", "alpha"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				out, stdout, code := run(t, args, tc.input)
+				if code != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", code, out)
+				}
+				if stdout != tc.want {
+					t.Errorf("stdout = %q, want %q\n%s", stdout, tc.want, out)
+				}
+			})
+		}
+	})
+
+	t.Run("checklist and radiolist shortcuts keep toggle semantics", func(t *testing.T) {
+		cases := []struct {
+			name string
+			args []string
+			want string
+		}{
+			{
+				"checklist",
+				[]string{"--checklist", "Pick", "12", "50", "3",
+					"alpha", "Alpha", "OFF", "bravo", "Bravo", "OFF", "charlie", "Charlie", "OFF"},
+				"charlie",
+			},
+			{
+				"radiolist",
+				[]string{"--radiolist", "Pick", "12", "50", "3",
+					"alpha", "Alpha", "ON", "bravo", "Bravo", "OFF", "charlie", "Charlie", "OFF"},
+				"charlie",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				out, stdout, code := run(t, tc.args, "c \r")
+				if code != 0 {
+					t.Fatalf("exit = %d, want 0\n%s", code, out)
+				}
+				if stdout != tc.want {
+					t.Errorf("stdout = %q, want %q\n%s", stdout, tc.want, out)
+				}
+			})
+		}
+	})
+
+	t.Run("shortcuts compose with no-items and no-tags", func(t *testing.T) {
+		out, stdout, code := run(t, []string{"--no-items", "--menu", "Pick", "12", "50", "3",
+			"alpha", "beta", "gamma"}, "b\r")
+		if code != 0 || stdout != "beta" {
+			t.Errorf("no-items hotkey: code %d stdout %q, want 0 and beta\n%s", code, stdout, out)
+		}
+
+		noTags := []string{"--no-tags", "--menu", "Pick", "12", "50", "3",
+			"x", "Alice", "y", "Bob", "z", "Carol"}
+		out, stdout, code = run(t, noTags, "c\r")
+		if code != 0 || stdout != "z" {
+			t.Errorf("no-tags displayed description hotkey: code %d stdout %q, want 0 and z\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, noTags, "x\r")
+		if code != 0 || stdout != "x" {
+			t.Errorf("no-tags hidden tag shortcut moved cursor: code %d stdout %q, want 0 and x\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, append([]string{"--default-item", "y"}, noTags...), "\r")
+		if code != 0 || stdout != "y" {
+			t.Errorf("no-tags default-item: code %d stdout %q, want 0 and y\n%s", code, stdout, out)
+		}
+	})
+
+	t.Run("visit-items shortcut target follows focus", func(t *testing.T) {
+		args := []string{"--visit-items", "--menu", "Pick", "12", "50", "3",
+			"alpha", "Alpha", "bravo", "Bravo", "charlie", "Charlie"}
+
+		out, stdout, code := run(t, args, "b\r")
+		if code != 0 || stdout != "bravo" {
+			t.Errorf("list-focused shortcut: code %d stdout %q, want 0 and bravo\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, args, "\tc")
+		if code != 1 || stdout != "" {
+			t.Errorf("button-focused shortcut: code %d stdout %q, want 1 and empty\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, args, "\to")
+		if code != 0 || stdout != "alpha" {
+			t.Errorf("OK button shortcut: code %d stdout %q, want 0 and alpha\n%s", code, stdout, out)
+		}
+		out, stdout, code = run(t, args, "\tb\t\t\r")
+		if code != 0 || stdout != "alpha" {
+			t.Errorf("tag shortcut while on buttons moved list: code %d stdout %q, want 0 and alpha\n%s", code, stdout, out)
+		}
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {

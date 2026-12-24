@@ -745,3 +745,93 @@ func TestMouseClickAndWheel(t *testing.T) {
 	})
 	no_mouse = false
 }
+
+func TestStage318ListNavigation(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	tags = []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "alpha2"}
+	items = []string{"A", "B", "C", "D", "E", "F", "G", "A2"}
+	listheight = 3
+
+	cases := []struct {
+		name     string
+		start    model
+		key      tea.KeyMsg
+		cursor   int
+		position int
+		yesno    int
+		quit     bool
+	}{
+		{"home", model{cursor: 6, position: 2, yesno: 1}, testutil.Key(tea.KeyHome), 0, 0, 1, false},
+		{"end", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyEnd), 7, 2, 1, false},
+		{"pgdown", model{cursor: 0, position: 0, yesno: 1}, testutil.Key(tea.KeyPgDown), 3, 2, 1, false},
+		{"pgup", model{cursor: 6, position: 2, yesno: 1}, testutil.Key(tea.KeyPgUp), 3, 0, 1, false},
+		{"down scrolls", model{cursor: 2, position: 2, yesno: 1}, testutil.Key(tea.KeyDown), 3, 2, 1, false},
+		{"hotkey cycles", model{cursor: 0, position: 0, yesno: 1}, testutil.KeyText("a"), 7, 2, 1, false},
+		{"hotkey wraps", model{cursor: 7, position: 2, yesno: 1}, testutil.KeyText("a"), 0, 0, 1, false},
+		{"hotkey uppercase", model{cursor: 0, position: 0, yesno: 1}, testutil.KeyText("G"), 6, 2, 1, false},
+		{"unknown hotkey", model{cursor: 2, position: 2, yesno: 1}, testutil.KeyText("z"), 2, 2, 1, false},
+		{"button hotkey activates", model{cursor: 2, position: 2, yesno: 2}, testutil.KeyText("c"), 2, 2, 3, true},
+		{"button hotkey unmatched", model{cursor: 2, position: 2, yesno: 2}, testutil.KeyText("a"), 2, 2, 2, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			updated, cmd := tc.start.Update(tc.key)
+			got := updated.(model)
+			if got.cursor != tc.cursor || got.position != tc.position || got.yesno != tc.yesno || got.chosen != "" {
+				t.Errorf("got {cursor:%d position:%d yesno:%d chosen:%q}, want {%d %d %d \"\"}",
+					got.cursor, got.position, got.yesno, got.chosen, tc.cursor, tc.position, tc.yesno)
+			}
+			if (cmd != nil) != tc.quit {
+				t.Errorf("quit command = %v, want quit=%v", cmd != nil, tc.quit)
+			}
+			if got.position < 0 || got.position >= listheight {
+				t.Errorf("cursor row %d is outside the %d-row viewport", got.position, listheight)
+			}
+		})
+	}
+
+	t.Run("no-tags matches displayed descriptions", func(t *testing.T) {
+		setGlobals()
+		tags = []string{"x", "y"}
+		items = []string{"Alpha", "Bravo"}
+		listheight = 2
+		no_tags = true
+		updated, _ := (model{cursor: 1, position: 1, yesno: 1}).Update(testutil.KeyText("a"))
+		if got := updated.(model); got.cursor != 0 || got.position != 0 {
+			t.Errorf("no-tags hotkey = {cursor:%d position:%d}, want {0 0}", got.cursor, got.position)
+		}
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(testutil.KeyText("x"))
+		if got := updated.(model); got.cursor != 0 {
+			t.Errorf("hidden tag hotkey moved cursor to %d", got.cursor)
+		}
+	})
+
+	t.Run("no-items matches tags", func(t *testing.T) {
+		setGlobals()
+		tags = []string{"alpha", "beta"}
+		items = []string{"x", "y"}
+		listheight = 2
+		no_items = true
+		updated, _ := (model{cursor: 0, position: 0, yesno: 1}).Update(testutil.KeyText("b"))
+		if got := updated.(model); got.cursor != 1 || got.position != 1 {
+			t.Errorf("no-items hotkey = {cursor:%d position:%d}, want {1 1}", got.cursor, got.position)
+		}
+	})
+
+	t.Run("visit-items keeps shortcut target with focus", func(t *testing.T) {
+		setGlobals()
+		tags = []string{"alpha", "bravo", "charlie"}
+		items = []string{"A", "B", "C"}
+		listheight = 2
+		visit_items = true
+		updated, _ := (model{cursor: 0, position: 0, yesno: 1}).Update(testutil.KeyText("b"))
+		if got := updated.(model); got.cursor != 1 || got.position != 1 || got.yesno != 1 {
+			t.Errorf("list hotkey with visit-items = %+v", got)
+		}
+		updated, cmd := (model{cursor: 1, position: 1, yesno: 2}).Update(testutil.KeyText("o"))
+		if got := updated.(model); got.cursor != 1 || got.chosen != "bravo" || cmd == nil {
+			t.Errorf("button hotkey with visit-items = %+v, cmd %v", got, cmd)
+		}
+	})
+}

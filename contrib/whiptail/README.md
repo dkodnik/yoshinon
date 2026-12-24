@@ -29,6 +29,9 @@ output conventions of the original tools.
   `--separate-output`,
   `--output-separator`/`--separator`, `--separate-widget`, `--quoted` and
   `--single-quoted` are forwarded natively to yoshinon.
+- List keyboard navigation (Home/End, PageUp/PageDown and first-letter
+  tag/button shortcuts) reaches yoshinon unchanged for `--menu`,
+  `--checklist` and `--radiolist`.
 - Case-insensitive `on`/`off` checklist/radiolist statuses.
 - Mouse reporting is enabled by default in yoshinon; `--no-mouse` is forwarded
   and disables terminal mouse tracking. `--scrollbar` is forwarded for a
