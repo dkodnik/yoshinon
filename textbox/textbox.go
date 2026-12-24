@@ -33,6 +33,7 @@ type Textbox_config struct {
 	Timeout     int
 	Input       *os.File
 	NoMouse     bool
+	Scrollbar   bool
 }
 
 var (
@@ -45,6 +46,7 @@ var (
 	ok_label     string
 	timeout_secs int
 	no_mouse     bool
+	scrollbar    bool
 	bgcolor      = "\033[1;48;2;100;149;237m"
 	cursorcolor  = "\033[1;48;2;152;245;225m"
 	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -239,6 +241,10 @@ func (m model) View() tea.View {
 		control := fmt.Sprintf("\033[%d;%dH", row, innerCol)
 		fmt.Fprint(os.Stderr, control+bgcolor+text+strings.Repeat(" ", padding)+"\033[0m"+boxcolor)
 	}
+	if scrollbar {
+		rightCol := (wscol-width)/2 + width + 1
+		DrawScrollbar(rightCol, topRow+2, rows, len(lines), rows, m.scrollY, cursorcolor, boxcolor)
+	}
 	row := (wsrow-height)/2 + height
 	col := (wscol-width)/2 + 3
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
@@ -289,6 +295,7 @@ func RunTextbox(m Textbox_config) int {
 	ok_label = m.OKLabel
 	timeout_secs = m.Timeout
 	no_mouse = m.NoMouse
+	scrollbar = m.Scrollbar
 	lines = read_lines(file)
 	if m.TabCorrect {
 		for i := range lines {

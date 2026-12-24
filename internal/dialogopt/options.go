@@ -63,6 +63,9 @@ type Options struct {
 	InputFDSet bool
 	NoMouse    bool // disable terminal mouse tracking
 
+	// Draw a right-margin scrollbar on overflowing scrollable widgets.
+	Scrollbar bool
+
 	// Result formatting options.
 	OutputFD        int // file descriptor, defaults to stdout (1)
 	SeparateOutput  bool
@@ -234,9 +237,12 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		}
 		opts.HelpLabel = value
 		return next + 1, true, nil
-	case "--scrolltext", "--scrollbar":
+	case "--scrolltext":
 		// Accepted for compatibility with dialog/whiptail; textbox
 		// already scrolls its contents.
+		return i + 1, true, nil
+	case "--scrollbar":
+		opts.Scrollbar = true
 		return i + 1, true, nil
 	case "--defaultno":
 		opts.DefaultNo = true

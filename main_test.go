@@ -2748,6 +2748,103 @@ func TestStage316Mouse(t *testing.T) {
 	})
 }
 
+func TestStage317Scrollbar(t *testing.T) {
+	run := func(t *testing.T, args []string, input string) (ttyOut, stdout string, code int) {
+		t.Helper()
+		ttyOut, stdout, err := runCommandPTYCaptured(t, helperCommand(t, boxFirst(args...)...), 24, 80, input)
+		return ttyOut, stdout, exitCode(t, err)
+	}
+	assertBar := func(t *testing.T, label, out string, want bool) {
+		t.Helper()
+		has := strings.Contains(out, "█") && strings.Contains(out, "░")
+		if has != want {
+			t.Errorf("%s scrollbar present = %v, want %v\n%s", label, has, want, out)
+		}
+	}
+
+	t.Run("textbox", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "lines.txt")
+		var lines strings.Builder
+		for i := 1; i <= 10; i++ {
+			fmt.Fprintf(&lines, "L%02d\n", i)
+		}
+		if err := os.WriteFile(file, []byte(lines.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, _, code := run(t, []string{"--scrollbar", "--textbox", file, "8", "40"}, "\r")
+		if code != 0 {
+			t.Fatalf("textbox exit = %d, want 0\n%s", code, out)
+		}
+		assertBar(t, "textbox", out, true)
+		out, _, code = run(t, []string{"--textbox", file, "8", "40"}, "\r")
+		if code != 0 {
+			t.Fatalf("textbox without flag exit = %d, want 0\n%s", code, out)
+		}
+		assertBar(t, "textbox without flag", out, false)
+	})
+
+	listArgs := func(box string) []string {
+		args := []string{"--scrollbar", box, "Pick", "10", "50", "3"}
+		for _, row := range [][3]string{{"a", "Alpha", "off"}, {"b", "Bravo", "off"}, {"c", "Charlie", "off"}, {"d", "Delta", "off"}, {"e", "Echo", "off"}} {
+			if box == "--menu" {
+				args = append(args, row[0], row[1])
+			} else {
+				args = append(args, row[0], row[1], row[2])
+			}
+		}
+		return args
+	}
+	for _, box := range []string{"--menu", "--checklist", "--radiolist"} {
+		t.Run(strings.TrimPrefix(box, "--"), func(t *testing.T) {
+			out, _, code := run(t, listArgs(box), "\r")
+			if code != 0 {
+				t.Fatalf("%s exit = %d, want 0\n%s", box, code, out)
+			}
+			assertBar(t, box, out, true)
+			plain := listArgs(box)
+			plain = append([]string{plain[1]}, plain[2:]...)
+			out, _, code = run(t, plain, "\r")
+			if code != 0 {
+				t.Fatalf("%s without flag exit = %d, want 0\n%s", box, code, out)
+			}
+			assertBar(t, box+" without flag", out, false)
+		})
+	}
+
+	t.Run("scrollbar ignores mouse clicks", func(t *testing.T) {
+		click := func(col, row int) string {
+			return fmt.Sprintf("\033[<0;%d;%dM\033[<0;%d;%dm", col, row, col, row)
+		}
+		args := append([]string{"--default-item", "c"}, listArgs("--menu")...)
+		// 10x50 menu on 24x80: scrollbar column is 66, list rows start at 13.
+		out, stdout, code := run(t, args, click(66, 13)+"\r")
+		if code != 0 || stdout != "c" {
+			t.Errorf("scrollbar click changed menu selection: code %d stdout %q, want 0 and c\n%s", code, stdout, out)
+		}
+	})
+
+	t.Run("form", func(t *testing.T) {
+		args := []string{
+			"--scrollbar", "--form", "Fill", "12", "50", "2",
+			"One:", "1", "1", "one", "1", "10", "8", "0",
+			"Two:", "2", "1", "two", "2", "10", "8", "0",
+			"Three:", "3", "1", "three", "3", "10", "8", "0",
+			"Four:", "4", "1", "four", "4", "10", "8", "0",
+		}
+		out, _, code := run(t, args, "\r")
+		if code != 0 {
+			t.Fatalf("form exit = %d, want 0\n%s", code, out)
+		}
+		assertBar(t, "form", out, true)
+		plain := append([]string{args[1]}, args[2:]...)
+		out, _, code = run(t, plain, "\r")
+		if code != 0 {
+			t.Fatalf("form without flag exit = %d, want 0\n%s", code, out)
+		}
+		assertBar(t, "form without flag", out, false)
+	})
+}
+
 func TestHelpMentionsNewOptions(t *testing.T) {
 	stdout, _, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if got := exitCode(t, err); got != 0 {
@@ -2759,7 +2856,7 @@ func TestHelpMentionsNewOptions(t *testing.T) {
 		"--default-item", "--visit-items", "--column-separator", "--tab-correct", "--tab-len", "--max-input",
 		"--help-tags", "--help-status", "--no-items", "--no-tags", "--nook",
 		"--timeout", "--separate-output", "--output-separator",
-		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--input-fd", "--no-mouse", "--output-fd", "--stdout",
+		"--separate-widget", "--and-widget", "--quoted", "--single-quoted", "--input-fd", "--no-mouse", "--scrollbar", "--output-fd", "--stdout",
 		"--date-format", "--time-format", "--textbox", "--scrolltext",
 		"--form", "--fselect", "--dselect", "--calendar", "--timebox",
 		"--pause", "--progressbox",

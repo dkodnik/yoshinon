@@ -58,7 +58,7 @@ codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
 `--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
-`--input-fd`, `--no-mouse`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
+`--input-fd`, `--no-mouse`, `--scrollbar`, Stage 2 boxes, date/time formats and wrapper forwarding). Tests that launch a box always use a PTY helper; do not run
 interactive boxes directly in automation.
 
 ## 2. Install
@@ -336,12 +336,17 @@ forwarded by the wrapper:
 - chaining: `--and-widget` is forwarded and a second box starts the next widget
 - date/time display: `--date-format` and `--time-format` (`strftime`
   directives)
-- `--scrolltext`/`--scrollbar` accepted as whiptail-compatible flags
+- `--scrolltext` accepted as a whiptail-compatible flag; `--scrollbar` draws a
+  non-interactive right-margin scrollbar (via `ui.DrawScrollbar` in
+  `ui/scrollbar.go`) on overflowing `--textbox`, `--menu`, `--checklist`,
+  `--radiolist` and `--form`; no indicator is drawn without the flag and
+  auto-fit/minimum-size behavior is unchanged
 
 Stage 2 boxes are available natively and through the wrapper:
 
 - `--textbox FILE HEIGHT WIDTH` (also `--scrolltext`) shows a scrollable file;
-  Enter/OK exits 0, Esc/Ctrl+C exits 255 and unreadable files exit 1.
+  Enter/OK exits 0, Esc/Ctrl+C exits 255 and unreadable files exit 1;
+  `--scrollbar` adds a visual scroll indicator when the file overflows.
 - `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...`
   repeating 8-token items; only `FLEN > 0` fields are editable and printed
   (one per line with trailing separator, or `--output-separator`).

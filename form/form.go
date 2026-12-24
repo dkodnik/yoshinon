@@ -62,6 +62,7 @@ type Form_config struct {
 	Timeout       int
 	Input         *os.File
 	NoMouse       bool
+	Scrollbar     bool
 }
 
 var (
@@ -84,6 +85,8 @@ var (
 	visit_items    bool
 	timeout_secs   int
 	no_mouse       bool
+	scrollbar      bool
+	formheight     int
 	bgcolor        = "\033[1;48;2;100;149;237m"
 	cursorcolor    = "\033[1;48;2;152;245;225m"
 	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
@@ -126,6 +129,58 @@ func displayWidth(item Item) int {
 
 func editable(item Item) bool {
 	return item.FieldLen > 0
+}
+
+// formVisibleRows returns the number of form rows used for the scrollbar
+// viewport.  --form's formheight selects the area, clamped to the rows
+// available inside the box between the message and the buttons.
+func formVisibleRows() int {
+	maxRows := height - 4
+	if maxRows < 1 {
+		maxRows = 1
+	}
+	rows := formheight
+	if rows <= 0 || rows > maxRows {
+		rows = maxRows
+	}
+	return rows
+}
+
+func formContentRows(m model) int {
+	total := 0
+	for _, item := range m.items {
+		if row := ordinate(item.LabelY) + 1; row > total {
+			total = row
+		}
+		if row := ordinate(item.ItemY) + 1; row > total {
+			total = row
+		}
+	}
+	return total
+}
+
+// formScrollOffset follows the focused field so the scrollbar thumb reflects
+// the part of the form currently being edited.
+func formScrollOffset(m model) int {
+	total := formContentRows(m)
+	visible := formVisibleRows()
+	if total <= visible {
+		return 0
+	}
+	focusRow := 0
+	if m.focus >= 0 && m.focus < len(m.items) {
+		focusRow = ordinate(m.items[m.focus].ItemY)
+	} else if m.focus >= len(m.items) && len(m.items) > 0 {
+		focusRow = total - 1
+	}
+	offset := focusRow - visible + 1
+	if offset < 0 {
+		offset = 0
+	}
+	if maxOffset := total - visible; offset > maxOffset {
+		offset = maxOffset
+	}
+	return offset
 }
 
 func initialModel(items []Item) model {
@@ -503,6 +558,11 @@ func (m model) View() tea.View {
 		active := i == m.focus
 		renderField(itemRow, itemCol, displayWidth(item), value, active)
 	}
+	if scrollbar {
+		rightCol := (wscol-width)/2 + width + 1
+		DrawScrollbar(rightCol, baseRow, formVisibleRows(), formContentRows(m),
+			formVisibleRows(), formScrollOffset(m), cursorcolor, boxcolor)
+	}
 	row := buttonRow
 	col := (wscol-width)/2 + 3
 	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
@@ -570,6 +630,8 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	visit_items = m.VisitItems
 	timeout_secs = m.Timeout
 	no_mouse = m.NoMouse
+	scrollbar = m.Scrollbar
+	formheight = m.FormHeight
 	items := make([]Item, len(m.Items))
 	copy(items, m.Items)
 	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)

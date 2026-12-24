@@ -29,6 +29,8 @@ func setGlobals() {
 	default_button = ""
 	visit_items = false
 	timeout_secs = 0
+	scrollbar = false
+	formheight = 0
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -131,6 +133,37 @@ func TestUpdateAndView(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not contain %q", want)
 		}
+	}
+}
+
+func TestScrollbarView(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	items := sampleItems()
+	scrollbar = true
+	formheight = 2
+	m := initialModel(items)
+	m.focus = 2
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	if !strings.Contains(out, ScrollbarThumbCell) || !strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("overflowing form did not draw a scrollbar:\n%q", out)
+	}
+	scrollbar = false
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	if strings.Contains(out, ScrollbarThumbCell) || strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("form drew a scrollbar without --scrollbar:\n%q", out)
+	}
+	scrollbar = true
+	formheight = 8
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		m.View()
+	})
+	if strings.Contains(out, ScrollbarThumbCell) || strings.Contains(out, ScrollbarTrackCell) {
+		t.Errorf("fitting form drew a scrollbar:\n%q", out)
 	}
 }
 

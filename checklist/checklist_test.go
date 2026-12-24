@@ -40,6 +40,7 @@ func setGlobals() {
 	default_item = ""
 	visit_items = false
 	timeout_secs = 0
+	scrollbar = false
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
@@ -63,6 +64,38 @@ func TestInit(t *testing.T) {
 	}
 	if !strings.Contains(out, "╭") {
 		t.Errorf("Init did not draw a border")
+	}
+}
+
+func TestScrollbarView(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	tags = []string{"a", "b", "c", "d", "e"}
+	items = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo"}
+	status = []int{1, 0, 0, 0, 0}
+	listheight = 3
+	listwidth = 20
+	scrollbar = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 2, position: 2, yesno: 1}).View()
+	})
+	if !strings.Contains(out, ui.ScrollbarThumbCell) || !strings.Contains(out, ui.ScrollbarTrackCell) {
+		t.Errorf("overflowing checklist did not draw a scrollbar:\n%q", out)
+	}
+	scrollbar = false
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 2, position: 2, yesno: 1}).View()
+	})
+	if strings.Contains(out, ui.ScrollbarThumbCell) || strings.Contains(out, ui.ScrollbarTrackCell) {
+		t.Errorf("checklist drew a scrollbar without --scrollbar:\n%q", out)
+	}
+	scrollbar = true
+	listheight = 5
+	out = testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if strings.Contains(out, ui.ScrollbarThumbCell) || strings.Contains(out, ui.ScrollbarTrackCell) {
+		t.Errorf("fitting checklist drew a scrollbar:\n%q", out)
 	}
 }
 
