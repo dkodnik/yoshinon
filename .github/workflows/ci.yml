@@ -36,6 +36,38 @@ jobs:
       - name: Run tests
         run: go test ./...
 
+  race:
+    name: Go race detector
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests with race detector
+        run: go test -race ./...
+
+  shuffle:
+    name: Go shuffled tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests in shuffled order
+        run: go test -shuffle=on ./...
+
   compat:
     name: Compatibility corpus (dialog/whiptail)
     runs-on: ubuntu-latest
