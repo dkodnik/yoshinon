@@ -33,6 +33,13 @@ func Enabled() bool {
 	}
 }
 
+// InputStep is one delayed terminal input write.  WaitFor, when non-empty,
+// delays the write until that text appears in the captured terminal output.
+type InputStep struct {
+	WaitFor string
+	Input   string
+}
+
 // Invocation describes one widget invocation to run through either
 // implementation.
 type Invocation struct {
@@ -43,6 +50,9 @@ type Invocation struct {
 	// WaitFor delays writing Input until this text is visible on the PTY.
 	// When empty, the harness waits for a short output quiet period instead.
 	WaitFor string
+	// Steps, when non-empty, replaces Input and WaitFor with a sequence of
+	// delayed writes.  It is used for chained widgets or multi-screen flows.
+	Steps []InputStep
 	// Stdin, when non-nil, is fed to the process as standard input through a
 	// pipe instead of the pseudo-terminal.  It is used by data-pipe widgets
 	// such as gauge and progressbox; keyboard input still comes from the PTY.
@@ -71,6 +81,9 @@ type Invocation struct {
 	// reads the result from it instead of the conventional result stream.
 	// The CLI must be told to write there, typically with --output-fd.
 	OutputFD int
+	// InputFD, when greater than 2, attaches the terminal slave to that
+	// descriptor for widgets using --input-fd while Stdin may be a data pipe.
+	InputFD int
 }
 
 // Result is the observed outcome of one run.  Screen contains terminal UI
@@ -162,6 +175,9 @@ func Run(binary string, inv Invocation) (Result, error) {
 			return Result{}, fmt.Errorf("create output fd capture: %w", err)
 		}
 		extraForFD[inv.OutputFD] = outputFile
+	}
+	if inv.InputFD > 2 {
+		extraForFD[inv.InputFD] = slave
 	}
 	if inv.ControllingTTY {
 		ttyFD := 3
@@ -270,18 +286,24 @@ func Run(binary string, inv Invocation) (Result, error) {
 		close(processDone)
 	}()
 
-	if inv.Input != "" {
+	steps := inv.Steps
+	if len(steps) == 0 && inv.Input != "" {
+		steps = []InputStep{{WaitFor: inv.WaitFor, Input: inv.Input}}
+	}
+	if len(steps) != 0 {
 		select {
 		case <-screen.ready:
-			if inv.WaitFor != "" {
-				screen.waitContains(inv.WaitFor, 2*time.Second)
-				screen.waitQuiet(20 * time.Millisecond)
-			} else {
-				// Wait until the initial terminal setup stops drawing so the
-				// keystrokes are not lost while the UI is still initializing.
-				screen.waitQuiet(50 * time.Millisecond)
+			for _, step := range steps {
+				if step.WaitFor != "" {
+					screen.waitContains(step.WaitFor, 2*time.Second)
+					screen.waitQuiet(20 * time.Millisecond)
+				} else {
+					// Wait until the initial terminal setup stops drawing so the
+					// keystrokes are not lost while the UI is still initializing.
+					screen.waitQuiet(50 * time.Millisecond)
+				}
+				_, _ = io.WriteString(master, step.Input)
 			}
-			_, _ = io.WriteString(master, inv.Input)
 		case <-processDone:
 		case <-ctx.Done():
 		}
