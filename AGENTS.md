@@ -55,7 +55,10 @@ go test ./...
 
 CI (`.github/workflows/ci.yml`) runs on Linux with Go 1.26 for every push and
 pull request: `gofmt -s -l .` must report no files, then `go vet ./...` and
-`go test ./...`. The suite includes unit tests plus PTY/subprocess tests for
+`go test ./...`. The opt-in compatibility harness runs against real
+`dialog`/`whiptail` with `YOSHINON_COMPAT=1 go test .` and skips cleanly when
+no reference binary is installed or the variable is unset (see
+`internal/compat/README.md`). The suite includes unit tests plus PTY/subprocess tests for
 the real exit codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
