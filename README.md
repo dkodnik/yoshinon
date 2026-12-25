@@ -380,10 +380,11 @@ with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...` and
 For an opt-in comparison against installed `dialog` or `whiptail`, run
 `YOSHINON_COMPAT=1 go test .`; see
 [`internal/compat/README.md`](internal/compat/README.md). The baseline smoke
-test and the Stages 0-2 compatibility corpus (`YOSHINON_COMPAT=1 go test
+test and the Stages 0-3 compatibility corpus (`YOSHINON_COMPAT=1 go test
 -run TestCompatCorpus .`) skip cleanly when no reference binary is installed
-and the default test suite/CI stays green. The harness README documents the
-intentional differences (for example `--quoted` on input boxes and joined
+and the default test suite/CI stays green. CI runs the corpus in a Go
+container with `dialog` and `whiptail` installed. The harness README documents
+the intentional differences (for example `--quoted` on input boxes and joined
 checklist `--output-separator` formatting).
 
 For an automated, non-interactive setup runbook for AI agents (build,

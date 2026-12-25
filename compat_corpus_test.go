@@ -22,9 +22,11 @@ type stage02Case struct {
 	name            string
 	args            []string
 	input           string
+	steps           []compat.InputStep
 	stdin           *string
 	resultStdout    bool
 	outputFD        int
+	inputFD         int
 	timeout         int // whole-run timeout in seconds; zero uses the harness default
 	dialogOnly      bool
 	whiptailOnly    bool
@@ -32,6 +34,7 @@ type stage02Case struct {
 	bothTTY         bool
 	controllingTTY  bool
 	allowResultDiff string // documented intentional result-stream difference
+	env             []string
 }
 
 func stringPtr(s string) *string { return &s }
@@ -193,15 +196,26 @@ func TestCompatCorpusStages0To2(t *testing.T) {
 	if !compat.Enabled() {
 		t.Skip("set YOSHINON_COMPAT=1 to run compatibility corpus")
 	}
-	yoshinon := buildCompatYoshinon(t)
+	cases := stage02Corpus(t)
+
+	runCompatCorpus(t, []string{"dialog", "whiptail"}, cases)
+}
+
+func compatCorpusSetup(t *testing.T) (yoshinon, wrapper string) {
+	t.Helper()
+	yoshinon = buildCompatYoshinon(t)
 	wrapper, err := filepath.Abs("contrib/whiptail/yoshinon-wrapper.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := stage02Corpus(t)
+	return yoshinon, wrapper
+}
 
+func runCompatCorpus(t *testing.T, referenceNames []string, cases []stage02Case) {
+	t.Helper()
+	yoshinon, wrapper := compatCorpusSetup(t)
 	foundAny := false
-	for _, referenceName := range []string{"dialog", "whiptail"} {
+	for _, referenceName := range referenceNames {
 		reference, ok := compat.FindReference(referenceName)
 		if !ok {
 			t.Logf("skipping %s corpus: reference binary is not installed", referenceName)
@@ -221,6 +235,7 @@ func TestCompatCorpusStages0To2(t *testing.T) {
 					refInv := compat.Invocation{
 						Args:           tc.args,
 						Input:          tc.input,
+						Steps:          tc.steps,
 						Stdin:          tc.stdin,
 						Rows:           32,
 						Cols:           100,
@@ -228,6 +243,7 @@ func TestCompatCorpusStages0To2(t *testing.T) {
 						BothToTTY:      tc.bothTTY,
 						ControllingTTY: tc.controllingTTY,
 						OutputFD:       tc.outputFD,
+						InputFD:        tc.inputFD,
 					}
 					if tc.timeout > 0 {
 						refInv.Timeout = time.Duration(tc.timeout) * time.Second
@@ -237,7 +253,7 @@ func TestCompatCorpusStages0To2(t *testing.T) {
 						t.Fatalf("run reference %s: %v", reference, err)
 					}
 					wrapperInv := refInv
-					wrapperInv.Env = compatCorpusEnv(t, yoshinon)
+					wrapperInv.Env = append(compatCorpusEnv(t, yoshinon), tc.env...)
 					yoshinonResult, err := compat.Run(wrapper, wrapperInv)
 					if err != nil {
 						t.Fatalf("run yoshinon wrapper: %v", err)

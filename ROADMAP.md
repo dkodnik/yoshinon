@@ -275,7 +275,7 @@ dependency is stated.
   harness README.
 - Depends on 4.2.
 
-### Stage 4.4 — Compatibility corpus for Stage 3 flags
+### Stage 4.4 — Compatibility corpus for Stage 3 flags (complete)
 
 - Cases for every 3.x option as it lands; each 3.x PR adds its own cases, this
   substage owns the CI job that runs them in a container with `dialog`

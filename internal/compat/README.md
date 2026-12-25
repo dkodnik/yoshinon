@@ -23,6 +23,7 @@ Enable comparison tests explicitly:
 ```sh
 YOSHINON_COMPAT=1 go test .
 YOSHINON_COMPAT=1 go test -run TestCompatCorpus .
+YOSHINON_COMPAT=1 go test -run TestCompatCorpusStage3 .
 YOSHINON_COMPAT=1 go test -run TestCompat ./...
 ```
 
@@ -76,13 +77,48 @@ or is skipped for a reference that does not implement it.
 | whiptail `--defaultno --inputbox` | whiptail keeps OK focused and accepts the value (exit 0) | yoshinon follows dialog (Cancel focused, exit 1); this case is marked dialog-only in the corpus |
 | `--scrolltext` | whiptail-only flag; requires Tab to focus OK then Enter in this terminal setup | yoshinon also accepts `--scrolltext` as a native `--textbox` alias; checked against whiptail with the same key sequence |
 | Stage 2 widgets | whiptail does not implement `form`/`fselect`/`dselect`/`calendar`/`timebox`/`pause`/`progressbox` | covered against dialog; skipped for whiptail |
+| Tab focus from list/form content | dialog advances to the button after the current default (skipping OK on the first Tab); yoshinon focuses the first visible button | the Stage 3 corpus uses arrow keys or `--default-button` for deterministic button activation, and direct Tab traversal stays covered by yoshinon unit tests |
+| `--nook` with `--extra-button` or `--default-button ok` | dialog still accepts the hidden OK path and exits 0 for Extra/OK in these combinations | yoshinon treats hidden buttons as unavailable (Cancel fallback, or Extra exits 3); both flags are covered separately in the corpus |
+| `--help-status` with item-help containing spaces | dialog quotes the help text (`HELP "Hint Alpha" a b`) | yoshinon writes the help text unquoted (`HELP Hint Alpha a b`); these cases are marked `allowResultDiff` |
+| PageUp after list navigation | dialog can select a different row after PageUp following movement | yoshinon returns to the first row; this case is marked `allowResultDiff` |
 
 Screen layout, colours and animation are intentionally outside the
 comparison. Corpus cases spell the option `--nocancel` so both reference
 binaries accept it; the wrapper's legacy `--no-cancel` alias stays covered by
 the wrapper unit tests.
 
-## Stage 3 flags
+## Compatibility corpus (Stage 3)
 
-Compatibility cases for the Stage 3 options are added with `TestCompatCorpusStage3`
-in the Stage 4.4 substage.
+`TestCompatCorpusStage3` covers the Stage 3 options against `dialog` (whiptail
+does not implement these extensions, so the whiptail subset is skipped):
+
+- `--and-widget` chaining, forced continuation, cancel/Esc stopping, adjacent
+  widgets without `--and-widget`, and `--separate-widget` joining (including
+  per-widget separators and a checklist with `--separate-output`);
+- `--extra-button`/`--extra-label` on yes/no, msgbox, inputbox, passwordbox,
+  menu, checklist, radiolist, form, fselect and dselect;
+- `--help-button`/`--help-label`, `--item-help`, `--help-tags` and
+  `--help-status` for menu, checklist, radiolist and form, including quoted
+  help tags;
+- `--nook`/`--no-ok` and `--default-button` for yes/no, msgbox, inputbox,
+  list and form widgets, including `--defaultno` and hidden-button fallbacks;
+- `--no-items`, `--no-tags`, both together and item-help rows;
+- `--visit-items` focus/default interaction and `--default-item`;
+- `--column-separator`, `--tab-correct`/`--tab-len`, `--input-fd`,
+  `--no-mouse` and `--scrollbar`;
+- Home/End, PageUp/PageDown, arrow navigation and first-letter tag shortcuts;
+- localized help labels through `YOSHINON_LANG` (the `--lang` option is
+  yoshinon-specific and is not sent to the reference), plus custom themes and
+  scrollbar theme keys exercised by the unit tests because their visible
+  output is not part of the result-stream comparison.
+
+All Stage 3 corpus cases run through `contrib/whiptail/yoshinon-wrapper.sh`,
+so forwarding of every Stage 3 option and wrapper chain parsing are exercised
+end to end. Options that produce only screen changes are still invoked so
+that unsupported-option errors and exit codes are covered.
+
+## CI
+
+`.github/workflows/ci.yml` has a `compat` job in a `golang:1.26-bookworm`
+container that installs `dialog` and `whiptail`, sets `YOSHINON_COMPAT=1` and
+runs `go test -count=1 -v -run '^TestCompat' .`.
