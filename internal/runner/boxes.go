@@ -4,8 +4,6 @@ package runner
 
 import (
 	"os"
-	"strconv"
-	"strings"
 
 	"yoshinon/calendar"
 	"yoshinon/checklist"
@@ -34,9 +32,9 @@ import (
 // ToInt parses a decimal argument and exits with a localized error when the
 // value is not a number.
 func ToInt(s string) int {
-	i, err := strconv.Atoi(s)
+	i, err := parseNumber(s)
 	if err != nil {
-		yoshinonerror.Error(i18n.Tf(i18n.MsgInvalidNum, s))
+		exitArgError(err)
 	}
 	return i
 }
@@ -166,7 +164,8 @@ func runMenu(inv Invocation) Outcome {
 	rest := inv.Args
 	input, closeInput := boxInput(common)
 	defer closeInput()
-	NeedArgs(rest, 0, 4)
+	parsed, err := parseListArgs(rest, 1, common.NoItems && !common.NoTags, common.ItemHelp, errMenuBroken)
+	exitArgError(err)
 	m := menu.Menu_config{
 		Input:     input,
 		NoMouse:   common.NoMouse,
@@ -186,40 +185,13 @@ func runMenu(inv Invocation) Outcome {
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
-	m.Message = rest[0]
-	m.Height = ToInt(rest[1])
-	m.Width = ToInt(rest[2])
-	m.Listheight = ToInt(rest[3])
-	list := rest[4:]
-	step := 1
-	if !m.NoItems {
-		step++
-	}
-	if common.ItemHelp {
-		step++
-	}
-	if len(list)%step != 0 {
-		yoshinonerror.Error(i18n.T(i18n.MsgMenuBroken))
-	}
-	count := len(list) / step
-	m.Items = make([]string, count)
-	m.Tags = make([]string, count)
-	if common.ItemHelp {
-		m.HelpTexts = make([]string, count)
-	}
-	for j := 0; j < len(list); j += step {
-		k := j / step
-		p := j
-		m.Tags[k] = list[p]
-		p++
-		if !m.NoItems {
-			m.Items[k] = list[p]
-			p++
-		}
-		if common.ItemHelp {
-			m.HelpTexts[k] = list[p]
-		}
-	}
+	m.Message = parsed.Message
+	m.Height = parsed.Height
+	m.Width = parsed.Width
+	m.Listheight = parsed.ListHeight
+	m.Items = parsed.Items
+	m.Tags = parsed.Tags
+	m.HelpTexts = parsed.HelpTexts
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
@@ -243,7 +215,8 @@ func runRadiolist(inv Invocation) Outcome {
 	rest := inv.Args
 	input, closeInput := boxInput(common)
 	defer closeInput()
-	NeedArgs(rest, 0, 4)
+	parsed, err := parseListArgs(rest, 2, common.NoItems && !common.NoTags, common.ItemHelp, errListBroken)
+	exitArgError(err)
 	m := radiolist.Radiolist_config{
 		Input:     input,
 		NoMouse:   common.NoMouse,
@@ -263,45 +236,14 @@ func runRadiolist(inv Invocation) Outcome {
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
-	m.Message = rest[0]
-	m.Height = ToInt(rest[1])
-	m.Width = ToInt(rest[2])
-	m.Listheight = ToInt(rest[3])
-	list := rest[4:]
-	step := 2
-	if !m.NoItems {
-		step++
-	}
-	if common.ItemHelp {
-		step++
-	}
-	if len(list)%step != 0 {
-		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
-	}
-	count := len(list) / step
-	m.Items = make([]string, count)
-	m.Tags = make([]string, count)
-	m.Status = make([]int, count)
-	if common.ItemHelp {
-		m.HelpTexts = make([]string, count)
-	}
-	for j := 0; j < len(list); j += step {
-		k := j / step
-		p := j
-		m.Tags[k] = list[p]
-		p++
-		if !m.NoItems {
-			m.Items[k] = list[p]
-			p++
-		}
-		if strings.EqualFold(list[p], "ON") {
-			m.Status[k] = 1
-		}
-		p++
-		if common.ItemHelp {
-			m.HelpTexts[k] = list[p]
-		}
-	}
+	m.Message = parsed.Message
+	m.Height = parsed.Height
+	m.Width = parsed.Width
+	m.Listheight = parsed.ListHeight
+	m.Items = parsed.Items
+	m.Tags = parsed.Tags
+	m.Status = parsed.Status
+	m.HelpTexts = parsed.HelpTexts
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
@@ -329,7 +271,8 @@ func runChecklist(inv Invocation) Outcome {
 	rest := inv.Args
 	input, closeInput := boxInput(common)
 	defer closeInput()
-	NeedArgs(rest, 0, 4)
+	parsed, err := parseListArgs(rest, 2, common.NoItems && !common.NoTags, common.ItemHelp, errListBroken)
+	exitArgError(err)
 	m := checklist.Checklist_config{
 		Input:     input,
 		NoMouse:   common.NoMouse,
@@ -349,45 +292,14 @@ func runChecklist(inv Invocation) Outcome {
 		NoItems: common.NoItems && !common.NoTags, NoTags: common.NoTags,
 		Timeout: common.Timeout,
 	}
-	m.Message = rest[0]
-	m.Height = ToInt(rest[1])
-	m.Width = ToInt(rest[2])
-	m.Listheight = ToInt(rest[3])
-	list := rest[4:]
-	step := 2
-	if !m.NoItems {
-		step++
-	}
-	if common.ItemHelp {
-		step++
-	}
-	if len(list)%step != 0 {
-		yoshinonerror.Error(i18n.T(i18n.MsgListBroken))
-	}
-	count := len(list) / step
-	m.Items = make([]string, count)
-	m.Tags = make([]string, count)
-	m.Status = make([]int, count)
-	if common.ItemHelp {
-		m.HelpTexts = make([]string, count)
-	}
-	for j := 0; j < len(list); j += step {
-		k := j / step
-		p := j
-		m.Tags[k] = list[p]
-		p++
-		if !m.NoItems {
-			m.Items[k] = list[p]
-			p++
-		}
-		if strings.EqualFold(list[p], "ON") {
-			m.Status[k] = 1
-		}
-		p++
-		if common.ItemHelp {
-			m.HelpTexts[k] = list[p]
-		}
-	}
+	m.Message = parsed.Message
+	m.Height = parsed.Height
+	m.Width = parsed.Width
+	m.Listheight = parsed.ListHeight
+	m.Items = parsed.Items
+	m.Tags = parsed.Tags
+	m.Status = parsed.Status
+	m.HelpTexts = parsed.HelpTexts
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {
@@ -489,7 +401,8 @@ func runForm(inv Invocation) Outcome {
 	rest := inv.Args
 	input, closeInput := boxInput(common)
 	defer closeInput()
-	NeedArgs(rest, 0, 4)
+	parsed, err := parseFormArgs(rest, common.ItemHelp)
+	exitArgError(err)
 	m := form.Form_config{
 		Input:     input,
 		NoMouse:   common.NoMouse,
@@ -507,35 +420,11 @@ func runForm(inv Invocation) Outcome {
 		VisitItems:    common.VisitItems,
 		Timeout:       common.Timeout,
 	}
-	m.Message = rest[0]
-	m.Height = ToInt(rest[1])
-	m.Width = ToInt(rest[2])
-	m.FormHeight = ToInt(rest[3])
-	fields := rest[4:]
-	step := 8
-	if common.ItemHelp {
-		step = 9
-	}
-	if len(fields)%step != 0 {
-		yoshinonerror.Error(i18n.T(i18n.MsgFormBroken))
-	}
-	m.Items = make([]form.FormItem, len(fields)/step)
-	for j := 0; j < len(fields); j += step {
-		item := form.FormItem{
-			Label:    fields[j],
-			LabelY:   ToInt(fields[j+1]),
-			LabelX:   ToInt(fields[j+2]),
-			Value:    fields[j+3],
-			ItemY:    ToInt(fields[j+4]),
-			ItemX:    ToInt(fields[j+5]),
-			FieldLen: ToInt(fields[j+6]),
-			InputLen: ToInt(fields[j+7]),
-		}
-		if common.ItemHelp {
-			item.Help = fields[j+8]
-		}
-		m.Items[j/step] = item
-	}
+	m.Message = parsed.Message
+	m.Height = parsed.Height
+	m.Width = parsed.Width
+	m.FormHeight = parsed.FormHeight
+	m.Items = parsed.Items
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
 	for j := range m.Items {

@@ -388,6 +388,20 @@ container with `dialog` and `whiptail` installed. The harness README documents
 the intentional differences (for example `--quoted` on input boxes and joined
 checklist `--output-separator` formatting).
 
+`.github/workflows/fuzz.yml` runs short nightly (and manual `workflow_dispatch`)
+fuzzing for `dialogopt.Parse` and the positional list/form parsers, seeded from
+the unit and integration tests. The default test suite also runs the seed
+corpus and stress tests for 10k-item lists, large `textbox` files, the 9x20
+minimum terminal, rapid key sequences and window resizes, checking for panics,
+hangs and exit codes outside the dialog convention. Run one fuzz target
+locally with, for example:
+
+```sh
+go test -run '^$' -fuzz '^FuzzParse$' -fuzztime=15s ./internal/dialogopt
+go test -run '^$' -fuzz '^FuzzParseListArgs$' -fuzztime=15s ./internal/runner
+go test -run '^$' -fuzz '^FuzzParseFormArgs$' -fuzztime=15s ./internal/runner
+```
+
 For an automated, non-interactive setup runbook for AI agents (build,
 install, PATH/alias configuration, verification, troubleshooting and
 uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in

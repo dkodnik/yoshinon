@@ -25,7 +25,15 @@ func TestMainHelper(t *testing.T) {
 		return
 	}
 	var args []string
-	if err := json.Unmarshal([]byte(os.Getenv("YOSHINON_MAIN_ARGS")), &args); err != nil {
+	raw := os.Getenv("YOSHINON_MAIN_ARGS")
+	if path := os.Getenv("YOSHINON_MAIN_ARGS_FILE"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			os.Exit(97)
+		}
+		raw = string(data)
+	}
+	if err := json.Unmarshal([]byte(raw), &args); err != nil {
 		os.Exit(97)
 	}
 	os.Args = append([]string{"yoshinon"}, args...)

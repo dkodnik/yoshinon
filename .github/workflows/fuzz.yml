@@ -1,0 +1,37 @@
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Short fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ./internal/dialogopt
+            target: FuzzParse
+          - package: ./internal/runner
+            target: FuzzParseListArgs
+          - package: ./internal/runner
+            target: FuzzParseFormArgs
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run short fuzz target
+        run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime=15s ${{ matrix.package }}
