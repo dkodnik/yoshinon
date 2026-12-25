@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -39,6 +40,13 @@ type Invocation struct {
 	Args []string
 	// Input is written to the terminal after the first screen output appears.
 	Input string
+	// WaitFor delays writing Input until this text is visible on the PTY.
+	// When empty, the harness waits for a short output quiet period instead.
+	WaitFor string
+	// Stdin, when non-nil, is fed to the process as standard input through a
+	// pipe instead of the pseudo-terminal.  It is used by data-pipe widgets
+	// such as gauge and progressbox; keyboard input still comes from the PTY.
+	Stdin *string
 	// Rows and Cols select the pseudo-terminal size; zero means 24x80.
 	Rows, Cols uint16
 	// Env contains KEY=VALUE overrides added to the process environment.
@@ -50,6 +58,19 @@ type Invocation struct {
 	// from stderr.  The default (yoshinon) convention captures the result from
 	// stdout and attaches stderr to the pseudo-terminal for the UI.
 	ResultOnStderr bool
+	// BothToTTY attaches both stdout and stderr to the pseudo-terminal.  Use
+	// it for widgets without a result stream (infobox, gauge, progressbox) and
+	// for --output-fd where dialog draws on stdout while the wrapper draws on
+	// stderr.  The result is empty unless OutputFD is also set.
+	BothToTTY bool
+	// ControllingTTY starts the process in a new session with the PTY slave as
+	// its controlling terminal, making /dev/tty available even when Stdin is a
+	// pipe (needed by whiptail's gauge).
+	ControllingTTY bool
+	// OutputFD, when greater than 2, attaches a file to that descriptor and
+	// reads the result from it instead of the conventional result stream.
+	// The CLI must be told to write there, typically with --output-fd.
+	OutputFD int
 }
 
 // Result is the observed outcome of one run.  Screen contains terminal UI
@@ -126,31 +147,112 @@ func Run(binary string, inv Invocation) (Result, error) {
 
 	cmd := exec.Command(binary, inv.Args...)
 	cmd.Env = mergeEnv(os.Environ(), inv.Env)
-	cmd.Stdin = slave
-	var resultPipe io.ReadCloser
-	if inv.ResultOnStderr {
-		cmd.Stdout = slave
-		resultPipe, err = cmd.StderrPipe()
+	if inv.Stdin != nil {
+		cmd.Stdin = strings.NewReader(*inv.Stdin)
 	} else {
-		cmd.Stderr = slave
-		resultPipe, err = cmd.StdoutPipe()
+		cmd.Stdin = slave
 	}
-	if err != nil {
-		slave.Close()
-		return Result{}, fmt.Errorf("capture result stream: %w", err)
+	var extraFiles []*os.File
+	var outputFile *os.File
+	extraForFD := make(map[int]*os.File)
+	if inv.OutputFD > 2 {
+		outputFile, err = os.CreateTemp("", "yoshinon-compat-output-*")
+		if err != nil {
+			slave.Close()
+			return Result{}, fmt.Errorf("create output fd capture: %w", err)
+		}
+		extraForFD[inv.OutputFD] = outputFile
+	}
+	if inv.ControllingTTY {
+		ttyFD := 3
+		for extraForFD[ttyFD] != nil {
+			ttyFD++
+		}
+		extraForFD[ttyFD] = slave
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: ttyFD}
+	}
+	if len(extraForFD) > 0 {
+		maxFD := 2
+		for fd := range extraForFD {
+			if fd > maxFD {
+				maxFD = fd
+			}
+		}
+		extraFiles = make([]*os.File, maxFD-2)
+		for fd := 3; fd <= maxFD; fd++ {
+			file := extraForFD[fd]
+			if file == nil {
+				file, err = os.OpenFile(os.DevNull, os.O_RDWR, 0)
+				if err != nil {
+					if outputFile != nil {
+						outputFile.Close()
+						os.Remove(outputFile.Name())
+					}
+					slave.Close()
+					return Result{}, fmt.Errorf("open extra fd placeholder: %w", err)
+				}
+				extraFiles[fd-3] = file
+			} else {
+				extraFiles[fd-3] = file
+			}
+		}
+		cmd.ExtraFiles = extraFiles
+	}
+	defer func() {
+		for _, file := range extraFiles {
+			if file != nil && file != outputFile && file != slave {
+				file.Close()
+			}
+		}
+		if outputFile != nil {
+			outputFile.Close()
+			os.Remove(outputFile.Name())
+		}
+	}()
+	var resultRead, resultWrite *os.File
+	if inv.BothToTTY {
+		cmd.Stdout = slave
+		cmd.Stderr = slave
+	} else {
+		// Use an explicit pipe instead of StdoutPipe/StderrPipe so Wait
+		// cannot close the read end before the result has been drained.
+		resultRead, resultWrite, err = os.Pipe()
+		if err != nil {
+			slave.Close()
+			return Result{}, fmt.Errorf("create result pipe: %w", err)
+		}
+		if inv.ResultOnStderr {
+			cmd.Stdout = slave
+			cmd.Stderr = resultWrite
+		} else {
+			cmd.Stderr = slave
+			cmd.Stdout = resultWrite
+		}
 	}
 	if err := cmd.Start(); err != nil {
+		if resultRead != nil {
+			resultRead.Close()
+			resultWrite.Close()
+		}
 		slave.Close()
 		return Result{}, fmt.Errorf("start %s: %w", binary, err)
 	}
 	_ = slave.Close()
+	if resultWrite != nil {
+		_ = resultWrite.Close()
+	}
 
 	var resultBuf bytes.Buffer
 	resultDone := make(chan error, 1)
-	go func() {
-		_, copyErr := io.Copy(&resultBuf, resultPipe)
-		resultDone <- copyErr
-	}()
+	if resultRead == nil {
+		resultDone <- nil
+	} else {
+		go func() {
+			_, copyErr := io.Copy(&resultBuf, resultRead)
+			_ = resultRead.Close()
+			resultDone <- copyErr
+		}()
+	}
 
 	screen := &ptySink{ready: make(chan struct{})}
 	screenDone := make(chan struct{})
@@ -171,8 +273,14 @@ func Run(binary string, inv Invocation) (Result, error) {
 	if inv.Input != "" {
 		select {
 		case <-screen.ready:
-			// Give the UI a moment to finish its initial terminal setup.
-			time.Sleep(20 * time.Millisecond)
+			if inv.WaitFor != "" {
+				screen.waitContains(inv.WaitFor, 2*time.Second)
+				screen.waitQuiet(20 * time.Millisecond)
+			} else {
+				// Wait until the initial terminal setup stops drawing so the
+				// keystrokes are not lost while the UI is still initializing.
+				screen.waitQuiet(50 * time.Millisecond)
+			}
 			_, _ = io.WriteString(master, inv.Input)
 		case <-processDone:
 		case <-ctx.Done():
@@ -191,8 +299,16 @@ func Run(binary string, inv Invocation) (Result, error) {
 	<-screenDone
 	resultErr := <-resultDone
 
+	resultText := resultBuf.String()
+	if outputFile != nil {
+		if data, readErr := os.ReadFile(outputFile.Name()); readErr == nil {
+			resultText = string(data)
+		} else if !timedOut {
+			return Result{}, fmt.Errorf("read output fd capture: %w", readErr)
+		}
+	}
 	result := Result{
-		Result:   resultBuf.String(),
+		Result:   resultText,
 		Screen:   screen.String(),
 		TimedOut: timedOut,
 	}
@@ -283,17 +399,49 @@ func mergeEnv(base, overrides []string) []string {
 }
 
 type ptySink struct {
-	buf   bytes.Buffer
-	mu    sync.Mutex
-	once  sync.Once
-	ready chan struct{}
+	buf       bytes.Buffer
+	mu        sync.Mutex
+	once      sync.Once
+	ready     chan struct{}
+	lastWrite time.Time
 }
 
 func (s *ptySink) Write(p []byte) (int, error) {
 	s.once.Do(func() { close(s.ready) })
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.lastWrite = time.Now()
 	return s.buf.Write(p)
+}
+
+// waitContains waits until the captured output contains want, or the timeout
+// expires.  It is used to wait for the initial widget render before typing.
+func (s *ptySink) waitContains(want string, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		found := strings.Contains(s.buf.String(), want)
+		s.mu.Unlock()
+		if found {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// waitQuiet waits until no output has arrived for quiet, or two seconds have
+// elapsed.  It is used to let a curses UI settle before sending input.
+func (s *ptySink) waitQuiet(quiet time.Duration) {
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		last := s.lastWrite
+		s.mu.Unlock()
+		if !last.IsZero() && time.Since(last) >= quiet {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (s *ptySink) String() string {

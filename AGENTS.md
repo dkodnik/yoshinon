@@ -58,7 +58,10 @@ pull request: `gofmt -s -l .` must report no files, then `go vet ./...` and
 `go test ./...`. The opt-in compatibility harness runs against real
 `dialog`/`whiptail` with `YOSHINON_COMPAT=1 go test .` and skips cleanly when
 no reference binary is installed or the variable is unset (see
-`internal/compat/README.md`). The suite includes unit tests plus PTY/subprocess tests for
+`internal/compat/README.md`). The Stages 0-2 compatibility corpus runs with
+`YOSHINON_COMPAT=1 go test -run TestCompatCorpus .` and compares exit codes
+and result streams while listing intentional differences in that README. The
+suite includes unit tests plus PTY/subprocess tests for
 the real exit codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
