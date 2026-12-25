@@ -267,7 +267,7 @@ dependency is stated.
 - Skips cleanly when the reference binaries are missing, so the default
   `go test ./...` and CI stay green.
 
-### Stage 4.3 — Compatibility corpus for Stages 0–2
+### Stage 4.3 — Compatibility corpus for Stages 0–2 (complete)
 
 - Cases for every box and option already shipped (raw/quoted results,
   separators, `--output-fd`, `--defaultno`, `--timeout`, `--date-format`,
