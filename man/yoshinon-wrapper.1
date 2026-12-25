@@ -1,0 +1,132 @@
+.TH YOSHINON-WRAPPER 1 "2026-12-25" "yoshinon 1.1" "User Commands"
+.SH NAME
+yoshinon-wrapper \- dialog/whiptail compatibility wrapper for yoshinon
+.SH SYNOPSIS
+.B yoshinon-wrapper
+[\fIoptions\fR]
+.I box
+[\fIpositional-arguments\fR...]
+.br
+.B dialog
+[\fIoptions\fR]
+.I box
+[\fIpositional-arguments\fR...]
+.br
+.B whiptail
+[\fIoptions\fR]
+.I box
+[\fIpositional-arguments\fR...]
+.SH DESCRIPTION
+.B yoshinon-wrapper
+translates dialog/whiptail command lines into
+.B yoshinon
+invocations so existing scripts can run against yoshinon without changes.
+It reorders global options that appear before the box type, preserves
+dialog/whiptail result conventions, and forwards supported boxes and options
+to
+.BR yoshinon (1).
+.PP
+\fBmake install-compat\fR installs the wrapper as \fIyoshinon-wrapper\fR and
+creates the symlinks \fIdialog\fR and \fIwhiptail\fR pointing to it in
+\fI$(PREFIX)/bin\fR.
+.SH OPTION AND RESULT TRANSLATION
+.TP
+.B Global option order
+Options placed before the box type, such as
+\fB\-\-title\fR \fIT\fR \fB\-\-yesno\fR \fImessage\fR \fIheight\fR \fIwidth\fR,
+are reordered after the box type before being passed to yoshinon.  Each
+widget in a chain is reordered independently.
+.TP
+.B Result streams
+The wrapper swaps standard output and standard error around yoshinon so the
+dialog/whiptail convention of writing results to standard error is preserved,
+including the classic descriptor-swapping idiom.  The user interface is
+preferably drawn on \fI/dev/tty\fR when available, so redirections in the
+calling script do not break rendering.
+.PP
+.RS
+.EX
+choice=$(whiptail --menu "Pick" 15 60 5 a A b B 3>&1 1>&2 2>&3)
+.EE
+.RE
+.TP
+.B Forwarded options
+The wrapper forwards the common yoshinon options natively, including
+\fB\-\-title\fR, colors and borders, custom button labels, button visibility
+options, \fB\-\-item\-help\fR, \fB\-\-help\-tags\fR, \fB\-\-help\-status\fR,
+\fB\-\-no\-items\fR/\fI\-\-noitem\fR, \fB\-\-no\-tags\fR/\fI\-\-notags\fR,
+\fB\-\-defaultno\fR, \fB\-\-default\-button\fR, \fB\-\-no\-cancel\fR,
+\fB\-\-nook\fR, \fB\-\-default\-item\fR, \fB\-\-visit\-items\fR,
+\fB\-\-column\-separator\fR, \fB\-\-tab\-correct\fR, \fB\-\-tab\-len\fR,
+\fB\-\-max\-input\fR, \fB\-\-timeout\fR, \fB\-\-input\-fd\fR,
+\fB\-\-no\-mouse\fR, \fB\-\-scrollbar\fR, \fB\-\-output\-fd\fR,
+\fB\-\-stdout\fR, \fB\-\-separate\-output\fR,
+\fB\-\-output\-separator\fR/\fI\-\-separator\fR, \fB\-\-separate\-widget\fR,
+\fB\-\-and\-widget\fR, \fB\-\-quoted\fR, \fB\-\-single\-quoted\fR,
+\fB\-\-date\-format\fR, \fB\-\-time\-format\fR, \fB\-\-extra\-button\fR,
+\fB\-\-extra\-label\fR, \fB\-\-help\-button\fR, \fB\-\-help\-label\fR and
+the \fB\-\-ok\-button\fR, \fB\-\-cancel\-button\fR, \fB\-\-yes\-button\fR,
+\fB\-\-no\-button\fR, \fB\-\-nocancel\fR and \fB\-\-no\-ok\fR aliases.
+.TP
+.B List statuses
+Checklist and radiolist statuses are normalized to upper-case
+\fION\fR/\fIOFF\fR per widget while preserving case-insensitive acceptance.
+.TP
+.B Chained widgets
+A second box option starts the next widget.  The wrapper reorders each
+widget's options independently and forwards \fB\-\-and\-widget\fR.
+.TP
+.B Stage 2 boxes
+\fB\-\-textbox\fR, \fB\-\-scrolltext\fR, \fB\-\-form\fR, \fB\-\-fselect\fR,
+\fB\-\-dselect\fR, \fB\-\-calendar\fR, \fB\-\-timebox\fR, \fB\-\-pause\fR and
+\fB\-\-progressbox\fR are forwarded to yoshinon.
+.TP
+.B Themes and languages
+\fB\-\-theme\fR is forwarded and takes precedence over inherited
+\fBYOSHINON_THEME\fR.  \fB\-\-lang\fR/\fB\-\-language\fR,
+\fB\-\-i18n\-dir\fR, \fB\-\-i18n\-domain\fR, \fB\-\-no\-i18n\fR and
+\fB\-\-list\-langs\fR are forwarded; \fBYOSHINON_LANG\fR and the usual locale
+variables are inherited.
+.TP
+.B Emulated boxes and flags
+\fB\-\-infobox\fR prints its message immediately instead of drawing a box that
+waits for input.  \fB\-\-gauge\fR input is paced and terminated with 100, so
+fast producers and pipes that close early do not hang or fail.
+\fB\-\-progressbox\fR forwards standard input and exits at EOF.  \fB\-\-pause\fR
+uses its own countdown and ignores \fB\-\-timeout\fR.
+.TP
+.B Ignored options
+Unsupported dialog/whiptail options such as \fB\-\-backtitle\fR, \fB\-\-fb\fR,
+\fB\-\-aspect\fR, \fB\-\-sleep\fR and \fB\-\-begin\fR are accepted and ignored
+instead of being treated as message text.
+.SH EXIT STATUS
+The wrapper propagates yoshinon's dialog/whiptail exit convention:
+0 for OK/Yes, 1 for Cancel/No or an error, 2 for Help, 3 for Extra, and 255
+when Esc, Ctrl+C or a \fB\-\-timeout\fR expires.  Exit status 127 is used when
+the yoshinon binary cannot be found.
+.SH ENVIRONMENT
+.TP
+.B YOSHINON
+Path to the yoshinon binary.  The default is \fIyoshinon\fR as resolved through
+\fBPATH\fR.
+.TP
+.B YOSHINON_THEME
+Theme inherited by yoshinon calls made through the wrapper.
+.TP
+.B YOSHINON_LANG
+Interface language inherited by yoshinon calls made through the wrapper.
+.TP
+.B YOSHINON_I18N_DIR, YOSHINON_I18N_DOMAIN, YOSHINON_I18N_AUTO
+i18n catalog settings inherited by yoshinon.
+.SH NOTES
+\fB\-\-infobox\fR is handled by the wrapper itself; yoshinon has no infobox
+box type.  The wrapper is a Bash script and requires Bash.  It reads the
+selected box and options, then invokes yoshinon with the translated command
+line.
+.SH SEE ALSO
+.BR yoshinon (1),
+.BR dialog (1),
+.BR whiptail (1)
+.PP
+The project README and \fIcontrib/whiptail/README.md\fR include fuller
+compatibility notes and installation instructions.

@@ -1,6 +1,7 @@
 GOLANG ?= go
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
+MANDIR ?= $(PREFIX)/share/man
 SYSCONFDIR ?= /etc
 DESTDIR ?=
 
@@ -18,6 +19,9 @@ format:
 install: all
 	install -d $(DESTDIR)$(BINDIR)
 	install -m 0755 yoshinon $(DESTDIR)$(BINDIR)/yoshinon
+	install -d $(DESTDIR)$(MANDIR)/man1
+	install -m 0644 man/yoshinon.1 $(DESTDIR)$(MANDIR)/man1/yoshinon.1
+	install -m 0644 man/yoshinon-wrapper.1 $(DESTDIR)$(MANDIR)/man1/yoshinon-wrapper.1
 
 # Install the optional dialog/whiptail compatibility tools.  /usr/local/bin
 # usually comes before /usr/bin in PATH, so "dialog" and "whiptail" resolve to
@@ -36,6 +40,8 @@ install-aliases: install
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/yoshinon
+	rm -f $(DESTDIR)$(MANDIR)/man1/yoshinon.1
+	rm -f $(DESTDIR)$(MANDIR)/man1/yoshinon-wrapper.1
 	@for name in dialog whiptail; do \
 		link="$(DESTDIR)$(BINDIR)/$$name"; \
 		if [ -L "$$link" ] && [ "$$(readlink "$$link")" = "yoshinon-wrapper" ]; then \

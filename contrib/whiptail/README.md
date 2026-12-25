@@ -82,10 +82,12 @@ make install-aliases
 make uninstall
 ```
 
-`install-compat` installs `yoshinon`, `yoshinon-wrapper` and the
-`dialog`/`whiptail` symlinks into `$(PREFIX)/bin` (`/usr/local/bin` by
-default). `install-aliases` installs the wrapper plus
-`$(SYSCONFDIR)/profile.d/yoshinon.sh` with shell aliases.
+`install-compat` installs `yoshinon`, `yoshinon-wrapper`, the `yoshinon(1)`
+and `yoshinon-wrapper(1)` manual pages, and the `dialog`/`whiptail` symlinks
+into `$(PREFIX)/bin` (`/usr/local/bin` by default). `install-aliases` installs
+the manual pages plus the wrapper and `$(SYSCONFDIR)/profile.d/yoshinon.sh`
+with shell aliases. See `man yoshinon-wrapper` for the complete wrapper
+reference.
 
 Manual installation is also possible. Make sure `yoshinon` is in `PATH`
 (or set `YOSHINON=/path/to/yoshinon`), then:
