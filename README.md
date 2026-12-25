@@ -373,6 +373,10 @@ sudo make install-aliases    # + aliases for interactive shells only
 [`contrib/whiptail/README.md`](contrib/whiptail/README.md) for the
 dialog/whiptail compatibility tools and their limitations.
 
+CI (`.github/workflows/ci.yml`) runs on every push and pull request on Linux
+with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...` and
+`go test ./...`.
+
 For an automated, non-interactive setup runbook for AI agents (build,
 install, PATH/alias configuration, verification, troubleshooting and
 uninstall), see [`AGENTS.md`](AGENTS.md). The staged feature plan is in

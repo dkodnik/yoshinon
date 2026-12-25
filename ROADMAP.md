@@ -254,7 +254,7 @@ Each substage below is independent: test-only and packaging changes do not
 alter runtime behaviour, and every one can be merged in any order unless a
 dependency is stated.
 
-### Stage 4.1 — CI baseline
+### Stage 4.1 — CI baseline (complete)
 
 - GitHub Actions workflow on push and pull request: gofmt check, `go vet`, and
   `go test ./...` on Linux with Go 1.26. No source changes.

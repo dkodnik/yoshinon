@@ -53,8 +53,10 @@ suite after changes:
 go test ./...
 ```
 
-The suite includes unit tests plus PTY/subprocess tests for the real exit
-codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
+CI (`.github/workflows/ci.yml`) runs on Linux with Go 1.26 for every push and
+pull request: `gofmt -s -l .` must report no files, then `go vet ./...` and
+`go test ./...`. The suite includes unit tests plus PTY/subprocess tests for
+the real exit codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
 checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
 `--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
