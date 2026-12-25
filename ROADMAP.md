@@ -259,7 +259,7 @@ dependency is stated.
 - GitHub Actions workflow on push and pull request: gofmt check, `go vet`, and
   `go test ./...` on Linux with Go 1.26. No source changes.
 
-### Stage 4.2 — Compatibility harness against real dialog/whiptail
+### Stage 4.2 — Compatibility harness against real dialog/whiptail (complete)
 
 - Opt-in harness (`YOSHINON_COMPAT=1` or a build tag) that runs the same
   invocation through yoshinon and the installed `dialog`/`whiptail` and
