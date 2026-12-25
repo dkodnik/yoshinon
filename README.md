@@ -374,8 +374,9 @@ sudo make install-aliases    # + aliases for interactive shells only
 dialog/whiptail compatibility tools and their limitations.
 
 CI (`.github/workflows/ci.yml`) runs on every push and pull request on Linux
-with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...` and
-`go test ./...`.
+with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...`, and
+the test suite runs normally, with `-race`, and with `-shuffle=on` in separate
+jobs.
 
 For an opt-in comparison against installed `dialog` or `whiptail`, run
 `YOSHINON_COMPAT=1 go test .`; see

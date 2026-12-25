@@ -282,7 +282,7 @@ dependency is stated.
   installed, and keeps the known-differences list current.
 - Depends on 4.2; grows with Stage 3 in any order.
 
-### Stage 4.5 — Race and shuffled testing
+### Stage 4.5 — Race and shuffled testing (complete)
 
 - Run `go test -race -shuffle=on ./...`, fix findings caused by shared state
   (theme/border globals, terminal setup, i18n initialization) in separate
