@@ -5,7 +5,8 @@ to build Yoshinon, install it, and configure it as a `dialog`/`whiptail`
 replacement on Linux. Run commands from the repository root. For the complete
 option and behavior reference, see [README.md](README.md),
 [contrib/whiptail/README.md](contrib/whiptail/README.md) and the staged plan in
-[ROADMAP.md](ROADMAP.md).
+[ROADMAP.md](ROADMAP.md). Installed manual pages are available through
+`man yoshinon` and `man yoshinon-wrapper`.
 
 ## Rules for automated agents
 
@@ -92,6 +93,7 @@ Makefile variables and defaults:
 ```text
 PREFIX=/usr/local
 BINDIR=$(PREFIX)/bin
+MANDIR=$(PREFIX)/share/man
 SYSCONFDIR=/etc
 DESTDIR=            # staging/packaging root only; empty for normal installs
 ```
@@ -114,8 +116,9 @@ make install-compat DESTDIR=/tmp/pkg PREFIX=/usr
 
 ### Compatibility mode (`install-compat`)
 
-Installs `yoshinon`, `yoshinon-wrapper`, and these relative symlinks into
-`BINDIR`:
+Installs `yoshinon`, `yoshinon-wrapper`, the `yoshinon(1)` and
+`yoshinon-wrapper(1)` manual pages under `MANDIR/man1`, and these relative
+symlinks into `BINDIR`:
 
 ```text
 dialog   -> yoshinon-wrapper
@@ -151,6 +154,8 @@ This installs:
 
 - `BINDIR/yoshinon`
 - `BINDIR/yoshinon-wrapper`
+- `MANDIR/man1/yoshinon.1`
+- `MANDIR/man1/yoshinon-wrapper.1`
 - `SYSCONFDIR/profile.d/yoshinon.sh` (default
   `/etc/profile.d/yoshinon.sh`)
 
@@ -492,7 +497,8 @@ make uninstall PREFIX="$HOME/.local"
 ```
 
 `make uninstall` removes `BINDIR/yoshinon`, `BINDIR/yoshinon-wrapper`,
-`BINDIR/dialog` and `BINDIR/whiptail` only when they are symlinks to
-`yoshinon-wrapper`, and `SYSCONFDIR/profile.d/yoshinon.sh`. It does not remove
+`MANDIR/man1/yoshinon.1`, `MANDIR/man1/yoshinon-wrapper.1`, `BINDIR/dialog`
+and `BINDIR/whiptail` only when they are symlinks to `yoshinon-wrapper`, and
+`SYSCONFDIR/profile.d/yoshinon.sh`. It does not remove
 manually added rc alias blocks, custom themes, i18n configuration, or
 environment variables; remove those manually if desired.

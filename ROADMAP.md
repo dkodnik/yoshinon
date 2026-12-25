@@ -297,7 +297,7 @@ dependency is stated.
   terminal, rapid key sequences and window resizes; asserts no panic, no
   hang and exit codes stay within the convention.
 
-### Stage 4.7 — Man pages
+### Stage 4.7 — Man pages (complete)
 
 - `yoshinon(1)` covering all boxes, options, themes, i18n and exit codes, plus
   a page for the compatibility wrapper; installed by `make install` under

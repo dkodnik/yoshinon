@@ -1,0 +1,464 @@
+.TH YOSHINON 1 "2026-12-25" "yoshinon 1.1" "User Commands"
+.SH NAME
+yoshinon \- whiptail/dialog-style terminal dialog boxes
+.SH SYNOPSIS
+.B yoshinon
+[\fIglobal-options\fR]
+.I box
+[\fIoptions\fR]
+.I positional-arguments...
+.br
+.B yoshinon
+[ \fB\-\-help\fR | \fB\-\-version\fR | \fB\-\-list\-themes\fR | \fB\-\-list\-langs\fR ]
+.SH DESCRIPTION
+.B yoshinon
+draws dialog, menu, input, file, calendar and progress boxes in a terminal.
+Its command line is modelled after
+.BR dialog (1)
+and
+.BR whiptail (1).
+Box types come first, followed by common options and positional arguments.
+Global options such as \fB\-\-theme\fR, \fB\-\-lang\fR, \fB\-\-list\-themes\fR and
+\fI\-\-list\-langs\fR may appear anywhere on the command line.
+.PP
+The user interface is drawn on standard error; results are written to standard
+output, or to the file descriptor selected with \fB\-\-output\-fd\fR.
+Because the result is the only thing written to standard output, ordinary
+command substitution works:
+.PP
+.RS
+.EX
+choice=$(yoshinon --menu "Pick one" 15 50 5 a Alpha b Bravo)
+.EE
+.RE
+.PP
+Boxes larger than the terminal are shrunk to fit, keeping a two-cell margin.
+A terminal smaller than 9 rows or 20 columns prints a localized
+\(lqwindow is too small!\(rq error and exits with status 1.
+.PP
+Several boxes can be chained in one invocation.  A second box option starts
+the next widget.  A plain adjacent widget runs only when the previous widget
+exited 0; \fB\-\-and\-widget\fR also continues after Cancel/No.  Esc, Ctrl+C and
+a \fB\-\-timeout\fR expiry (status 255) always stop the chain.  Common options
+are reset to the selected theme defaults for each widget.  Results from
+chained widgets are joined with \fB\-\-separate\-widget\fR (a tab by default).
+.PP
+Options are parsed up to the first positional argument; an option-looking
+argument after the message is data.  Use \fB\-\-\fR to end option parsing
+explicitly in the common-option parser.
+.SH BOXES
+.TP
+\fB\-\-msgbox\fR \fItext height width\fR
+Show a message with an OK button.  The exit status is 0 on OK and 1 when
+cancelled, unless \fB\-\-extra\-button\fR is used.  No result is written to
+standard output.
+.TP
+\fB\-\-yesno\fR \fItext height width\fR
+Ask a yes/no question.  Yes exits 0, No exits 1 and Esc/Ctrl+C exits 255.
+No result is written to standard output.
+.TP
+\fB\-\-infobox\fR \fItext height width\fR
+Draw the message and return immediately with status 0 without waiting for a
+key press.
+.TP
+\fB\-\-inputbox\fR \fItext height width\fR [\fIinit\fR]
+Prompt for a single line of text, optionally initialized to \fIinit\fR.
+Confirming writes the value to standard output and exits 0.
+\fI\-\-max\-input\fR limits the accepted length.
+.TP
+\fB\-\-passwordbox\fR \fItext height width\fR
+Prompt for a password-like value with masked characters.  Confirming writes
+the plain value to standard output.
+.TP
+\fB\-\-menu\fR \fItext height width listheight\fR [\fItag item\fR [\fIhelp\fR]]...
+Show a single-choice list.  Each row has a tag and a displayed item; with
+\fI\-\-item\-help\fR the row also has a help field.  The selected tag is written
+to standard output.  Up/Down (or j/k), Home/End, PageUp/PageDown and
+first-letter shortcuts navigate long lists.  \fB\-\-no\-items\fR omits the item
+field, turning rows into \fItag\fR [\fIhelp\fR].
+.TP
+\fB\-\-checklist\fR \fItext height width listheight\fR [\fItag item status\fR [\fIhelp\fR]]...
+Show an ON/OFF checklist.  \fIstatus\fR is compared case-insensitively.  The
+selected tags are written to standard output using dialog quoting rules; use
+\fI\-\-separate\-output\fR or \fB\-\-output\-separator\fR to change the layout.
+\fI\-\-no\-items\fR omits the item field, leaving \fItag status\fR [\fIhelp\fR].
+.TP
+\fB\-\-radiolist\fR \fItext height width listheight\fR [\fItag item status\fR [\fIhelp\fR]]...
+Like \fB\-\-checklist\fR but allows exactly one selected row.  The selected tag
+is written to standard output.
+.TP
+\fB\-\-gauge\fR \fItext height width\fR
+Read percentage values from standard input and display a progress bar until
+the input ends or reaches 100.
+.TP
+\fB\-\-textbox\fR \fIfile height width\fR
+Display \fIfile\fR in a scrollable box with an OK button.  Arrow keys, vi keys,
+PageUp/PageDown, Home/End and \fB\-\-scrollbar\fR aid navigation; Tab characters
+can be expanded with \fB\-\-tab\-correct\fR and \fB\-\-tab\-len\fR.  An unreadable
+file exits 1 with a localized error.  \fB\-\-scrolltext\fR is accepted as a
+compatibility flag and as an alias for \fB\-\-textbox\fR.
+.TP
+\fB\-\-form\fR \fItext height width formheight\fR [\fIlabel y x item y x flen ilen\fR [\fIhelp\fR]]...
+Show a multi-field form.  Each field is described by eight tokens, or nine
+with \fB\-\-item\-help\fR (the trailing token is the field help).  Fields with
+\fIflen > 0\fR are editable, initialized from \fIitem\fR; fields with
+\fIflen <= 0\fR are read-only and omitted from the result.  Values are written
+one per line with a trailing separator, or separated by
+\fI\-\-output\-separator\fR.
+.TP
+\fB\-\-fselect\fR \fIfilepath height width\fR
+Show an editable path entry and a file/directory browser.  Enter on OK returns
+the selected path.
+.TP
+\fB\-\-dselect\fR \fIdirectory height width\fR
+Like \fB\-\-fselect\fR but lists directories only.
+.TP
+\fB\-\-calendar\fR \fItext height width\fR [\fIday month year\fR]
+Show a calendar initialized to the current date or the supplied date.  The
+result uses \fB\-\-date\-format\fR (strftime directives; default
+\fIdd/mm/yyyy\fR).
+.TP
+\fB\-\-timebox\fR \fItext height width\fR [\fIhour minute second\fR]
+Show a time selector initialized to the current time or the supplied time.
+The result uses \fB\-\-time\-format\fR (default \fIhh:mm:ss\fR).
+.TP
+\fB\-\-pause\fR \fItext height width seconds\fR
+Show a countdown bar for \fIseconds\fR seconds.  Finishing the countdown or
+pressing OK exits 0, Cancel exits 1, Esc/Ctrl+C exits 255.  \fB\-\-timeout\fR
+is ignored.
+.TP
+\fB\-\-progressbox\fR [\fItext\fR] \fIheight width\fR
+Display lines read from standard input in a scrolling box and exit 0 at EOF.
+The text argument is optional; \fB\-\-progressbox text height width\fR is also
+accepted.
+.SH OPTIONS
+.TP
+\fB\-\-bgcolor\fR \fIR;G;B\fR
+Set the window background color.  Components are 0..255.  Also updates the
+help-line background unless a dedicated help color is set by the theme.
+.TP
+\fB\-\-boxcolor\fR \fIR;G;B\fR
+Set the box, border and text color.  Also updates the help-line text and
+scrollbar track colors.
+.TP
+\fB\-\-cursorcolor\fR \fIR;G;B\fR
+Set the selection/cursor color and the scrollbar thumb color.
+.TP
+\fB\-\-border\fR \fIstyle\fR
+Select the border style: \fIrounded\fR, \fInormal\fR, \fIthick\fR,
+\fIdouble\fR or \fIhidden\fR.
+.TP
+\fB\-\-title\fR \fItitle\fR
+Set the title shown on the box.
+.TP
+\fB\-\-theme\fR \fIname\fR
+Select a built-in or user theme.  Overrides \fBYOSHINON_THEME\fR and applies
+to every box in a chain.  Box-specific color options override theme values.
+.TP
+\fB\-\-lang\fR \fIcode\fR
+Select the interface language.  The alias \fI\-\-language\fR is also accepted,
+as are \fI\-\-lang=code\fR and \fI\-\-language=code\fR forms.
+.TP
+\fB\-\-ok-label\fR \fIlabel\fR
+Override the OK button label.  \fI\-\-ok\-button\fR is an alias.
+.TP
+\fB\-\-cancel-label\fR \fIlabel\fR
+Override the Cancel button label.  \fI\-\-cancel\-button\fR is an alias.
+.TP
+\fB\-\-yes-label\fR \fIlabel\fR
+Override the Yes button label.  \fI\-\-yes\-button\fR is an alias.
+.TP
+\fB\-\-no-label\fR \fIlabel\fR
+Override the No button label.  \fI\-\-no\-button\fR is an alias.
+.TP
+\fB\-\-extra-button\fR
+Add an Extra button.  Selecting it exits with status 3 and writes the result
+in the same format as OK.
+.TP
+\fB\-\-extra-label\fR \fIlabel\fR
+Override the Extra button label.
+.TP
+\fB\-\-help-button\fR
+Add a Help button to menu, checklist, radiolist and form boxes.  Selecting it
+exits with status 2 and writes a Help result.
+.TP
+\fB\-\-help-label\fR \fIlabel\fR
+Override the Help button label.
+.TP
+\fB\-\-item-help\fR
+Enable per-item help text.  Adds one trailing help field to every menu,
+checklist, radiolist and form row, and shows the focused row's help on the
+bottom line while navigating.
+.TP
+\fB\-\-help-tags\fR
+On a Help exit, always print the item tag (or form field label), even when
+\fI\-\-item\-help\fR is active.
+.TP
+\fB\-\-help-status\fR
+Append the current selection state to the Help result: checked checklist tags,
+the selected radiolist tag, or the editable form values.
+.TP
+\fB\-\-no-items\fR
+Omit the item field from menu, checklist and radiolist rows.  Menu rows become
+\fItag\fR [\fIhelp\fR] and list rows become \fItag status\fR [\fIhelp\fR].
+\fI\-\-noitem\fR is an alias.  When combined with \fI\-\-no\-tags\fR, this flag
+is ignored, matching dialog.
+.TP
+\fB\-\-no-tags\fR
+Hide tags in list rows and show descriptions instead.  Tags are still returned
+in results and Help exits.  \fI\-\-notags\fR is an alias.
+.TP
+\fB\-\-defaultno\fR
+Make No/Cancel the default choice.  In input and password boxes focus starts
+on Cancel; in list boxes Enter from the content area cancels unless the OK
+button is focused.
+.TP
+\fB\-\-default-button\fR \fIname\fR
+Initially focus the named button.  \fIname\fR is case-insensitive and accepts
+\fIok\fR, \fIyes\fR, \fIno\fR, \fIcancel\fR, \fIhelp\fR and \fIextra\fR.  If the
+button is missing or hidden, the first visible button is used.  An unknown
+name exits 1.
+.TP
+\fB\-\-no-cancel\fR
+Hide the Cancel button.  \fI\-\-nocancel\fR is an alias.
+.TP
+\fB\-\-nook\fR
+Hide the OK button in menu, checklist, radiolist and input boxes; Enter still
+confirms.  \fI\-\-no\-ok\fR is an alias.  If no other button remains, OK is kept
+so the box still has a button.
+.TP
+\fB\-\-default-item\fR \fItag\fR
+Select the initial menu/checklist/radiolist row whose tag matches \fItag\fR
+exactly, keeping it visible.
+.TP
+\fB\-\-visit-items\fR
+Include the item list in Tab focus traversal and start with the list focused.
+.TP
+\fB\-\-column-separator\fR \fIsep\fR
+Split each menu/checklist/radiolist item on \fIsep\fR and align the parts into
+columns.  The separator itself is not displayed.
+.TP
+\fB\-\-tab-correct\fR
+Expand tab characters to spaces in displayed text.
+.TP
+\fB\-\-tab-len\fR \fIn\fR
+Set the tab width used by \fB\-\-textbox\fR expansion.  The default is 8.
+.TP
+\fB\-\-max-input\fR \fIn\fR
+Limit input length for input and password boxes.
+.TP
+\fB\-\-timeout\fR \fIseconds\fR
+Close the box after \fIseconds\fR without input and exit 255.  Zero disables
+the timeout.
+.TP
+\fB\-\-date-format\fR \fIfmt\fR
+Set the strftime format for calendar results.
+.TP
+\fB\-\-time-format\fR \fIfmt\fR
+Set the strftime format for timebox results.
+.TP
+\fB\-\-separate-output\fR
+Print each selected checklist tag on its own line.
+.TP
+\fB\-\-output-separator\fR \fIstr\fR
+Set the string between result items.  \fI\-\-separator\fR is an alias.
+.TP
+\fB\-\-separate-widget\fR \fIstr\fR
+Set the string joining results of chained widgets.  The default is a tab; an
+empty value disables the separator.
+.TP
+\fB\-\-and-widget\fR
+Run the next chained box even after Cancel/No.  Esc, Ctrl+C and timeout still
+stop the chain.
+.TP
+\fB\-\-quoted\fR
+Quote string results when needed.
+.TP
+\fB\-\-single-quoted\fR
+Use single quotes instead of double quotes for quoted results.
+.TP
+\fB\-\-input-fd\fR \fIn\fR
+Read keyboard input from file descriptor \fIn\fR instead of standard input.
+.TP
+\fB\-\-no-mouse\fR
+Disable terminal mouse tracking and ignore mouse events.
+.TP
+\fB\-\-scrollbar\fR
+Draw a non-interactive right-margin scrollbar when textbox, menu, checklist,
+radiolist or form content overflows.
+.TP
+\fB\-\-output-fd\fR \fIn\fR
+Write the result to file descriptor \fIn\fR instead of standard output.
+.TP
+\fB\-\-stdout\fR
+Write the result to standard output (the default).
+.TP
+\fB\-\-list-themes\fR
+List available built-in and user theme names and exit 0.
+.TP
+\fB\-\-list-langs\fR
+List available interface languages and exit 0.
+.TP
+\fB\-\-help\fR
+Print help and exit 0.  \fI-h\fR is an alias.
+.TP
+\fB\-\-version\fR
+Print version information and exit 0.  \fI-v\fR prints the full version
+banner and \fI-V\fR prints only the version number.
+.SH THEMES
+Built-in themes are
+.IR default ,
+.IR dark ,
+.IR light
+and
+.IR hacker .
+The default theme is rounded and blue/cream; \fIdark\fR and \fIlight\fR are
+rounded dark and light variants; \fIhacker\fR is green-on-black with a normal
+border.
+.PP
+The selected theme is looked up in this order:
+.RS
+.IP 1. 4
+\fBYOSHINON_THEME_DIR\fR
+.IP 2. 4
+\fB$XDG_CONFIG_HOME/yoshinon/themes\fR (or \fB~/.config/yoshinon/themes\fR)
+.IP 3. 4
+\fB/etc/yoshinon/themes\fR
+.RE
+.PP
+A theme is a \fIkey=value\fR file whose name is the theme name.  A user file
+overrides a built-in theme with the same name.  Recognized keys include
+\fIbgcolor\fR, \fIboxbg\fR (alias \fIboxcolor\fR), \fItextcolor\fR (alias
+\fIfgcolor\fR), \fIcursorcolor\fR, \fIcursorfg\fR (alias
+\fIcursortextcolor\fR), \fIhelpbg\fR, \fIhelpfg\fR, \fIscrollbarthumb\fR,
+\fIscrollbarthumbfg\fR, \fIscrollbartrack\fR, \fIscrollbartrackfg\fR and
+\fIborder\fR.  Colors use \fIR;G;B\fR components in 0..255.  Omitted keys
+inherit the built-in \fIdefault\fR theme.  The selected theme can be
+overridden per call with \fB\-\-theme\fR, and box-specific color options
+override theme values.
+.SH LANGUAGES
+The built-in interface is translated into English, Russian, Simplified
+Chinese, Traditional Chinese, Japanese, German, Italian, Spanish and French.
+Supported language codes are
+.IR en ,
+.IR ru ,
+.IR zh_CN ,
+.IR zh_TW ,
+.IR ja ,
+.IR de ,
+.IR it ,
+.IR es
+and
+.IR fr .
+Locale names are normalized, so \fIru_RU.UTF-8\fR and \fIru-RU\fR select
+Russian, while \fIzh-Hant\fR and \fIzh-HK\fR select Traditional Chinese.
+.PP
+The interface language is selected in this order:
+.RS
+.IP 1. 4
+\fI\-\-lang\fR / \fI\-\-language\fR
+.IP 2. 4
+\fBYOSHINON_LANG\fR
+.IP 3. 4
+\fIlang=\fR in \fI~/.config/yoshinon/i18n.conf\fR or
+\fI/etc/yoshinon/i18n.conf\fR
+.IP 4. 4
+\fBLC_ALL\fR, \fBLC_MESSAGES\fR, \fBLANGUAGE\fR, then \fBLANG\fR
+.IP 5. 4
+English (also used for C and POSIX locales)
+.RE
+.PP
+Script-provided message, title and item strings can be translated with
+gettext \fI.mo\fR or \fI.po\fR catalogs.  The following global options control
+catalog lookup and are accepted anywhere on the command line:
+.RS
+.TP
+\fI\-\-i18n\-dir DIR\fR
+Add a catalog search directory.  The \fI\-\-i18n-dir=DIR\fR form is also
+accepted.
+.TP
+\fI\-\-i18n\-domain NAME\fR
+Set the gettext domain.  \fI\-\-i18n-domain=NAME\fR is also accepted.
+.TP
+\fI\-\-no\-i18n\fR
+Force English and ignore external catalogs.
+.RE
+.PP
+Catalog \fImsgctxt\fR values are \fImessage\fR, \fItitle\fR and \fIitem\fR;
+entries without a context are also used as a fallback.  Tags, input defaults
+and checklist/radiolist \fIon\fR/\fIoff\fR statuses are never translated.
+.PP
+By default yoshinon searches \fBYOSHINON_I18N_DIR\fR, \fBTEXTDOMAINDIR\fR, the
+configured \fIdir=\fR, \fB$XDG_DATA_HOME/yoshinon/i18n\fR (or
+\fB~/.local/share/yoshinon/i18n\fR), \fB/usr/local/share/yoshinon/i18n\fR,
+\fB/usr/share/yoshinon/i18n\fR, \fB/usr/local/share/locale\fR and
+\fB/usr/share/locale\fR, and attempts to discover catalogs next to the calling
+script.  The domain defaults to \fBYOSHINON_I18N_DOMAIN\fR,
+\fBTEXTDOMAIN\fR, the configured \fIdomain=\fR or the script basename.  Set
+\fBYOSHINON_I18N_AUTO=0\fR to disable automatic discovery.
+.SH EXIT STATUS
+.TP
+.B 0
+OK or Yes, or \fB\-\-help\fR, \fB\-\-version\fR, \fB\-\-list\-themes\fR and
+\fI\-\-list\-langs\fR.
+.TP
+.B 1
+Cancel or No, invalid arguments or options, unreadable files, an unknown
+button name, or a terminal smaller than 9x20.
+.TP
+.B 2
+The Help button was selected in a menu, checklist, radiolist or form box.
+.TP
+.B 3
+The Extra button was selected.
+.TP
+.B 255
+Esc or Ctrl+C was pressed, or a \fB\-\-timeout\fR expired.
+.SH ENVIRONMENT
+.TP
+.B YOSHINON_THEME
+Default theme name; ignored when \fB\-\-theme\fR is given.
+.TP
+.B YOSHINON_THEME_DIR
+First directory searched for user themes.
+.TP
+.B YOSHINON_LANG
+Interface language code or locale name.
+.TP
+.B YOSHINON_I18N_DIR, TEXTDOMAINDIR
+Catalog search directories for script-provided translations.
+.TP
+.B YOSHINON_I18N_DOMAIN, TEXTDOMAIN
+Default gettext domain for script-provided translations.
+.TP
+.B YOSHINON_I18N_AUTO
+Set to \fI0\fR, \fIfalse\fR, \fIno\fR or \fIoff\fR to disable automatic
+catalog discovery next to the calling script.
+.TP
+.B LC_ALL, LC_MESSAGES, LANGUAGE, LANG
+Locale variables used to select the interface language when \fBYOSHINON_LANG\fR
+and configuration files do not set one.
+.TP
+.B XDG_CONFIG_HOME, XDG_DATA_HOME
+Base directories for user themes and i18n catalogs.
+.SH FILES
+.TP
+.I ~/.config/yoshinon/themes/
+Per-user theme files.
+.TP
+.I /etc/yoshinon/themes/
+System-wide theme files.
+.TP
+.I ~/.config/yoshinon/i18n.conf
+Per-user i18n configuration (\fIlang=\fR, \fIdir=\fR, \fIdomain=\fR,
+\fIauto=\fR).
+.TP
+.I /etc/yoshinon/i18n.conf
+System-wide i18n configuration.
+.TP
+.I ~/.local/share/yoshinon/i18n/
+Per-user script catalog directory.
+.SH SEE ALSO
+.BR yoshinon-wrapper (1),
+.BR dialog (1),
+.BR whiptail (1)
