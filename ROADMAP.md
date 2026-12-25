@@ -289,7 +289,7 @@ dependency is stated.
   small PRs, then add `-race` and `-shuffle=on` as CI jobs.
 - No behaviour changes intended; tests may get explicit ordering helpers.
 
-### Stage 4.6 — Fuzzing and stress tests
+### Stage 4.6 — Fuzzing and stress tests (complete)
 
 - Fuzz targets for `dialogopt.Parse` and positional list/form argument
   parsing, seeded from existing tests; short fuzz runs nightly in CI.

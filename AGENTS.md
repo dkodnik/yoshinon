@@ -64,6 +64,15 @@ no reference binary is installed or the variable is unset (see
 `YOSHINON_COMPAT=1 go test -run TestCompatCorpus .` and compares exit codes
 and result streams while listing intentional differences in that README. CI's
 `compat` job runs it in a container with `dialog` and `whiptail` installed.
+`.github/workflows/fuzz.yml` runs short fuzz targets nightly (and on
+`workflow_dispatch`): `FuzzParse` in `internal/dialogopt`, plus
+`FuzzParseListArgs` and `FuzzParseFormArgs` in `internal/runner`. Run the same
+seed corpus in the default `go test ./...`; for a local fuzz run use
+`go test -run '^$' -fuzz '^FuzzParse$' -fuzztime=15s ./internal/dialogopt`
+(and the matching package/target for the runner). Stress tests cover
+10k-item lists, large `textbox` files, the 9x20 minimum terminal, rapid key
+sequences and window resizes, asserting no panic/hang and conventional exit
+codes.
 The suite includes unit tests plus PTY/subprocess tests for
 the real exit codes and exact result output (`--timeout` exit 255, `--max-input` truncation,
 `--output-fd`, `--defaultno`, `--no-cancel`, custom labels, `--default-item`,
