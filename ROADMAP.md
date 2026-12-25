@@ -238,7 +238,7 @@ widget family or option.
 - Works together with `--default-item`, `--no-items`/`--no-tags` and
   `--visit-items` (shortcut target follows focus).
 
-### Stage 3.19 — Theme and i18n coverage for new widgets
+### Stage 3.19 — Theme and i18n coverage for new widgets (complete)
 
 - Theme keys for the help line and scrollbar (with defaults in `default`,
   `dark`, `light`, `hacker` and documented in README), overridable from

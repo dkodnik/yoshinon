@@ -19,11 +19,15 @@ import (
 // Empty values mean that the caller's default (normally the selected theme or
 // the localized built-in label) should be kept.
 type Options struct {
-	Title       string
-	Bgcolor     string
-	Boxcolor    string
-	Cursorcolor string
-	Border      string
+	Title               string
+	Bgcolor             string
+	Boxcolor            string
+	Cursorcolor         string
+	Helpbgcolor         string
+	Helpcolor           string
+	Scrollbarthumbcolor string
+	Scrollbartrackcolor string
+	Border              string
 
 	// Button labels.  They are stored without angle brackets; the widgets add
 	// them when drawing the button.
@@ -160,6 +164,9 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.Bgcolor = Background(value)
+		// Keep the --item-help line in sync with an explicit box background
+		// override, as it was before themes gained dedicated help keys.
+		opts.Helpbgcolor = Background(value)
 		return next + 1, true, nil
 	case "--boxcolor":
 		value, next, err := optionValue(args, i, "--boxcolor")
@@ -167,6 +174,10 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.Boxcolor = Box(value)
+		// The help line text and scrollbar track historically followed
+		// --boxcolor; keep that override behaviour.
+		opts.Helpcolor = Box(value)
+		opts.Scrollbartrackcolor = Box(value)
 		return next + 1, true, nil
 	case "--cursorcolor":
 		value, next, err := optionValue(args, i, "--cursorcolor")
@@ -174,6 +185,7 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 			return i, true, err
 		}
 		opts.Cursorcolor = Cursor(value)
+		opts.Scrollbarthumbcolor = Cursor(value)
 		return next + 1, true, nil
 	case "--border":
 		value, next, err := optionValue(args, i, "--border")

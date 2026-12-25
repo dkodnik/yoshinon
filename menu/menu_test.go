@@ -43,6 +43,10 @@ func setGlobals() {
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
+	helpbgcolor = "\033[1;48;2;13;14;15m"
+	helpcolor = "\033[1;48;2;16;17;18m\033[1;38;2;19;20;21m"
+	scrollbarthumbcolor = "\033[1;48;2;22;23;24m\033[1;38;2;25;26;27m"
+	scrollbartrackcolor = "\033[1;48;2;28;29;30m\033[1;38;2;31;32;33m"
 }
 
 func TestInit(t *testing.T) {
@@ -63,6 +67,31 @@ func TestInit(t *testing.T) {
 	}
 	if !strings.Contains(out, "╭") {
 		t.Errorf("Init did not draw a border")
+	}
+}
+
+func TestThemeColorsForHelpAndScrollbar(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	tags = []string{"a", "b", "c", "d", "e"}
+	items = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo"}
+	help_texts = []string{"Hint Alpha", "Hint Bravo", "Hint Charlie", "Hint Delta", "Hint Echo"}
+	listheight = 3
+	listwidth = 20
+	scrollbar = true
+	item_help = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	for _, want := range []string{
+		helpbgcolor,
+		helpcolor + " Hint Alpha",
+		scrollbarthumbcolor + ui.ScrollbarThumbCell,
+		scrollbartrackcolor + ui.ScrollbarTrackCell,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("theme-colored View output does not contain %q:\n%q", want, out)
+		}
 	}
 }
 

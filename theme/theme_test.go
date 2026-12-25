@@ -26,7 +26,9 @@ func TestBuiltinThemes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load(%q): %v", name, err)
 		}
-		if th.Bgcolor == "" || th.Boxcolor == "" || th.Cursorcolor == "" || th.Border == "" {
+		if th.Bgcolor == "" || th.Boxcolor == "" || th.Cursorcolor == "" || th.Border == "" ||
+			th.Helpbgcolor == "" || th.Helpcolor == "" ||
+			th.Scrollbarthumbcolor == "" || th.Scrollbartrackcolor == "" {
 			t.Errorf("Load(%q) returned incomplete theme: %+v", name, th)
 		}
 	}
@@ -42,6 +44,43 @@ func TestBuiltinThemes(t *testing.T) {
 	}
 	if !strings.Contains(hacker.Cursorcolor, "48;2;0;160;0") || !strings.Contains(hacker.Cursorcolor, "38;2;0;0;0") {
 		t.Errorf("hacker cursor contrast is wrong: %q", hacker.Cursorcolor)
+	}
+	if hacker.Helpbgcolor != "\033[1;48;2;0;0;0m" || hacker.Helpcolor != "\033[1;48;2;0;0;0m\033[1;38;2;51;255;51m" {
+		t.Errorf("hacker help line colors are wrong: bg=%q color=%q", hacker.Helpbgcolor, hacker.Helpcolor)
+	}
+	if hacker.Scrollbarthumbcolor != "\033[1;48;2;0;160;0m\033[1;38;2;0;0;0m" ||
+		hacker.Scrollbartrackcolor != "\033[1;48;2;0;0;0m\033[1;38;2;51;255;51m" {
+		t.Errorf("hacker scrollbar colors are wrong: thumb=%q track=%q",
+			hacker.Scrollbarthumbcolor, hacker.Scrollbartrackcolor)
+	}
+}
+
+func TestBuiltinHelpAndScrollbarDefaults(t *testing.T) {
+	setupDirs(t)
+	tests := map[string]struct {
+		helpbg, helpfg   string
+		thumbbg, thumbfg string
+		trackbg, trackfg string
+	}{
+		"default": {"254;228;208", "0;0;0", "152;245;225", "0;0;0", "254;228;208", "0;0;0"},
+		"dark":    {"40;40;40", "230;230;230", "80;120;200", "230;230;230", "40;40;40", "230;230;230"},
+		"light":   {"255;255;255", "30;30;30", "180;215;255", "30;30;30", "255;255;255", "30;30;30"},
+		"hacker":  {"0;0;0", "51;255;51", "0;160;0", "0;0;0", "0;0;0", "51;255;51"},
+	}
+	for name, want := range tests {
+		th, err := Load(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Helpcolor != bg(want.helpbg)+fg(want.helpfg) {
+			t.Errorf("%s Helpcolor = %q, want bg %s fg %s", name, th.Helpcolor, want.helpbg, want.helpfg)
+		}
+		if th.Scrollbarthumbcolor != bg(want.thumbbg)+fg(want.thumbfg) {
+			t.Errorf("%s Scrollbarthumbcolor = %q, want bg %s fg %s", name, th.Scrollbarthumbcolor, want.thumbbg, want.thumbfg)
+		}
+		if th.Scrollbartrackcolor != bg(want.trackbg)+fg(want.trackfg) {
+			t.Errorf("%s Scrollbartrackcolor = %q, want bg %s fg %s", name, th.Scrollbartrackcolor, want.trackbg, want.trackfg)
+		}
 	}
 }
 
@@ -92,11 +131,57 @@ func TestUserThemePartialFile(t *testing.T) {
 	}
 }
 
+func TestUserThemeHelpAndScrollbarKeys(t *testing.T) {
+	dir := setupDirs(t)
+	content := "helpbg=1;2;3\nhelpfg=4;5;6\n" +
+		"scrollbarthumb=7;8;9\nscrollbarthumbfg=10;11;12\n" +
+		"scrollbartrack=13;14;15\nscrollbartrackfg=16;17;18\n"
+	if err := os.WriteFile(filepath.Join(dir, "custom"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, err := Load("custom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Helpbgcolor != "\033[1;48;2;1;2;3m" {
+		t.Errorf("Helpbgcolor = %q", th.Helpbgcolor)
+	}
+	if th.Helpcolor != "\033[1;48;2;1;2;3m\033[1;38;2;4;5;6m" {
+		t.Errorf("Helpcolor = %q", th.Helpcolor)
+	}
+	if th.Scrollbarthumbcolor != "\033[1;48;2;7;8;9m\033[1;38;2;10;11;12m" {
+		t.Errorf("Scrollbarthumbcolor = %q", th.Scrollbarthumbcolor)
+	}
+	if th.Scrollbartrackcolor != "\033[1;48;2;13;14;15m\033[1;38;2;16;17;18m" {
+		t.Errorf("Scrollbartrackcolor = %q", th.Scrollbartrackcolor)
+	}
+
+	aliases := "helplinebg=1;2;3\nhelptext=4;5;6\n" +
+		"scrollbarcolor=7;8;9\nscrollbarthumbtextcolor=10;11;12\n" +
+		"scrollbartrackcolor=13;14;15\nscrollbartracktextcolor=16;17;18\n"
+	if err := os.WriteFile(filepath.Join(dir, "aliases"), []byte(aliases), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load("aliases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Helpbgcolor != th.Helpbgcolor || got.Helpcolor != th.Helpcolor ||
+		got.Scrollbarthumbcolor != th.Scrollbarthumbcolor ||
+		got.Scrollbartrackcolor != th.Scrollbartrackcolor {
+		t.Errorf("aliases resolved differently: got %+v, want help=%q/%q scroll=%q/%q",
+			got, th.Helpbgcolor, th.Helpcolor, th.Scrollbarthumbcolor, th.Scrollbartrackcolor)
+	}
+}
+
 func TestInvalidThemes(t *testing.T) {
 	dir := setupDirs(t)
 	cases := map[string]string{
 		"badcolor":  "bgcolor=300;0;0\n",
 		"badtriple": "bgcolor=1;2\n",
+		"badhelp":   "helpfg=300;0;0\n",
+		"badthumb":  "scrollbarthumb=1;2\n",
+		"badtrack":  "scrollbartrackfg=x;1;1\n",
 		"badborder": "border=circle\n",
 		"badkey":    "colour=1;2;3\n",
 		"badline":   "bgcolor\n",

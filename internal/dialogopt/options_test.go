@@ -28,12 +28,16 @@ func TestParseCommonOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Options{
-		Title:       "Title",
-		Bgcolor:     "\033[1;48;2;1;2;3m",
-		Boxcolor:    "\033[1;48;2;4;5;6m\033[1;38;2;0;0;0m",
-		Cursorcolor: "\033[1;48;2;7;8;9m",
-		Border:      "double",
-		OutputFD:    1,
+		Title:               "Title",
+		Bgcolor:             "\033[1;48;2;1;2;3m",
+		Boxcolor:            "\033[1;48;2;4;5;6m\033[1;38;2;0;0;0m",
+		Cursorcolor:         "\033[1;48;2;7;8;9m",
+		Helpbgcolor:         "\033[1;48;2;1;2;3m",
+		Helpcolor:           "\033[1;48;2;4;5;6m\033[1;38;2;0;0;0m",
+		Scrollbarthumbcolor: "\033[1;48;2;7;8;9m",
+		Scrollbartrackcolor: "\033[1;48;2;4;5;6m\033[1;38;2;0;0;0m",
+		Border:              "double",
+		OutputFD:            1,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Parse options = %+v, want %+v", got, want)

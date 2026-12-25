@@ -47,76 +47,84 @@ import (
 )
 
 var (
-	tags           []string
-	items          []string
-	status         []int
-	width          int
-	height         int
-	listheight     int
-	listwidth      int
-	message        string
-	title          string
-	border         string
-	ok_label       string
-	cancel_label   string
-	extra_label    string
-	help_label     string
-	help_texts     []string
-	no_cancel      bool
-	no_ok          bool
-	extra_button   bool
-	help_button    bool
-	item_help      bool
-	help_tags      bool
-	no_items       bool
-	no_tags        bool
-	default_no     bool
-	default_button string
-	default_item   string
-	visit_items    bool
-	timeout_secs   int
-	no_mouse       bool
-	scrollbar      bool
-	bgcolor        = "\033[1;48;2;100;149;237m"
-	cursorcolor    = "\033[1;48;2;152;245;225m"
-	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	tags                []string
+	items               []string
+	status              []int
+	width               int
+	height              int
+	listheight          int
+	listwidth           int
+	message             string
+	title               string
+	border              string
+	ok_label            string
+	cancel_label        string
+	extra_label         string
+	help_label          string
+	help_texts          []string
+	no_cancel           bool
+	no_ok               bool
+	extra_button        bool
+	help_button         bool
+	item_help           bool
+	help_tags           bool
+	no_items            bool
+	no_tags             bool
+	default_no          bool
+	default_button      string
+	default_item        string
+	visit_items         bool
+	timeout_secs        int
+	no_mouse            bool
+	scrollbar           bool
+	bgcolor             = "\033[1;48;2;100;149;237m"
+	cursorcolor         = "\033[1;48;2;152;245;225m"
+	boxcolor            = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	helpbgcolor         = "\033[1;48;2;100;149;237m"
+	helpcolor           = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	scrollbarthumbcolor = "\033[1;48;2;152;245;225m\033[1;38;2;0;0;0m"
+	scrollbartrackcolor = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type Checklist_config struct {
-	Tags            []string
-	Items           []string
-	Status          []int
-	Width           int
-	Height          int
-	Listheight      int
-	Message         string
-	Title           string
-	Bgcolor         string
-	Cursorcolor     string
-	Boxcolor        string
-	Border          string
-	OKLabel         string
-	CancelLabel     string
-	ExtraButton     bool
-	ExtraLabel      string
-	HelpButton      bool
-	HelpLabel       string
-	NoCancel        bool
-	NoOK            bool
-	DefaultNo       bool
-	DefaultButton   string
-	DefaultItem     string
-	VisitItems      bool
-	ColumnSeparator string
-	ItemHelp        bool
-	HelpTags        bool
-	HelpTexts       []string
-	NoItems         bool
-	NoTags          bool
-	Timeout         int
-	Input           *os.File
-	NoMouse         bool
-	Scrollbar       bool
+	Tags                []string
+	Items               []string
+	Status              []int
+	Width               int
+	Height              int
+	Listheight          int
+	Message             string
+	Title               string
+	Bgcolor             string
+	Cursorcolor         string
+	Boxcolor            string
+	Helpbgcolor         string
+	Helpcolor           string
+	Scrollbarthumbcolor string
+	Scrollbartrackcolor string
+	Border              string
+	OKLabel             string
+	CancelLabel         string
+	ExtraButton         bool
+	ExtraLabel          string
+	HelpButton          bool
+	HelpLabel           string
+	NoCancel            bool
+	NoOK                bool
+	DefaultNo           bool
+	DefaultButton       string
+	DefaultItem         string
+	VisitItems          bool
+	ColumnSeparator     string
+	ItemHelp            bool
+	HelpTags            bool
+	HelpTexts           []string
+	NoItems             bool
+	NoTags              bool
+	Timeout             int
+	Input               *os.File
+	NoMouse             bool
+	Scrollbar           bool
 }
 type model struct {
 	// Current chosen choice.
@@ -495,7 +503,7 @@ func (m model) View() tea.View {
 		listRow := ((wsrow / 2) - (listheight / 2)) + 2
 		rightCol := (wscol-width)/2 + width + 1
 		DrawScrollbar(rightCol, listRow, listheight, len(items), listheight,
-			ListVisibleStart(m.cursor, m.position), cursorcolor, boxcolor)
+			ListVisibleStart(m.cursor, m.position), scrollbarthumbcolor, scrollbartrackcolor)
 	}
 	row = (wsrow-height)/2 + height
 	col = (wscol-width)/2 + 3
@@ -509,7 +517,7 @@ func (m model) View() tea.View {
 	}
 	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	if item_help {
-		ShowItemHelp(itemHelpText(m), bgcolor, boxcolor)
+		ShowItemHelp(itemHelpText(m), helpbgcolor, helpcolor)
 	}
 	return tea.NewView(boxcolor)
 }
@@ -552,6 +560,18 @@ func RunChecklistState(m Checklist_config) ([]string, []string, int) {
 	}
 	if m.Cursorcolor != "" {
 		cursorcolor = m.Cursorcolor
+	}
+	if m.Helpbgcolor != "" {
+		helpbgcolor = m.Helpbgcolor
+	}
+	if m.Helpcolor != "" {
+		helpcolor = m.Helpcolor
+	}
+	if m.Scrollbarthumbcolor != "" {
+		scrollbarthumbcolor = m.Scrollbarthumbcolor
+	}
+	if m.Scrollbartrackcolor != "" {
+		scrollbartrackcolor = m.Scrollbartrackcolor
 	}
 	if m.Border == "" {
 		m.Border = "rounded"

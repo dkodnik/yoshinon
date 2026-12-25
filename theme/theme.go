@@ -47,52 +47,88 @@ type Theme struct {
 	Bgcolor     string
 	Boxcolor    string
 	Cursorcolor string
-	Border      string
+	// Helpbgcolor clears the --item-help line and Helpcolor styles its text.
+	Helpbgcolor string
+	Helpcolor   string
+	// Scrollbarthumbcolor and Scrollbartrackcolor style the --scrollbar.
+	Scrollbarthumbcolor string
+	Scrollbartrackcolor string
+	Border              string
 }
 
 // rawTheme stores colors as R;G;B triples before they are turned into ANSI
 // escape sequences.
 type rawTheme struct {
-	bgcolor     string
-	boxbg       string
-	textcolor   string
-	cursorcolor string
-	cursorfg    string
-	border      string
+	bgcolor       string
+	boxbg         string
+	textcolor     string
+	cursorcolor   string
+	cursorfg      string
+	helpbg        string
+	helpfg        string
+	scrollthumb   string
+	scrollthumbfg string
+	scrolltrack   string
+	scrolltrackfg string
+	border        string
 }
 
 var builtinOrder = []string{"default", "dark", "light", "hacker"}
 
 var builtins = map[string]rawTheme{
 	"default": {
-		bgcolor:     "100;149;237",
-		boxbg:       "254;228;208",
-		textcolor:   "0;0;0",
-		cursorcolor: "152;245;225",
-		border:      "rounded",
+		bgcolor:       "100;149;237",
+		boxbg:         "254;228;208",
+		textcolor:     "0;0;0",
+		cursorcolor:   "152;245;225",
+		helpbg:        "254;228;208",
+		helpfg:        "0;0;0",
+		scrollthumb:   "152;245;225",
+		scrollthumbfg: "0;0;0",
+		scrolltrack:   "254;228;208",
+		scrolltrackfg: "0;0;0",
+		border:        "rounded",
 	},
 	"dark": {
-		bgcolor:     "24;24;24",
-		boxbg:       "40;40;40",
-		textcolor:   "230;230;230",
-		cursorcolor: "80;120;200",
-		border:      "rounded",
+		bgcolor:       "24;24;24",
+		boxbg:         "40;40;40",
+		textcolor:     "230;230;230",
+		cursorcolor:   "80;120;200",
+		helpbg:        "40;40;40",
+		helpfg:        "230;230;230",
+		scrollthumb:   "80;120;200",
+		scrollthumbfg: "230;230;230",
+		scrolltrack:   "40;40;40",
+		scrolltrackfg: "230;230;230",
+		border:        "rounded",
 	},
 	"light": {
-		bgcolor:     "245;245;245",
-		boxbg:       "255;255;255",
-		textcolor:   "30;30;30",
-		cursorcolor: "180;215;255",
-		border:      "rounded",
+		bgcolor:       "245;245;245",
+		boxbg:         "255;255;255",
+		textcolor:     "30;30;30",
+		cursorcolor:   "180;215;255",
+		helpbg:        "255;255;255",
+		helpfg:        "30;30;30",
+		scrollthumb:   "180;215;255",
+		scrollthumbfg: "30;30;30",
+		scrolltrack:   "255;255;255",
+		scrolltrackfg: "30;30;30",
+		border:        "rounded",
 	},
 	// Green phosphor terminal look of the 1980s/1990s.
 	"hacker": {
-		bgcolor:     "0;0;0",
-		boxbg:       "0;0;0",
-		textcolor:   "51;255;51",
-		cursorcolor: "0;160;0",
-		cursorfg:    "0;0;0",
-		border:      "normal",
+		bgcolor:       "0;0;0",
+		boxbg:         "0;0;0",
+		textcolor:     "51;255;51",
+		cursorcolor:   "0;160;0",
+		cursorfg:      "0;0;0",
+		helpbg:        "0;0;0",
+		helpfg:        "51;255;51",
+		scrollthumb:   "0;160;0",
+		scrollthumbfg: "0;0;0",
+		scrolltrack:   "0;0;0",
+		scrolltrackfg: "51;255;51",
+		border:        "normal",
 	},
 }
 
@@ -117,11 +153,39 @@ func (r rawTheme) resolve() Theme {
 	if cursorfg == "" {
 		cursorfg = r.textcolor
 	}
+	helpbg := r.helpbg
+	if helpbg == "" {
+		helpbg = r.boxbg
+	}
+	helpfg := r.helpfg
+	if helpfg == "" {
+		helpfg = r.textcolor
+	}
+	scrollthumb := r.scrollthumb
+	if scrollthumb == "" {
+		scrollthumb = r.cursorcolor
+	}
+	scrollthumbfg := r.scrollthumbfg
+	if scrollthumbfg == "" {
+		scrollthumbfg = cursorfg
+	}
+	scrolltrack := r.scrolltrack
+	if scrolltrack == "" {
+		scrolltrack = r.boxbg
+	}
+	scrolltrackfg := r.scrolltrackfg
+	if scrolltrackfg == "" {
+		scrolltrackfg = r.textcolor
+	}
 	return Theme{
-		Bgcolor:     bg(r.bgcolor),
-		Boxcolor:    bg(r.boxbg) + fg(r.textcolor),
-		Cursorcolor: bg(r.cursorcolor) + fg(cursorfg),
-		Border:      r.border,
+		Bgcolor:             bg(r.bgcolor),
+		Boxcolor:            bg(r.boxbg) + fg(r.textcolor),
+		Cursorcolor:         bg(r.cursorcolor) + fg(cursorfg),
+		Helpbgcolor:         bg(helpbg),
+		Helpcolor:           bg(helpbg) + fg(helpfg),
+		Scrollbarthumbcolor: bg(scrollthumb) + fg(scrollthumbfg),
+		Scrollbartrackcolor: bg(scrolltrack) + fg(scrolltrackfg),
+		Border:              r.border,
 	}
 }
 
@@ -203,6 +267,18 @@ func loadFile(path string) (rawTheme, error) {
 			ret.cursorcolor = value
 		case "cursorfg", "cursortextcolor":
 			ret.cursorfg = value
+		case "helpbg", "helpbackground", "helpbgcolor", "helpline", "helplinebg", "helplinebgcolor":
+			ret.helpbg = value
+		case "helpfg", "helpfgcolor", "helpcolor", "helpforeground", "helptext", "helptextcolor", "helptextfg", "helplinefg", "helplinefgcolor", "helplinetextcolor":
+			ret.helpfg = value
+		case "scrollbar", "scrollbarcolor", "scrollbarthumb", "scrollbarthumbbg", "scrollbarthumbbgcolor", "scrollbarthumbcolor", "scrollthumb", "scrollthumbbg", "scrollthumbcolor":
+			ret.scrollthumb = value
+		case "scrollbarfg", "scrollbarfgcolor", "scrollbarthumbfg", "scrollbarthumbfgcolor", "scrollbarthumbtextcolor", "scrollthumbfg", "scrollthumbtextcolor":
+			ret.scrollthumbfg = value
+		case "scrollbarbg", "scrollbarbgcolor", "scrollbartrack", "scrollbartrackbg", "scrollbartrackbgcolor", "scrollbartrackcolor", "scrolltrack", "scrolltrackbg", "scrolltrackbgcolor", "scrolltrackcolor":
+			ret.scrolltrack = value
+		case "scrollbartrackfg", "scrollbartrackfgcolor", "scrollbartracktextcolor", "scrolltrackfg", "scrolltrackfgcolor", "scrolltracktextcolor":
+			ret.scrolltrackfg = value
 		case "border":
 			ret.border = value
 		default:
@@ -213,19 +289,34 @@ func loadFile(path string) (rawTheme, error) {
 		return ret, err
 	}
 
-	for _, c := range []*string{&ret.bgcolor, &ret.boxbg, &ret.textcolor, &ret.cursorcolor} {
-		normalized, err := normalizeRGB(*c)
-		if err != nil {
-			return ret, fmt.Errorf("%s: %w", path, err)
-		}
-		*c = normalized
+	colors := []struct {
+		name  string
+		value *string
+		// required colors are present in every built-in theme; foreground
+		// colors may be empty and fall back to a theme default.
+		required bool
+	}{
+		{"bgcolor", &ret.bgcolor, true},
+		{"boxbg", &ret.boxbg, true},
+		{"textcolor", &ret.textcolor, true},
+		{"cursorcolor", &ret.cursorcolor, true},
+		{"helpbg", &ret.helpbg, true},
+		{"helpfg", &ret.helpfg, false},
+		{"scrollbarthumb", &ret.scrollthumb, true},
+		{"scrollbarthumbfg", &ret.scrollthumbfg, false},
+		{"scrollbartrack", &ret.scrolltrack, true},
+		{"scrollbartrackfg", &ret.scrolltrackfg, false},
+		{"cursorfg", &ret.cursorfg, false},
 	}
-	if ret.cursorfg != "" {
-		normalized, err := normalizeRGB(ret.cursorfg)
-		if err != nil {
-			return ret, fmt.Errorf("%s: cursorfg: %w", path, err)
+	for _, color := range colors {
+		if *color.value == "" && !color.required {
+			continue
 		}
-		ret.cursorfg = normalized
+		normalized, err := normalizeRGB(*color.value)
+		if err != nil {
+			return ret, fmt.Errorf("%s: %s: %w", path, color.name, err)
+		}
+		*color.value = normalized
 	}
 	ret.border = strings.ToLower(ret.border)
 	if !validBorders[ret.border] {

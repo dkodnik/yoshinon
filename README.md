@@ -223,9 +223,10 @@ type for legacy scripts.
   runs only after `0` (OK/Yes).
 
 ## Themes:
-Themes set the window background, box background/text, cursor and border style.
-Built-in themes are `default`, `dark`, `light` and `hacker` (green-on-black
-1980s/1990s terminal). Use one for a single call, or export it for a session:
+Themes set the window background, box background/text, cursor, `--item-help`
+line, `--scrollbar` colors and border style. Built-in themes are `default`,
+`dark`, `light` and `hacker` (green-on-black 1980s/1990s terminal). Use one for
+a single call, or export it for a session:
 
 ```sh
 yoshinon --theme hacker --msgbox "Hello" 10 40
@@ -234,8 +235,10 @@ yoshinon --list-themes
 ```
 
 Box-specific `--bgcolor`, `--boxcolor`, `--cursorcolor` and `--border` flags
-override the theme. A theme selected with `--theme` overrides
-`YOSHINON_THEME`; without either, `default` is used.
+override the corresponding box colors from the theme; the help line and
+scrollbar use the dedicated `help*` and `scrollbar*` keys below. A theme
+selected with `--theme` overrides `YOSHINON_THEME`; without either, `default`
+is used.
 
 Custom themes are simple `key=value` files. They may override a built-in theme
 by using the same name:
@@ -248,16 +251,46 @@ bgcolor=0;0;0
 boxbg=30;15;0
 textcolor=255;176;0
 cursorcolor=255;120;0
+helpbg=30;15;0
+helpfg=255;176;0
+scrollbarthumb=255;120;0
+scrollbarthumbfg=0;0;0
+scrollbartrack=30;15;0
+scrollbartrackfg=255;176;0
 border=double
 EOF
 yoshinon --theme amber --msgbox "Amber" 10 40
 ```
 
-Recognised keys: `bgcolor`, `boxbg` (alias `boxcolor`), `textcolor`
-(alias `fgcolor`), `cursorcolor`, `cursorfg` (alias `cursortextcolor`, text
-drawn on the cursor/selection; defaults to `textcolor`) and `border`. Colors
-are `R;G;B` with each component in `0..255`. Omitted keys inherit the built-in
-`default` theme.
+Recognised keys:
+
+- Box and cursor: `bgcolor`, `boxbg` (alias `boxcolor`), `textcolor` (alias
+  `fgcolor`), `cursorcolor`, `cursorfg` (alias `cursortextcolor`, text drawn
+  on the cursor/selection; defaults to `textcolor`) and `border`.
+- `--item-help` line: `helpbg` (aliases `helpbgcolor`, `helplinebg`,
+  `helplinebgcolor`) is the line background and `helpfg` (aliases `helpcolor`,
+  `helpfgcolor`, `helptext`, `helptextcolor`, `helplinefg`, `helplinefgcolor`,
+  `helplinetextcolor`) is the text foreground.
+- `--scrollbar`: `scrollbarthumb` and `scrollbartrack` set the thumb and track
+  backgrounds (aliases `scrollbarthumbbg`, `scrollbarthumbbgcolor`,
+  `scrollbarthumbcolor`, `scrollbarcolor`; and `scrollbartrackbg`,
+  `scrollbartrackbgcolor`, `scrollbartrackcolor`, `scrollbarbg`,
+  `scrollbarbgcolor` respectively); `scrollbarthumbfg` (aliases
+  `scrollbarthumbfgcolor`, `scrollbarthumbtextcolor`) and `scrollbartrackfg`
+  (aliases `scrollbartrackfgcolor`, `scrollbartracktextcolor`) set their
+  foregrounds.
+
+Colors are `R;G;B` with each component in `0..255`. Omitted keys inherit the
+built-in `default` theme. The built-in defaults for the help line and
+scrollbar are:
+
+| Theme | `helpbg` | `helpfg` | `scrollbarthumb` | `scrollbarthumbfg` | `scrollbartrack` | `scrollbartrackfg` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `default` | `254;228;208` | `0;0;0` | `152;245;225` | `0;0;0` | `254;228;208` | `0;0;0` |
+| `dark` | `40;40;40` | `230;230;230` | `80;120;200` | `230;230;230` | `40;40;40` | `230;230;230` |
+| `light` | `255;255;255` | `30;30;30` | `180;215;255` | `30;30;30` | `255;255;255` | `30;30;30` |
+| `hacker` | `0;0;0` | `51;255;51` | `0;160;0` | `0;0;0` | `0;0;0` | `51;255;51` |
+
 Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
 (or `~/.config/yoshinon/themes`), then `/etc/yoshinon/themes`.
 

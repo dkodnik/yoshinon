@@ -34,6 +34,10 @@ func setGlobals() {
 	bgcolor = "\033[1;48;2;1;2;3m"
 	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
 	cursorcolor = "\033[1;48;2;10;11;12m"
+	helpbgcolor = "\033[1;48;2;13;14;15m"
+	helpcolor = "\033[1;48;2;16;17;18m\033[1;38;2;19;20;21m"
+	scrollbarthumbcolor = "\033[1;48;2;22;23;24m\033[1;38;2;25;26;27m"
+	scrollbartrackcolor = "\033[1;48;2;28;29;30m\033[1;38;2;31;32;33m"
 }
 
 func sampleItems() []Item {

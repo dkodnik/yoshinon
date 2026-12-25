@@ -37,59 +37,67 @@ type Item struct {
 type FormItem = Item
 
 type Form_config struct {
-	Message       string
-	Height        int
-	Width         int
-	FormHeight    int
-	Items         []Item
-	Title         string
-	Bgcolor       string
-	Cursorcolor   string
-	Boxcolor      string
-	Border        string
-	OKLabel       string
-	CancelLabel   string
-	ExtraButton   bool
-	ExtraLabel    string
-	HelpButton    bool
-	HelpLabel     string
-	ItemHelp      bool
-	HelpTags      bool
-	NoCancel      bool
-	DefaultNo     bool
-	DefaultButton string
-	VisitItems    bool
-	Timeout       int
-	Input         *os.File
-	NoMouse       bool
-	Scrollbar     bool
+	Message             string
+	Height              int
+	Width               int
+	FormHeight          int
+	Items               []Item
+	Title               string
+	Bgcolor             string
+	Cursorcolor         string
+	Boxcolor            string
+	Helpbgcolor         string
+	Helpcolor           string
+	Scrollbarthumbcolor string
+	Scrollbartrackcolor string
+	Border              string
+	OKLabel             string
+	CancelLabel         string
+	ExtraButton         bool
+	ExtraLabel          string
+	HelpButton          bool
+	HelpLabel           string
+	ItemHelp            bool
+	HelpTags            bool
+	NoCancel            bool
+	DefaultNo           bool
+	DefaultButton       string
+	VisitItems          bool
+	Timeout             int
+	Input               *os.File
+	NoMouse             bool
+	Scrollbar           bool
 }
 
 var (
-	width          int
-	height         int
-	message        string
-	title          string
-	border         string
-	ok_label       string
-	cancel_label   string
-	extra_label    string
-	help_label     string
-	no_cancel      bool
-	extra_button   bool
-	help_button    bool
-	item_help      bool
-	help_tags      bool
-	default_no     bool
-	default_button string
-	visit_items    bool
-	timeout_secs   int
-	no_mouse       bool
-	scrollbar      bool
-	formheight     int
-	bgcolor        = "\033[1;48;2;100;149;237m"
-	cursorcolor    = "\033[1;48;2;152;245;225m"
-	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	width               int
+	height              int
+	message             string
+	title               string
+	border              string
+	ok_label            string
+	cancel_label        string
+	extra_label         string
+	help_label          string
+	no_cancel           bool
+	extra_button        bool
+	help_button         bool
+	item_help           bool
+	help_tags           bool
+	default_no          bool
+	default_button      string
+	visit_items         bool
+	timeout_secs        int
+	no_mouse            bool
+	scrollbar           bool
+	formheight          int
+	bgcolor             = "\033[1;48;2;100;149;237m"
+	cursorcolor         = "\033[1;48;2;152;245;225m"
+	boxcolor            = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	helpbgcolor         = "\033[1;48;2;100;149;237m"
+	helpcolor           = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	scrollbarthumbcolor = "\033[1;48;2;152;245;225m\033[1;38;2;0;0;0m"
+	scrollbartrackcolor = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type model struct {
@@ -561,7 +569,7 @@ func (m model) View() tea.View {
 	if scrollbar {
 		rightCol := (wscol-width)/2 + width + 1
 		DrawScrollbar(rightCol, baseRow, formVisibleRows(), formContentRows(m),
-			formVisibleRows(), formScrollOffset(m), cursorcolor, boxcolor)
+			formVisibleRows(), formScrollOffset(m), scrollbarthumbcolor, scrollbartrackcolor)
 	}
 	row := buttonRow
 	col := (wscol-width)/2 + 3
@@ -581,7 +589,7 @@ func (m model) View() tea.View {
 	}
 	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", row, col)+RenderButtons(width, labels, active, boxcolor, cursorcolor))
 	if item_help {
-		ShowItemHelp(itemHelpText(m), bgcolor, boxcolor)
+		ShowItemHelp(itemHelpText(m), helpbgcolor, helpcolor)
 	}
 	return tea.NewView(boxcolor)
 }
@@ -611,6 +619,18 @@ func RunFormState(m Form_config) ([]string, string, []string, int) {
 	}
 	if m.Cursorcolor != "" {
 		cursorcolor = m.Cursorcolor
+	}
+	if m.Helpbgcolor != "" {
+		helpbgcolor = m.Helpbgcolor
+	}
+	if m.Helpcolor != "" {
+		helpcolor = m.Helpcolor
+	}
+	if m.Scrollbarthumbcolor != "" {
+		scrollbarthumbcolor = m.Scrollbarthumbcolor
+	}
+	if m.Scrollbartrackcolor != "" {
+		scrollbartrackcolor = m.Scrollbartrackcolor
 	}
 	if m.Border == "" {
 		m.Border = "rounded"
