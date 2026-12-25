@@ -126,8 +126,11 @@ func TestShowItemHelp(t *testing.T) {
 	if !strings.Contains(out, " Help for Alpha") {
 		t.Errorf("item help text missing:\n%q", out)
 	}
-	if !strings.Contains(out, "48;2;4;5;6") {
-		t.Errorf("item help did not use the box color:\n%q", out)
+	if !strings.Contains(out, "48;2;1;2;3") {
+		t.Errorf("item help did not clear the line with the help background:\n%q", out)
+	}
+	if !strings.Contains(out, "\033[1;48;2;4;5;6m") {
+		t.Errorf("item help did not use the help text color:\n%q", out)
 	}
 
 	out = testutil.CaptureStderr(t, 24, 80, func() {

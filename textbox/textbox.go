@@ -19,37 +19,41 @@ import (
 )
 
 type Textbox_config struct {
-	File        string
-	Height      int
-	Width       int
-	Title       string
-	Bgcolor     string
-	Cursorcolor string
-	Boxcolor    string
-	Border      string
-	OKLabel     string
-	TabCorrect  bool
-	TabLen      int
-	Timeout     int
-	Input       *os.File
-	NoMouse     bool
-	Scrollbar   bool
+	File                string
+	Height              int
+	Width               int
+	Title               string
+	Bgcolor             string
+	Cursorcolor         string
+	Boxcolor            string
+	Scrollbarthumbcolor string
+	Scrollbartrackcolor string
+	Border              string
+	OKLabel             string
+	TabCorrect          bool
+	TabLen              int
+	Timeout             int
+	Input               *os.File
+	NoMouse             bool
+	Scrollbar           bool
 }
 
 var (
-	file         string
-	lines        []string
-	width        int
-	height       int
-	title        string
-	border       string
-	ok_label     string
-	timeout_secs int
-	no_mouse     bool
-	scrollbar    bool
-	bgcolor      = "\033[1;48;2;100;149;237m"
-	cursorcolor  = "\033[1;48;2;152;245;225m"
-	boxcolor     = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	file                string
+	lines               []string
+	width               int
+	height              int
+	title               string
+	border              string
+	ok_label            string
+	timeout_secs        int
+	no_mouse            bool
+	scrollbar           bool
+	bgcolor             = "\033[1;48;2;100;149;237m"
+	cursorcolor         = "\033[1;48;2;152;245;225m"
+	boxcolor            = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	scrollbarthumbcolor = "\033[1;48;2;152;245;225m\033[1;38;2;0;0;0m"
+	scrollbartrackcolor = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
 type model struct {
@@ -243,7 +247,7 @@ func (m model) View() tea.View {
 	}
 	if scrollbar {
 		rightCol := (wscol-width)/2 + width + 1
-		DrawScrollbar(rightCol, topRow+2, rows, len(lines), rows, m.scrollY, cursorcolor, boxcolor)
+		DrawScrollbar(rightCol, topRow+2, rows, len(lines), rows, m.scrollY, scrollbarthumbcolor, scrollbartrackcolor)
 	}
 	row := (wsrow-height)/2 + height
 	col := (wscol-width)/2 + 3
@@ -287,6 +291,12 @@ func RunTextbox(m Textbox_config) int {
 	}
 	if m.Cursorcolor != "" {
 		cursorcolor = m.Cursorcolor
+	}
+	if m.Scrollbarthumbcolor != "" {
+		scrollbarthumbcolor = m.Scrollbarthumbcolor
+	}
+	if m.Scrollbartrackcolor != "" {
+		scrollbartrackcolor = m.Scrollbartrackcolor
 	}
 	if m.Border == "" {
 		m.Border = "rounded"

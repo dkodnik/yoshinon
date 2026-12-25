@@ -176,7 +176,10 @@ func TestLoadTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current_theme.Bgcolor != want.Bgcolor || current_theme.Border != want.Border {
+	if current_theme.Bgcolor != want.Bgcolor || current_theme.Border != want.Border ||
+		current_theme.Helpbgcolor != want.Helpbgcolor || current_theme.Helpcolor != want.Helpcolor ||
+		current_theme.Scrollbarthumbcolor != want.Scrollbarthumbcolor ||
+		current_theme.Scrollbartrackcolor != want.Scrollbartrackcolor {
 		t.Errorf("default theme was not loaded: %+v", current_theme)
 	}
 
@@ -2981,6 +2984,62 @@ func TestStage318NavigationAndShortcuts(t *testing.T) {
 		out, stdout, code = run(t, args, "\tb\t\t\r")
 		if code != 0 || stdout != "alpha" {
 			t.Errorf("tag shortcut while on buttons moved list: code %d stdout %q, want 0 and alpha\n%s", code, stdout, out)
+		}
+	})
+}
+
+func TestStage319ThemeHelpAndScrollbar(t *testing.T) {
+	dir := t.TempDir()
+	content := "helpbg=1;10;20\nhelpfg=2;20;30\n" +
+		"scrollbarthumb=3;30;40\nscrollbarthumbfg=4;40;50\n" +
+		"scrollbartrack=5;50;60\nscrollbartrackfg=6;60;70\n"
+	if err := os.WriteFile(filepath.Join(dir, "custom"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	thumb := "\033[1;48;2;3;30;40m\033[1;38;2;4;40;50m" + "█"
+	track := "\033[1;48;2;5;50;60m\033[1;38;2;6;60;70m" + "░"
+	helpbg := "\033[1;48;2;1;10;20m"
+	helptext := helpbg + "\033[1;38;2;2;20;30m"
+
+	run := func(t *testing.T, args []string, input string) (string, string, int) {
+		t.Helper()
+		cmd := helperCommand(t, boxFirst(append([]string{"--theme", "custom"}, args...)...)...)
+		cmd.Env = append(cmd.Env, "YOSHINON_THEME_DIR="+dir)
+		out, stdout, err := runCommandPTYCaptured(t, cmd, 24, 80, input)
+		return out, stdout, exitCode(t, err)
+	}
+
+	t.Run("menu help line and scrollbar", func(t *testing.T) {
+		args := []string{"--scrollbar", "--item-help", "--menu", "Pick", "10", "50", "3",
+			"a", "Alpha", "Hint Alpha",
+			"b", "Bravo", "Hint Bravo",
+			"c", "Charlie", "Hint Charlie",
+			"d", "Delta", "Hint Delta",
+			"e", "Echo", "Hint Echo"}
+		out, stdout, code := run(t, args, "\r")
+		if code != 0 || stdout != "a" {
+			t.Fatalf("menu exit = %d stdout = %q, want 0 and a\n%s", code, stdout, out)
+		}
+		for _, want := range []string{thumb, track, helpbg, helptext + " Hint Alpha"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("menu output does not contain theme sequence %q:\n%s", want, out)
+			}
+		}
+	})
+
+	t.Run("textbox scrollbar", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "lines.txt")
+		if err := os.WriteFile(file, []byte("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, stdout, code := run(t, []string{"--scrollbar", "--textbox", file, "8", "40"}, "\r")
+		if code != 0 || stdout != "" {
+			t.Fatalf("textbox exit = %d stdout = %q, want 0 and empty\n%s", code, stdout, out)
+		}
+		for _, want := range []string{thumb, track} {
+			if !strings.Contains(out, want) {
+				t.Errorf("textbox output does not contain theme sequence %q:\n%s", want, out)
+			}
 		}
 	})
 }

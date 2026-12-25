@@ -60,7 +60,8 @@ checklist quoting/separators, Extra/Help buttons, item help, `--default-button`,
 `--visit-items`, `--column-separator`, `--tab-correct`/`--tab-len`,
 `--input-fd`, `--no-mouse`, `--scrollbar`, long-list navigation and
 first-letter tag/button shortcuts (`--default-item`, `--no-items`/`--no-tags`,
-`--visit-items`), Stage 2 boxes, date/time formats and wrapper forwarding).
+`--visit-items`), theme help-line/scrollbar colors and strict i18n catalog
+parity, Stage 2 boxes, date/time formats and wrapper forwarding).
 Tests that launch a box always use a PTY helper; do not run interactive boxes
 directly in automation.
 
@@ -248,7 +249,10 @@ export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
 - `YOSHINON_THEME`: default `default`; `--theme` overrides it. Custom themes
   are `key=value` files looked up in `$YOSHINON_THEME_DIR`,
   `$XDG_CONFIG_HOME/yoshinon/themes` (or `~/.config/yoshinon/themes`), then
-  `/etc/yoshinon/themes`. See README for keys and color format.
+  `/etc/yoshinon/themes`. Besides the box/cursor keys, themes define
+  `helpbg`/`helpfg` for `--item-help` and `scrollbarthumb*`/`scrollbartrack*`
+  for `--scrollbar` (all four built-ins have defaults); see README for the
+  full key/alias list and color format.
 - `YOSHINON_LANG`: `--lang` overrides it. Language precedence is
   `--lang` > `YOSHINON_LANG` > `~/.config/yoshinon/i18n.conf` or
   `/etc/yoshinon/i18n.conf` > `LC_ALL` > `LC_MESSAGES` > `LANGUAGE` > `LANG`
@@ -351,8 +355,13 @@ forwarded by the wrapper:
 - `--scrolltext` accepted as a whiptail-compatible flag; `--scrollbar` draws a
   non-interactive right-margin scrollbar (via `ui.DrawScrollbar` in
   `ui/scrollbar.go`) on overflowing `--textbox`, `--menu`, `--checklist`,
-  `--radiolist` and `--form`; no indicator is drawn without the flag and
-  auto-fit/minimum-size behavior is unchanged
+  `--radiolist` and `--form`; thumb/track colors come from the theme
+  `scrollbarthumb*`/`scrollbartrack*` keys, no indicator is drawn without the
+  flag and auto-fit/minimum-size behavior is unchanged
+- `--item-help` line colors come from the theme `helpbg`/`helpfg` keys
+- built-in i18n catalogs are checked against every `Msg*` constant and
+  `CoreKeys` by `TestCatalogParity` in `i18n/i18n_test.go`, failing on missing
+  or unknown keys in any locale
 
 Stage 2 boxes are available natively and through the wrapper:
 

@@ -4,8 +4,13 @@ package i18n
 
 import (
 	"encoding/binary"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +31,115 @@ func TestCatalogsCoverCoreKeys(t *testing.T) {
 			if catalog[key] == "" {
 				t.Errorf("%s: missing translation for %q", language.Code, key)
 			}
+		}
+	}
+}
+
+// TestCatalogParity is the strict catalog contract: every Msg* constant must
+// be listed in CoreKeys, every non-English locale must translate all of them
+// with non-empty text, and no locale may ship keys that are not in CoreKeys.
+func TestCatalogParity(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "catalog.go", nil, 0)
+	if err != nil {
+		t.Fatalf("parse catalog.go: %v", err)
+	}
+	sourceKeys := make(map[string]bool)
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			values, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for i, name := range values.Names {
+				if !strings.HasPrefix(name.Name, "Msg") {
+					continue
+				}
+				if i >= len(values.Values) {
+					t.Errorf("message constant %s has no literal value", name.Name)
+					continue
+				}
+				lit, ok := values.Values[i].(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					t.Errorf("message constant %s is not a string literal", name.Name)
+					continue
+				}
+				value, err := strconv.Unquote(lit.Value)
+				if err != nil || value == "" {
+					t.Errorf("message constant %s has invalid value %q: %v", name.Name, lit.Value, err)
+					continue
+				}
+				sourceKeys[value] = true
+			}
+		}
+	}
+	if len(sourceKeys) == 0 {
+		t.Fatal("no Msg* constants found in catalog.go")
+	}
+
+	core := make(map[string]bool, len(CoreKeys))
+	for _, key := range CoreKeys {
+		if key == "" {
+			t.Error("CoreKeys contains an empty key")
+			continue
+		}
+		if core[key] {
+			t.Errorf("CoreKeys contains duplicate key %q", key)
+		}
+		core[key] = true
+	}
+	for key := range sourceKeys {
+		if !core[key] {
+			t.Errorf("CoreKeys is missing message constant value %q", key)
+		}
+	}
+	for key := range core {
+		if !sourceKeys[key] {
+			t.Errorf("CoreKeys contains %q which is not a Msg* constant value", key)
+		}
+	}
+
+	languages := make(map[string]bool, len(Languages))
+	for _, language := range Languages {
+		if language.Code == "" || languages[language.Code] {
+			t.Errorf("invalid or duplicate language code %q", language.Code)
+		}
+		languages[language.Code] = true
+		if language.Code == "en" {
+			if _, ok := catalogs["en"]; ok {
+				t.Error("English must use source strings, not a catalog")
+			}
+			continue
+		}
+		catalog, ok := catalogs[language.Code]
+		if !ok {
+			t.Errorf("missing catalog for %s", language.Code)
+			continue
+		}
+		for key := range sourceKeys {
+			if catalog[key] == "" {
+				t.Errorf("%s: missing translation for %q", language.Code, key)
+			}
+		}
+		for key, value := range catalog {
+			if !sourceKeys[key] {
+				t.Errorf("%s: unknown catalog key %q", language.Code, key)
+			}
+			if !core[key] {
+				t.Errorf("%s: catalog key %q is not listed in CoreKeys", language.Code, key)
+			}
+			if value == "" {
+				t.Errorf("%s: empty translation for %q", language.Code, key)
+			}
+		}
+	}
+	for code := range catalogs {
+		if !languages[code] {
+			t.Errorf("catalog for unsupported language %q", code)
 		}
 	}
 }

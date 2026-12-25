@@ -76,10 +76,14 @@ func opt_value(args []string, i *int, name string) string {
 // after these defaults.
 func themeDefaults() dialogopt.Options {
 	return dialogopt.Options{
-		Bgcolor:     current_theme.Bgcolor,
-		Boxcolor:    current_theme.Boxcolor,
-		Cursorcolor: current_theme.Cursorcolor,
-		Border:      current_theme.Border,
+		Bgcolor:             current_theme.Bgcolor,
+		Boxcolor:            current_theme.Boxcolor,
+		Cursorcolor:         current_theme.Cursorcolor,
+		Helpbgcolor:         current_theme.Helpbgcolor,
+		Helpcolor:           current_theme.Helpcolor,
+		Scrollbarthumbcolor: current_theme.Scrollbarthumbcolor,
+		Scrollbartrackcolor: current_theme.Scrollbartrackcolor,
+		Border:              current_theme.Border,
 	}
 }
 
