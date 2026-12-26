@@ -467,6 +467,15 @@ Project repository: <https://github.com/dkodnik/yoshinon>. Issues:
 <https://github.com/dkodnik/yoshinon/issues>. Pull requests:
 <https://github.com/dkodnik/yoshinon/pulls>.
 
+## Versioning and changelog:
+yoshinon follows Semantic Versioning: 1.x minor releases add
+backward-compatible features, patch releases (`1.x.y`) contain compatible
+fixes, and 2.0 is reserved for intentional behaviour changes or removals.
+The binary version is `Version_code` in `main.go` and release tags use
+`vMAJOR.MINOR.PATCH`. See [`CHANGELOG.md`](CHANGELOG.md) for the policy and
+the Unreleased section, which is filled in per roadmap substage and closed
+for 1.2 in Stage 4.14.
+
 ## Thanks:
 [Bubble Tea](https://charm.land/bubbletea)
 ```

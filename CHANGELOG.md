@@ -1,0 +1,255 @@
+# Changelog
+
+All notable changes to yoshinon are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow
+the versioning policy below.
+
+## Versioning
+
+yoshinon uses Semantic Versioning (`vMAJOR.MINOR.PATCH` tags):
+
+- **Minor releases (1.x)** add backward-compatible features: new boxes,
+  options or aliases, new opt-in output modes, documentation and packaging
+  improvements.
+- **Patch releases (1.x.y)** contain backward-compatible fixes only.
+- **Major release 2.0** is reserved for intentional behaviour changes or
+  removals that can break existing scripts. Intentional compatibility
+  differences are tracked in
+  [`internal/compat/README.md`](internal/compat/README.md) and in this file.
+
+The binary version is `Version_code` in `main.go`; `make dist` uses the same
+value in the source tarball name. Release tags use the `vMAJOR.MINOR.PATCH`
+form and trigger `.github/workflows/release.yml`.
+
+## [Unreleased]
+
+Changes since yoshinon 1.1, organised by roadmap substage. This section is
+closed as the 1.2 release in Stage 4.14.
+
+### Stage 3.1 — Chaining engine refactor
+
+- Moved per-box dispatch out of `main()` into `internal/runner`: each widget
+  is an invocation with its own parsed options, positional arguments and
+  result buffer; plans execute in order and write results in plan order.
+- No command-line change: a single box is a one-invocation plan.
+
+### Stage 3.2 — `--and-widget` chaining
+
+- A second box option starts the next widget. Plain adjacent widgets run only
+  after exit status `0` (OK/Yes); `--and-widget` also continues after
+  Cancel/No.
+- Esc/Ctrl+C and `--timeout` expiry (`255`) always stop the chain. The exit
+  status is that of the last widget that ran, and cancelled widgets emit no
+  result.
+- The wrapper forwards `--and-widget` and reorders each widget independently.
+
+### Stage 3.3 — `--separate-widget` result joining
+
+- `--separate-widget STR` joins chained widget results with `STR` (a tab by
+  default; an explicit empty value disables the separator).
+- Single invocations are unchanged; widgets without a result contribute
+  nothing; checklists using `--separate-output` keep their own separators.
+
+### Stage 3.4 — Extra button for yesno and msgbox
+
+- Added `--extra-button` and `--extra-label` for `--yesno` and `--msgbox`.
+  The Extra button sits between the affirmative and cancel buttons, exits
+  with status `3`, and is localized in all nine built-in languages.
+- Generalized button focus cycling to an arbitrary number of buttons while
+  keeping the two-button layout unchanged.
+
+### Stage 3.5 — Extra button for the remaining widgets
+
+- `--extra-button`/`--extra-label` also work for `--menu`, `--checklist`,
+  `--radiolist`, `--inputbox`, `--passwordbox`, `--form`, `--fselect` and
+  `--dselect`, exiting `3` and writing results like OK.
+- Combinations with `--no-cancel`, `--defaultno` and hidden buttons behave
+  consistently.
+
+### Stage 3.6 — Help button in list widgets
+
+- Added `--help-button` and `--help-label` for `--menu`, `--checklist` and
+  `--radiolist`. Selecting Help exits `2` and writes `HELP` followed by the
+  focused tag (quoted when `--quoted` is active).
+- The localized Help button is included in Tab/Shift+Tab and arrow-key
+  focus traversal.
+
+### Stage 3.7 — `--item-help`
+
+- `--item-help` adds a help field to `--menu`
+  (`tag item help`), `--checklist`/`--radiolist`
+  (`tag item status help`) and `--form` rows. The focused help text is shown
+  on the bottom line.
+- With `--help-button`, the Help exit writes the item-help text after `HELP`;
+  the ordinary result still uses the tag. Without the flag, row arity is
+  unchanged.
+
+### Stage 3.8 — `--help-tags` and `--help-status`
+
+- `--help-tags` makes the Help exit always print the tag (or form label) even
+  when `--item-help` is active.
+- `--help-status` appends the current checklist tags, radiolist tag or
+  editable form values to the Help result while keeping exit status `2`.
+
+### Stage 3.9 — `--nook` (`--no-ok`)
+
+- `--nook`/`--no-ok` hides the OK button in `--menu`, `--checklist`,
+  `--radiolist` and `--inputbox`; Enter still confirms the value.
+- Works with `--extra-button`, `--help-button` and `--no-cancel`; the OK
+  button is retained if it would otherwise be the only button.
+
+### Stage 3.10 — `--default-button`
+
+- `--default-button NAME` preselects the focused button on open. `NAME` is
+  case-insensitive and accepts `ok`, `yes`, `no`, `cancel`, `help` and
+  `extra`, with exit codes `0`, `0`, `1`, `1`, `2` and `3`.
+- Missing or hidden buttons fall back to the first visible button;
+  `--defaultno` and `--default-button` override each other by last occurrence;
+  an unknown name exits `1` with a localized error.
+
+### Stage 3.11 — `--no-items` and `--no-tags`
+
+- `--no-items`/`--noitem` omits the item field from menu/list rows
+  (`tag [help]` or `tag status [help]`) and renders only tags.
+- `--no-tags`/`--notags` hides tags so descriptions fill rows while results
+  still print tags. When both are given, `--no-items` is ignored as in dialog.
+
+### Stage 3.12 — `--visit-items`
+
+- `--visit-items` makes the item list a focus state in Tab/Shift+Tab
+  traversal for `--menu`, `--checklist`, `--radiolist` and `--form`, starting
+  on the list.
+- Works with `--default-item`, `--defaultno` and `--default-button`;
+  first-letter shortcuts follow the focused area.
+
+### Stage 3.13 — `--column-separator`
+
+- `--column-separator SEP` splits menu/checklist/radiolist item descriptions
+  on `SEP` and aligns the parts into padded columns without displaying the
+  separator. Tags and results are unchanged.
+
+### Stage 3.14 — `--tab-correct` and `--tab-len`
+
+- `--tab-correct` expands tabs to spaces in displayed text; `--tab-len N`
+  sets the tab stop width for `--textbox` (default `8`).
+- Other widgets display a tab as a single space; without `--tab-correct`
+  rendering is unchanged.
+
+### Stage 3.15 — `--input-fd`
+
+- `--input-fd N` reads keyboard input from file descriptor `N` instead of
+  stdin, keeping stdin available for `--gauge` and `--progressbox` data
+  pipes. Invalid or unreadable descriptors exit `1` with a localized error.
+- The wrapper forwards `--input-fd`.
+
+### Stage 3.16 — Mouse support
+
+- Mouse tracking is enabled by default: clicks focus buttons, list rows and
+  input fields; double-clicks activate buttons; the wheel scrolls lists and
+  `--textbox`.
+- `--no-mouse` emits no tracking sequences and ignores mouse events without
+  changing results or other terminal output.
+
+### Stage 3.17 — `--scrollbar`
+
+- `--scrollbar` draws a right-margin scroll indicator when `--textbox`,
+  `--menu`, `--checklist`, `--radiolist` or `--form` content overflows. It is
+  visual-only and ignores mouse events.
+- Without the flag nothing is drawn; auto-fit and minimum-size errors are
+  unchanged.
+
+### Stage 3.18 — Long-list and keyboard navigation
+
+- Added Home/End, PageUp/PageDown and case-insensitive first-letter
+  shortcuts to `--menu`, `--checklist` and `--radiolist`, with
+  Up/Down/`j`/`k` and cursor visibility maintained in the viewport.
+- Shortcuts match the displayed row and follow focus with `--visit-items`,
+  `--default-item`, `--no-items` and `--no-tags`.
+
+### Stage 3.19 — Theme and i18n coverage for new widgets
+
+- Added theme keys `helpbg`/`helpfg` and `scrollbarthumb*`/
+  `scrollbartrack*` for the help line and scrollbar, with defaults in all
+  built-in themes and support in custom themes.
+- Localized all new labels and error messages in the nine built-in languages;
+  catalog parity tests fail on missing or unknown keys.
+
+### Stage 4.1 — CI baseline
+
+- Added GitHub Actions CI on pushes and pull requests with Go 1.26:
+  `gofmt -s -l .`, `go vet ./...` and `go test ./...`.
+
+### Stage 4.2 — Compatibility harness against real dialog/whiptail
+
+- Added an opt-in `YOSHINON_COMPAT=1` harness that compares exit codes and
+  result streams with installed `dialog`/`whiptail` and skips cleanly when
+  they are missing.
+
+### Stage 4.3 — Compatibility corpus for Stages 0–2
+
+- Added compatibility cases covering boxes and options shipped through
+  Stage 2, with intentional differences documented in
+  `internal/compat/README.md`.
+
+### Stage 4.4 — Compatibility corpus for Stage 3 flags
+
+- Added Stage 3 compatibility cases and a CI `compat` job that runs the
+  corpus in a Go container with `dialog` and `whiptail` installed.
+
+### Stage 4.5 — Race and shuffled testing
+
+- Added `go test -race ./...` and `go test -shuffle=on ./...` CI jobs and
+  fixed shared-state test issues.
+
+### Stage 4.6 — Fuzzing and stress tests
+
+- Added fuzz targets for common-option parsing and positional list/form
+  parsing, a nightly fuzz workflow, and stress tests for large lists, large
+  `textbox` files, the 9x20 minimum terminal, rapid keys and resizes.
+
+### Stage 4.7 — Man pages
+
+- Added `yoshinon(1)` and `yoshinon-wrapper(1)` manual pages installed by
+  `make install`, plus a test comparing the man-page option list with
+  `--help`.
+
+### Stage 4.8 — Shell completions
+
+- Added Bash, zsh and fish completions for boxes, options, option values and
+  file/directory arguments, installed by `make install`, with coverage and
+  shell smoke tests.
+
+### Stage 4.9 — Makefile and packaging
+
+- Added `make test`, `make vet`, `make check` and `make dist` (source
+  tarball). `make dist` stamps the commit into the archive so builds without
+  `.git` still report the commit hash in `--version`.
+- Reviewed and tested `PREFIX`/`BINDIR`/`DESTDIR` install layout and removal
+  completeness for `make install`, `install-compat`, `install-aliases` and
+  `uninstall`.
+
+### Stage 4.10 — Reproducible builds
+
+- Builds now default to `CGO_ENABLED=0` static binaries with `-trimpath`
+  and `-buildvcs=false`, explicit `VERSION`/`COMMIT` linker flags and
+  `SOURCE_DATE_EPOCH` support.
+- Added `make static`, `make reproducible` and
+  `scripts/check-reproducible.sh`, which builds twice from different paths
+  and dates, verifies static builds and compares SHA-256 sums.
+
+### Stage 4.11 — Release automation
+
+- Added `.github/workflows/release.yml`: `v*` tag pushes run tests,
+  cross-build static `linux/amd64` and `linux/arm64` binaries with
+  `scripts/build-release.sh`, write `dist/SHA256SUMS`, upload artifacts and
+  create a GitHub Release with generated notes. Manual `workflow_dispatch`
+  runs the same pipeline as a dry run without publishing a Release.
+
+### Stage 4.12 — Versioning and changelog
+
+- Added this changelog with an Unreleased section filled for each roadmap
+  substage and documented the semantic-versioning policy: 1.x minor for
+  backward-compatible additions, patch for compatible fixes, and 2.0 for
+  intentional behaviour changes.
+
+[Unreleased]: https://github.com/dkodnik/yoshinon/commits/main
