@@ -227,7 +227,7 @@ func main() {
 	}
 	switch args[0] {
 	case "--version", "-v":
-		version.Version(Version_code, Commit_id)
+		version.Version(Version_code, version.Commit(Commit_id))
 		return
 	case "--help", "-h":
 		help.Help()

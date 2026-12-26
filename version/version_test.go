@@ -56,6 +56,48 @@ func TestVersionTranslated(t *testing.T) {
 	}
 }
 
+func withEmbeddedCommit(t *testing.T, value string) {
+	t.Helper()
+	original := embeddedCommit
+	embeddedCommit = value
+	t.Cleanup(func() { embeddedCommit = original })
+}
+
+func TestCommitResolution(t *testing.T) {
+	t.Run("explicit wins", func(t *testing.T) {
+		withEmbeddedCommit(t, "embedded1")
+		withBuildInfo(t, &debug.BuildInfo{
+			Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "0123456789abcdef"}},
+		}, true)
+		if got := Commit("explicit1"); got != "explicit1" {
+			t.Errorf("Commit = %q, want explicit1", got)
+		}
+	})
+	t.Run("tarball stamp", func(t *testing.T) {
+		withEmbeddedCommit(t, "1234567")
+		withBuildInfo(t, nil, false)
+		if got := Commit(""); got != "1234567" {
+			t.Errorf("Commit = %q, want 1234567", got)
+		}
+	})
+	t.Run("vcs revision", func(t *testing.T) {
+		withEmbeddedCommit(t, "dev")
+		withBuildInfo(t, &debug.BuildInfo{
+			Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abcdef0123456789abcdef0123456789abcdef01"}},
+		}, true)
+		if got := Commit("dev"); got != "abcdef0" {
+			t.Errorf("Commit = %q, want abcdef0", got)
+		}
+	})
+	t.Run("unknown", func(t *testing.T) {
+		withEmbeddedCommit(t, "dev")
+		withBuildInfo(t, &debug.BuildInfo{}, true)
+		if got := Commit("unknown"); got != "unknown" {
+			t.Errorf("Commit = %q, want unknown", got)
+		}
+	})
+}
+
 func TestBubbleTeaVersion(t *testing.T) {
 	t.Run("linked version", func(t *testing.T) {
 		withBuildInfo(t, &debug.BuildInfo{

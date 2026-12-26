@@ -47,6 +47,17 @@ make
 ./yoshinon --list-langs
 ```
 
+Development and packaging targets:
+
+- `make test` runs `go test ./...`, `make vet` runs `go vet ./...`, and
+  `make check` verifies `gofmt -s -l .` is clean before running vet and tests.
+- `make dist` creates a source tarball named `yoshinon-$(VERSION).tar.gz`
+  (version from `Version_code` in `main.go`) in the current directory, or
+  under `DISTDIR=/path`. It excludes `.git` and build artifacts and writes
+  the current short commit hash to `version/commit.txt` inside the archive,
+  so `make` and `go build` from the extracted tree still report the commit
+  in `--version` without a `.git` directory.
+
 `make` builds the `yoshinon` binary in the repository root. To run the test
 suite after changes:
 
@@ -99,7 +110,12 @@ ZSHCOMPDIR=$(PREFIX)/share/zsh/site-functions
 FISHCOMPDIR=$(PREFIX)/share/fish/vendor_completions.d
 SYSCONFDIR=/etc
 DESTDIR=            # staging/packaging root only; empty for normal installs
+DISTDIR=.           # output directory for make dist
 ```
+
+`VERSION` defaults to `Version_code` in `main.go`; `COMMIT` defaults to the
+short Git commit, falling back to the stamped `version/commit.txt` in source
+tarballs. Both can be overridden on the `make` command line if needed.
 
 Choose the installation mode based on what should be replaced:
 
@@ -491,6 +507,7 @@ by 20 columns; larger requested boxes are automatically shrunk to fit.
 | `go: go.mod requires go >= 1.26.0` | Upgrade the Go toolchain to 1.26 or newer and rerun `make`. |
 | Dialog is blank or does not react to keys | You are not on a real TTY/PTY, or the terminal is too small (below 9x20). Run it from a terminal/PTY with adequate size. |
 | Installed files are missing after a `DESTDIR` build | `DESTDIR` is a staging prefix, not a runtime prefix. Use the files under `DESTDIR` to build a package, or omit `DESTDIR` for a direct install. |
+| `--version` reports `Commit ID : unknown` | The binary was built outside Git without a stamped `version/commit.txt`. Build from a `make dist` source tarball or pass `COMMIT=<hash>`. |
 
 ## 7. Uninstall
 
