@@ -11,17 +11,32 @@ DESTDIR ?=
 
 VERSION ?= $(shell sed -n 's/^var Version_code = "\([^"]*\)".*/\1/p' main.go)
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || cat version/commit.txt 2>/dev/null)
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || cat version/epoch.txt 2>/dev/null || echo 0)
+ifeq ($(strip $(SOURCE_DATE_EPOCH)),)
+SOURCE_DATE_EPOCH := 0
+endif
+export SOURCE_DATE_EPOCH
+CGO_ENABLED ?= 0
+BUILD_FLAGS ?= -trimpath -buildvcs=false
 DISTDIR ?= .
 DISTNAME = yoshinon-$(VERSION)
 DISTFILE = $(DISTDIR)/$(DISTNAME).tar.gz
 
 LDFLAGS ?= "-s -w -X main.Version_code=$(VERSION) -X main.Commit_id=$(COMMIT)"
 
-.PHONY: all format test vet check format-check dist install install-compat install-aliases uninstall
+.PHONY: all static reproducible format test vet check format-check dist install install-compat install-aliases uninstall
 
 all:
 	$(GOLANG) mod download
-	$(GOLANG) build -ldflags $(LDFLAGS) -o yoshinon main.go
+	CGO_ENABLED=$(CGO_ENABLED) $(GOLANG) build $(BUILD_FLAGS) -ldflags $(LDFLAGS) -o yoshinon main.go
+
+# Build a fully static binary; used by the reproducibility check as well.
+static:
+	CGO_ENABLED=0 $(GOLANG) build $(BUILD_FLAGS) -ldflags $(LDFLAGS) -o yoshinon main.go
+
+# Build twice from different paths and dates and compare the SHA-256 sums.
+reproducible:
+	./scripts/check-reproducible.sh
 
 format:
 	$(GOFMT) -s -d -w `find . -name '*.go' -not -path './.git/*'`
@@ -44,11 +59,15 @@ check: format-check vet test
 
 # Create a source tarball that builds without the repository's .git directory.
 # The current commit is stored in version/commit.txt inside the archive so
-# both "make" and plain "go build" still report it via --version.
+# both "make" and plain "go build" still report it via --version.  Archive
+# timestamps and the gzip header use SOURCE_DATE_EPOCH so the tarball is
+# reproducible for the same tree and epoch.
 dist:
 	@set -eu; \
 	commit="$(COMMIT)"; \
 	if [ -z "$$commit" ]; then commit=unknown; fi; \
+	epoch="$(SOURCE_DATE_EPOCH)"; \
+	if [ -z "$$epoch" ]; then epoch=0; fi; \
 	distdir="$(DISTDIR)"; \
 	name="$(DISTNAME)"; \
 	archive="$(DISTFILE)"; \
@@ -59,7 +78,7 @@ dist:
 	mkdir -p "$$distdir"; \
 	stage="$$(mktemp -d "$${TMPDIR:-/tmp}/yoshinon-dist.XXXXXX")"; \
 	trap 'rm -rf "$$stage"' EXIT HUP INT TERM; \
-	mkdir "$$stage/$$name"; \
+	mkdir -m 0755 "$$stage/$$name"; \
 	tar -cf - \
 		--exclude='./.git' \
 		--exclude='./yoshinon' \
@@ -68,8 +87,11 @@ dist:
 		--exclude='./tmpfile' \
 		. | tar -xf - -C "$$stage/$$name"; \
 	printf '%s\n' "$$commit" > "$$stage/$$name/version/commit.txt"; \
-	tar -czf "$$archive" -C "$$stage" "$$name"; \
-	echo "created $$archive (commit $$commit)"
+	printf '%s\n' "$$epoch" > "$$stage/$$name/version/epoch.txt"; \
+	chmod 0644 "$$stage/$$name/version/commit.txt" "$$stage/$$name/version/epoch.txt"; \
+	tar --sort=name --mtime="@$$epoch" --owner=0 --group=0 --numeric-owner \
+		-cf - -C "$$stage" "$$name" | gzip -n > "$$archive"; \
+	echo "created $$archive (commit $$commit, epoch $$epoch)"
 
 install: all
 	install -d $(DESTDIR)$(BINDIR)

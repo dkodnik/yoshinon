@@ -68,6 +68,25 @@ jobs:
       - name: Run tests in shuffled order
         run: go test -shuffle=on ./...
 
+  reproducible:
+    name: Reproducible static build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build static binary
+        run: make static
+
+      - name: Check reproducible builds
+        run: make reproducible
+
   compat:
     name: Compatibility corpus (dialog/whiptail)
     runs-on: ubuntu-latest
