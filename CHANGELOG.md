@@ -253,3 +253,10 @@ closed as the 1.2 release in Stage 4.14.
   intentional behaviour changes.
 
 [Unreleased]: https://github.com/dkodnik/yoshinon/commits/main
+
+### Stage 4.13 — Documentation and accessibility audit
+
+- Fixed built-in theme contrast: default and light cursor/scrollbar thumbs
+  are distinguishable from box/track backgrounds (>= 3:1), dark cursor/thumb
+  text meets WCAG AA (4.5:1), and the gauge bar uses the cursor color pair so
+  it stays visible in every theme (#42).

@@ -107,6 +107,21 @@ func TestDrawGauge(t *testing.T) {
 	}
 }
 
+func TestDrawGaugeUsesCursorPair(t *testing.T) {
+	setGlobals()
+	cursorcolor = "\033[1;48;2;10;11;12m\033[1;38;2;13;14;15m"
+	bgcolor = "\033[1;48;2;1;2;3m"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		draw_gauge(50)
+	})
+	if !strings.Contains(out, cursorcolor+"█") {
+		t.Errorf("gauge bar is not drawn with the cursor pair: %q", out)
+	}
+	if strings.Contains(out, cursorcolor+bgcolor) {
+		t.Errorf("gauge bar overrides the cursor background with the app background: %q", out)
+	}
+}
+
 func withStdin(t *testing.T, input string) {
 	t.Helper()
 	old := os.Stdin

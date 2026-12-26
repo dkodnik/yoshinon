@@ -2,8 +2,10 @@
 package theme
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -62,9 +64,9 @@ func TestBuiltinHelpAndScrollbarDefaults(t *testing.T) {
 		thumbbg, thumbfg string
 		trackbg, trackfg string
 	}{
-		"default": {"254;228;208", "0;0;0", "152;245;225", "0;0;0", "254;228;208", "0;0;0"},
-		"dark":    {"40;40;40", "230;230;230", "80;120;200", "230;230;230", "40;40;40", "230;230;230"},
-		"light":   {"255;255;255", "30;30;30", "180;215;255", "30;30;30", "255;255;255", "30;30;30"},
+		"default": {"254;228;208", "0;0;0", "0;135;115", "0;0;0", "254;228;208", "0;0;0"},
+		"dark":    {"40;40;40", "230;230;230", "80;120;200", "0;0;0", "40;40;40", "230;230;230"},
+		"light":   {"255;255;255", "30;30;30", "90;135;205", "30;30;30", "255;255;255", "30;30;30"},
 		"hacker":  {"0;0;0", "51;255;51", "0;160;0", "0;0;0", "0;0;0", "51;255;51"},
 	}
 	for name, want := range tests {
@@ -81,6 +83,82 @@ func TestBuiltinHelpAndScrollbarDefaults(t *testing.T) {
 		if th.Scrollbartrackcolor != bg(want.trackbg)+fg(want.trackfg) {
 			t.Errorf("%s Scrollbartrackcolor = %q, want bg %s fg %s", name, th.Scrollbartrackcolor, want.trackbg, want.trackfg)
 		}
+	}
+}
+
+func parseThemeRGB(t *testing.T, value string) [3]float64 {
+	t.Helper()
+	parts := strings.Split(value, ";")
+	if len(parts) != 3 {
+		t.Fatalf("invalid theme RGB %q", value)
+	}
+	var rgb [3]float64
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || n > 255 {
+			t.Fatalf("invalid theme RGB component %q in %q", part, value)
+		}
+		s := float64(n) / 255
+		if s <= 0.04045 {
+			rgb[i] = s / 12.92
+		} else {
+			rgb[i] = math.Pow((s+0.055)/1.055, 2.4)
+		}
+	}
+	return rgb
+}
+
+func relativeLuminance(rgb [3]float64) float64 {
+	return 0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2]
+}
+
+func contrastRatio(t *testing.T, fg, bg string) float64 {
+	t.Helper()
+	l1 := relativeLuminance(parseThemeRGB(t, fg))
+	l2 := relativeLuminance(parseThemeRGB(t, bg))
+	if l1 < l2 {
+		l1, l2 = l2, l1
+	}
+	return (l1 + 0.05) / (l2 + 0.05)
+}
+
+func themeOr(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// TestBuiltinThemeContrast enforces WCAG 2.1 AA text contrast (4.5:1) for
+// every built-in theme and 3:1 non-text contrast for focus and scrollbar
+// indicators.
+func TestBuiltinThemeContrast(t *testing.T) {
+	for _, name := range builtinOrder {
+		t.Run(name, func(t *testing.T) {
+			r := builtins[name]
+			checks := []struct {
+				label       string
+				fg, bg      string
+				minContrast float64
+			}{
+				{"text on box", r.textcolor, r.boxbg, 4.5},
+				{"text on background", r.textcolor, r.bgcolor, 4.5},
+				{"help text", themeOr(r.helpfg, r.textcolor), themeOr(r.helpbg, r.boxbg), 4.5},
+				{"cursor text", themeOr(r.cursorfg, r.textcolor), r.cursorcolor, 4.5},
+				{"scroll thumb", themeOr(r.scrollthumbfg, r.cursorfg, r.textcolor), themeOr(r.scrollthumb, r.cursorcolor), 4.5},
+				{"scroll track", themeOr(r.scrolltrackfg, r.textcolor), themeOr(r.scrolltrack, r.boxbg), 4.5},
+				{"cursor vs box", r.cursorcolor, r.boxbg, 3.0},
+				{"scroll thumb vs track", themeOr(r.scrollthumb, r.cursorcolor), themeOr(r.scrolltrack, r.boxbg), 3.0},
+			}
+			for _, check := range checks {
+				if got := contrastRatio(t, check.fg, check.bg); got < check.minContrast {
+					t.Errorf("%s contrast %.2f:1, want >= %.1f:1 (fg %s, bg %s)",
+						check.label, got, check.minContrast, check.fg, check.bg)
+				}
+			}
+		})
 	}
 }
 
