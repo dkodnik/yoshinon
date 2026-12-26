@@ -61,6 +61,7 @@ func helperCommand(t *testing.T, args ...string) *exec.Cmd {
 		"LC_MESSAGES=",
 		"LANGUAGE=",
 		"LANG=C",
+		"NO_COLOR=",
 	)
 	return cmd
 }

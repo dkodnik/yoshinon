@@ -39,6 +39,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"yoshinon/internal/ansi"
 )
 
 // Theme contains the final ANSI escape sequences and border style used by the
@@ -150,6 +152,18 @@ func fg(color string) string {
 }
 
 func (r rawTheme) resolve() Theme {
+	if ansi.Disabled() {
+		return Theme{
+			Bgcolor:             ansi.Reset,
+			Boxcolor:            ansi.Reset,
+			Cursorcolor:         ansi.Reverse,
+			Helpbgcolor:         ansi.Reset,
+			Helpcolor:           ansi.Bold,
+			Scrollbarthumbcolor: ansi.Reverse,
+			Scrollbartrackcolor: ansi.Reset,
+			Border:              r.border,
+		}
+	}
 	cursorfg := r.cursorfg
 	if cursorfg == "" {
 		cursorfg = r.textcolor

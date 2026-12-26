@@ -426,6 +426,13 @@ First directory searched for user themes.
 .B YOSHINON_LANG
 Interface language code or locale name.
 .TP
+.B NO_COLOR
+When set to a non-empty value, suppress all color escape sequences, including
+theme colors, explicit color options, \fB\-\-help\fR, \fB\-\-version\fR and
+error output.  Keyboard focus remains visible through reverse video for
+selected rows, buttons, cursor cells, the gauge bar and the scrollbar thumb,
+and bold text for the \fB\-\-item\-help\fR line.  An empty value is ignored.
+.TP
 .B YOSHINON_I18N_DIR, TEXTDOMAINDIR
 Catalog search directories for script-provided translations.
 .TP

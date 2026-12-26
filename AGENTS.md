@@ -315,6 +315,7 @@ desired:
 ```sh
 export YOSHINON_THEME=dark   # default, dark, light, hacker, or a custom name
 export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
+export NO_COLOR=1            # optional: disable colors, keep focus visible
 ```
 
 - `YOSHINON_THEME`: default `default`; `--theme` overrides it. Custom themes
@@ -335,6 +336,12 @@ export YOSHINON_LANG=ru      # en, ru, zh_CN, zh_TW, ja, de, it, es, fr
   export YOSHINON="$HOME/.local/bin/yoshinon"
   ```
 
+- `NO_COLOR`: a non-empty value disables all color escape sequences, including
+  themes, explicit `--bgcolor`/`--boxcolor`/`--cursorcolor` options,
+  `--help`, `--version` and error output. Focus remains visible via reverse
+  video for selected rows, buttons, cursor cells, the gauge bar and the
+  scrollbar thumb, and bold for the `--item-help` line. An empty value is
+  ignored. The setting is inherited by the wrapper.
 - `YOSHINON_THEME` and `YOSHINON_LANG` are passed through to wrapped
   `dialog`/`whiptail` calls. The wrapper also forwards `--theme`, `--lang` /
   `--language`, `--i18n-dir`, `--i18n-domain`, `--no-i18n`, and

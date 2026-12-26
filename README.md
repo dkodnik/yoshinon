@@ -294,6 +294,16 @@ scrollbar are:
 Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
 (or `~/.config/yoshinon/themes`), then `/etc/yoshinon/themes`.
 
+### Accessibility and `NO_COLOR`
+
+When `NO_COLOR` is set to a non-empty value, yoshinon suppresses all color
+escape sequences: built-in and custom themes, explicit `--bgcolor`,
+`--boxcolor` and `--cursorcolor` options, widget output, `--help`, `--version`
+and error output. An empty `NO_COLOR` has no effect. Keyboard focus stays
+visible without color: the focused button, list row, cursor cell, calendar
+cell, gauge bar and scrollbar thumb use reverse video, and the `--item-help`
+line uses bold text.
+
 ## Languages (i18n):
 The built-in interface — help, version, buttons, errors and status messages —
 is translated into English, Russian, Simplified Chinese, Traditional Chinese,

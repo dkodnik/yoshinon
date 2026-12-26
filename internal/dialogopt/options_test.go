@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"yoshinon/internal/ansi"
 )
 
 func TestParseCommonOptions(t *testing.T) {
@@ -44,6 +46,54 @@ func TestParseCommonOptions(t *testing.T) {
 	}
 	if !reflect.DeepEqual(rest, []string{"Message", "10", "40"}) {
 		t.Errorf("Parse rest = %#v", rest)
+	}
+}
+
+func TestNoColorStyles(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	if got := Background("1;2;3"); got != ansi.Reset {
+		t.Errorf("Background with NO_COLOR = %q, want %q", got, ansi.Reset)
+	}
+	if got := Box("1;2;3"); got != ansi.Reset {
+		t.Errorf("Box with NO_COLOR = %q, want %q", got, ansi.Reset)
+	}
+	if got := Cursor("1;2;3"); got != ansi.Reverse {
+		t.Errorf("Cursor with NO_COLOR = %q, want %q", got, ansi.Reverse)
+	}
+	got, rest, err := Parse([]string{
+		"--bgcolor", "1;2;3",
+		"--boxcolor", "4;5;6",
+		"--cursorcolor", "7;8;9",
+		"Message",
+	}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Options{
+		Bgcolor:             ansi.Reset,
+		Boxcolor:            ansi.Reset,
+		Cursorcolor:         ansi.Reverse,
+		Helpbgcolor:         ansi.Reset,
+		Helpcolor:           ansi.Bold,
+		Scrollbarthumbcolor: ansi.Reverse,
+		Scrollbartrackcolor: ansi.Reset,
+		OutputFD:            1,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Parse with NO_COLOR = %+v, want %+v", got, want)
+	}
+	if !reflect.DeepEqual(rest, []string{"Message"}) {
+		t.Errorf("Parse rest = %#v", rest)
+	}
+}
+
+func TestEmptyNoColorKeepsColors(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	if got := Background("1;2;3"); got != "\033[1;48;2;1;2;3m" {
+		t.Errorf("Background with empty NO_COLOR = %q", got)
+	}
+	if got := Cursor("1;2;3"); got != "\033[1;48;2;1;2;3m" {
+		t.Errorf("Cursor with empty NO_COLOR = %q", got)
 	}
 }
 

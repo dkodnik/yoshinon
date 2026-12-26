@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"yoshinon/internal/ansi"
 	"yoshinon/internal/testutil"
 )
 
@@ -18,6 +19,7 @@ func setupDirs(t *testing.T) string {
 	t.Setenv("YOSHINON_THEME_DIR", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
 	t.Setenv("HOME", filepath.Join(dir, "home"))
+	t.Setenv("NO_COLOR", "")
 	return dir
 }
 
@@ -134,6 +136,32 @@ func themeOr(values ...string) string {
 // TestBuiltinThemeContrast enforces WCAG 2.1 AA text contrast (4.5:1) for
 // every built-in theme and 3:1 non-text contrast for focus and scrollbar
 // indicators.
+func TestBuiltinThemesNoColor(t *testing.T) {
+	setupDirs(t)
+	t.Setenv("NO_COLOR", "1")
+	for name, raw := range builtins {
+		t.Run(name, func(t *testing.T) {
+			th, err := Load(name)
+			if err != nil {
+				t.Fatalf("Load(%q): %v", name, err)
+			}
+			want := Theme{
+				Bgcolor:             ansi.Reset,
+				Boxcolor:            ansi.Reset,
+				Cursorcolor:         ansi.Reverse,
+				Helpbgcolor:         ansi.Reset,
+				Helpcolor:           ansi.Bold,
+				Scrollbarthumbcolor: ansi.Reverse,
+				Scrollbartrackcolor: ansi.Reset,
+				Border:              raw.border,
+			}
+			if th != want {
+				t.Errorf("Load(%q) with NO_COLOR = %+v, want %+v", name, th, want)
+			}
+		})
+	}
+}
+
 func TestBuiltinThemeContrast(t *testing.T) {
 	for _, name := range builtinOrder {
 		t.Run(name, func(t *testing.T) {

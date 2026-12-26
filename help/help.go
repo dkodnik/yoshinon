@@ -35,10 +35,15 @@ import (
 	"fmt"
 
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/ansi"
 )
 
 func Help() {
-	fmt.Print("\033[1;38;2;254;228;208m" + i18n.T(i18n.MsgBoxOptions) + "\n")
+	style, reset := "\033[1;38;2;254;228;208m", "\033[0m"
+	if ansi.Disabled() {
+		style, reset = "", ""
+	}
+	fmt.Print(style + i18n.T(i18n.MsgBoxOptions) + "\n")
 	fmt.Print("\n")
 	fmt.Print("  --msgbox      [options] <text> <height> <width>\n")
 	fmt.Print("  --yesno       [options] <text> <height> <width>\n")
@@ -107,5 +112,5 @@ func Help() {
 	fmt.Printf("  %-26s %s\n", "--list-themes", i18n.T(i18n.MsgListThemes))
 	fmt.Printf("  %-26s %s\n", "--list-langs", i18n.T(i18n.MsgListLangs))
 	fmt.Printf("  %-26s %s\n", "--help", i18n.T(i18n.MsgPrintHelp))
-	fmt.Printf("  %-26s %s\n", "--version", i18n.T(i18n.MsgPrintVer)+"\033[0m")
+	fmt.Printf("  %-26s %s\n", "--version", i18n.T(i18n.MsgPrintVer)+reset)
 }

@@ -6,20 +6,29 @@ import (
 	"os"
 
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/ansi"
 )
 
 // Fprint writes an error message and the report footer to w.
 func Fprint(w io.Writer, msg string) {
-	fmt.Fprintf(w, "\033[31m%s\033[0m\n", msg)
+	errStyle, catStyle, linkStyle, reset := "\033[31m", "\033[1;38;2;254;228;208m", "\033[4;1;38;2;254;228;208m", "\033[0m"
+	if ansi.Disabled() {
+		errStyle, catStyle, linkStyle, reset = "", "", "", ""
+	}
+	fmt.Fprintf(w, "%s%s%s\n", errStyle, msg, reset)
 	// A very cute catgirl nya~~
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "  .^.   .^.")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "  /⋀\\_ﾉ_/⋀\\")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", " /ﾉｿﾉ\\ﾉｿ丶)|")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", " ﾙﾘﾘ >  x )ﾘ")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "ﾉノ㇏  ^ ﾉ|ﾉ")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", "      ⠁⠁")
-	fmt.Fprintf(w, "\033[1;38;2;254;228;208m%s\033[0m\n", i18n.T(i18n.MsgReport))
-	fmt.Fprintf(w, "\033[4;1;38;2;254;228;208m%s\033[0m\n", "https://github.com/dkodnik/yoshinon/issues")
+	for _, line := range []string{
+		"  .^.   .^.",
+		"  /⋀\\_ﾉ_/⋀\\",
+		" /ﾉｿﾉ\\ﾉｿ丶)|",
+		" ﾙﾘﾘ >  x )ﾘ",
+		"ﾉノ㇏  ^ ﾉ|ﾉ",
+		"      ⠁⠁",
+		i18n.T(i18n.MsgReport),
+	} {
+		fmt.Fprintf(w, "%s%s%s\n", catStyle, line, reset)
+	}
+	fmt.Fprintf(w, "%s%s%s\n", linkStyle, "https://github.com/dkodnik/yoshinon/issues", reset)
 }
 
 // Error writes an error message and terminates the process with status 1.

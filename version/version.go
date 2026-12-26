@@ -36,6 +36,7 @@ import (
 	"strings"
 
 	i18n "yoshinon/i18n"
+	"yoshinon/internal/ansi"
 )
 
 const bubbleTeaModule = "charm.land/bubbletea/v2"
@@ -73,7 +74,11 @@ func poweredBy() string {
 }
 
 func Version(Version_code string, Commit_id string) {
-	fmt.Print("\n\033[1;38;2;254;228;208m")
+	style, reset := "\033[1;38;2;254;228;208m", "\033[0m"
+	if ansi.Disabled() {
+		style, reset = "", ""
+	}
+	fmt.Print("\n" + style)
 	fmt.Print("●   ●  ●●●   ●●●  ●   ●  ●●●  ●   ●  ●●●  ●   ●\n")
 	fmt.Print(" ● ●  ●   ● ●     ●   ●   ●   ●●  ● ●   ● ●●  ●\n")
 	fmt.Print("  ●   ●   ●  ●●●  ●●●●●   ●   ● ● ● ●   ● ● ● ●\n")
@@ -85,5 +90,5 @@ func Version(Version_code string, Commit_id string) {
 	fmt.Print("        Copyright (C) 2023 Moe-hacker, 2026 dkodnik\n")
 	fmt.Print("             yoshinon : " + Version_code + "\n")
 	fmt.Print("            Commit ID : " + Commit_id + "\n")
-	fmt.Print("           " + poweredBy() + "\n\033[0m")
+	fmt.Print("           " + poweredBy() + "\n" + reset)
 }
