@@ -335,7 +335,7 @@ dependency is stated.
   2.0 for intentional behaviour changes; `CHANGELOG.md` with an Unreleased
   section filled per substage.
 
-### Stage 4.13 — Documentation and accessibility audit
+### Stage 4.13 — Documentation and accessibility audit (complete)
 
 - Parity test between `--help`, README, `AGENTS.md` and the man page so new
   options cannot be documented in only one place.

@@ -264,3 +264,11 @@ closed as the 1.2 release in Stage 4.14.
   widgets, themes, explicit color options, `--help`, `--version` and errors,
   while focus stays visible with reverse video and the item-help line stays
   bold (#41).
+- Fixed documentation drift: refreshed the README built-in theme table,
+  documented missing options in `AGENTS.md`, and added a parity test that
+  requires every `--help` option in README.md, `AGENTS.md` and the man page
+  (#45).
+- Audited keyboard reachability of every control across the box types and
+  added hidden-border readability coverage: hidden borders paint the full box
+  background without outline glyphs while title, content and focus styling
+  remain visible in every built-in theme and with `NO_COLOR`.

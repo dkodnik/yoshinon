@@ -87,38 +87,117 @@ func manSectionOptions(t *testing.T, page string, sections ...string) []string {
 	return options
 }
 
-func TestManPageOptionsMatchHelp(t *testing.T) {
+// readmeUsageBlock returns the fenced example block under the README Usage
+// heading.
+func readmeUsageBlock(t *testing.T, readme string) string {
+	t.Helper()
+	heading := strings.Index(readme, "## Usage:")
+	if heading < 0 {
+		t.Fatal("README.md is missing the Usage section")
+	}
+	rest := readme[heading:]
+	open := strings.Index(rest, "```")
+	if open < 0 {
+		t.Fatal("README.md Usage section has no fenced block")
+	}
+	rest = rest[open+3:]
+	close := strings.Index(rest, "```")
+	if close < 0 {
+		t.Fatal("README.md Usage block is not closed")
+	}
+	return rest[:close]
+}
+
+// markdownOptions collects --option tokens from prose and lists, ignoring
+// ordinary hyphenation or markdown table separators.
+func markdownOptions(markdown string) []string {
+	re := regexp.MustCompile(`--[a-z0-9][a-z0-9-]*`)
+	seen := make(map[string]bool)
+	var options []string
+	for _, match := range re.FindAllStringIndex(markdown, -1) {
+		start, end := match[0], match[1]
+		if start > 0 {
+			prev := markdown[start-1]
+			if (prev >= 'a' && prev <= 'z') || (prev >= '0' && prev <= '9') || prev == '-' {
+				continue
+			}
+		}
+		if end < len(markdown) && markdown[end] == '_' {
+			continue
+		}
+		name := markdown[start:end]
+		if !seen[name] {
+			seen[name] = true
+			options = append(options, name)
+		}
+	}
+	sort.Strings(options)
+	return options
+}
+
+func optionDiff(want, got []string) (missing, extra []string) {
+	wantSet := make(map[string]bool, len(want))
+	for _, option := range want {
+		wantSet[option] = true
+	}
+	gotSet := make(map[string]bool, len(got))
+	for _, option := range got {
+		gotSet[option] = true
+	}
+	for _, option := range want {
+		if !gotSet[option] {
+			missing = append(missing, option)
+		}
+	}
+	for _, option := range got {
+		if !wantSet[option] {
+			extra = append(extra, option)
+		}
+	}
+	return missing, extra
+}
+
+func TestDocumentationOptionsMatchHelp(t *testing.T) {
 	stdout, stderr, err := testutil.RunCommand(t, helperCommand(t, "--help"), "")
 	if code := exitCode(t, err); code != 0 {
 		t.Fatalf("--help exit = %d, want 0 (%s)", code, stderr)
 	}
 	fromHelp := helpOptions(t, stdout)
-	fromMan := manSectionOptions(t, readManPage(t, "yoshinon.1"), "BOXES", "OPTIONS")
-	if strings.Join(fromHelp, "\n") != strings.Join(fromMan, "\n") {
-		helpSet := make(map[string]bool)
-		for _, option := range fromHelp {
-			helpSet[option] = true
-		}
-		manSet := make(map[string]bool)
-		for _, option := range fromMan {
-			manSet[option] = true
-		}
-		var missing, extra []string
-		for _, option := range fromHelp {
-			if !manSet[option] {
-				missing = append(missing, option)
-			}
-		}
-		for _, option := range fromMan {
-			if !helpSet[option] {
-				extra = append(extra, option)
-			}
-		}
-		t.Errorf("man/yoshinon.1 option list differs from --help\nmissing from man page: %v\nextra in man page: %v", missing, extra)
-	}
 	if len(fromHelp) < 60 {
 		t.Errorf("--help yielded only %d options, expected boxes plus common options", len(fromHelp))
 	}
+
+	t.Run("README.md", func(t *testing.T) {
+		readme, err := os.ReadFile(repoFile(t, "README.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fromReadme := helpOptions(t, readmeUsageBlock(t, string(readme)))
+		missing, extra := optionDiff(fromHelp, fromReadme)
+		if len(missing) > 0 || len(extra) > 0 {
+			t.Errorf("README.md usage option list differs from --help\nmissing from README.md: %v\nextra in README.md: %v", missing, extra)
+		}
+	})
+
+	t.Run("man/yoshinon.1", func(t *testing.T) {
+		fromMan := manSectionOptions(t, readManPage(t, "yoshinon.1"), "BOXES", "OPTIONS")
+		missing, extra := optionDiff(fromHelp, fromMan)
+		if len(missing) > 0 || len(extra) > 0 {
+			t.Errorf("man/yoshinon.1 option list differs from --help\nmissing from man page: %v\nextra in man page: %v", missing, extra)
+		}
+	})
+
+	t.Run("AGENTS.md", func(t *testing.T) {
+		agents, err := os.ReadFile(repoFile(t, "AGENTS.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fromAgents := markdownOptions(string(agents))
+		missing, _ := optionDiff(fromHelp, fromAgents)
+		if len(missing) > 0 {
+			t.Errorf("AGENTS.md does not document options listed by --help: %v", missing)
+		}
+	})
 }
 
 func TestManPageCoverage(t *testing.T) {

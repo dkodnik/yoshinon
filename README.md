@@ -286,9 +286,9 @@ scrollbar are:
 
 | Theme | `helpbg` | `helpfg` | `scrollbarthumb` | `scrollbarthumbfg` | `scrollbartrack` | `scrollbartrackfg` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `default` | `254;228;208` | `0;0;0` | `152;245;225` | `0;0;0` | `254;228;208` | `0;0;0` |
-| `dark` | `40;40;40` | `230;230;230` | `80;120;200` | `230;230;230` | `40;40;40` | `230;230;230` |
-| `light` | `255;255;255` | `30;30;30` | `180;215;255` | `30;30;30` | `255;255;255` | `30;30;30` |
+| `default` | `254;228;208` | `0;0;0` | `0;135;115` | `0;0;0` | `254;228;208` | `0;0;0` |
+| `dark` | `40;40;40` | `230;230;230` | `80;120;200` | `0;0;0` | `40;40;40` | `230;230;230` |
+| `light` | `255;255;255` | `30;30;30` | `90;135;205` | `30;30;30` | `255;255;255` | `30;30;30` |
 | `hacker` | `0;0;0` | `51;255;51` | `0;160;0` | `0;0;0` | `0;0;0` | `51;255;51` |
 
 Theme lookup order: `$YOSHINON_THEME_DIR`, `$XDG_CONFIG_HOME/yoshinon/themes`
@@ -303,6 +303,10 @@ and error output. An empty `NO_COLOR` has no effect. Keyboard focus stays
 visible without color: the focused button, list row, cursor cell, calendar
 cell, gauge bar and scrollbar thumb use reverse video, and the `--item-help`
 line uses bold text.
+
+With `--border hidden`, the frame is painted in the box background without
+border glyphs, so the box keeps the same footprint and its title, content and
+focused control remain readable in all built-in themes and under `NO_COLOR`.
 
 ## Languages (i18n):
 The built-in interface — help, version, buttons, errors and status messages —
