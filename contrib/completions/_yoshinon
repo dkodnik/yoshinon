@@ -1,0 +1,107 @@
+#compdef yoshinon
+# zsh completion for yoshinon
+# Install as _yoshinon in a directory on $fpath (for example
+# /usr/share/zsh/site-functions/_yoshinon).
+
+_yoshinon() {
+    if (( ! $+words )); then
+        return 0
+    fi
+
+    local cur prev word box=""
+    cur="${words[CURRENT]:-}"
+    prev=""
+    if (( CURRENT > 1 )); then
+        prev="${words[CURRENT-1]:-}"
+    fi
+
+    local -a boxes options
+    boxes=(
+        --msgbox --yesno --infobox --inputbox --passwordbox
+        --menu --checklist --radiolist --gauge --textbox --scrolltext
+        --form --fselect --dselect --calendar --timebox --pause --progressbox
+    )
+    options=(
+        --bgcolor --boxcolor --cursorcolor --border --title --theme
+        --lang --language --i18n-dir --i18n-domain --no-i18n
+        --ok-label --cancel-label --yes-label --no-label
+        --extra-button --extra-label --help-button --help-label
+        --item-help --help-tags --help-status
+        --no-items --noitem --no-tags --notags
+        --defaultno --default-button --no-cancel --nocancel --nook --no-ok
+        --default-item --visit-items --column-separator
+        --tab-correct --tab-len --max-input --timeout
+        --date-format --time-format
+        --separate-output --output-separator --separator --separate-widget
+        --and-widget --quoted --single-quoted
+        --input-fd --no-mouse --scrollbar --output-fd --stdout
+        --list-themes --list-langs --help --version
+        -h -v -V
+        --ok-button --cancel-button --yes-button --no-button
+    )
+
+    case "$prev" in
+        --border)
+            compadd -- rounded normal thick double hidden
+            return
+            ;;
+        --theme)
+            compadd -- default dark light hacker
+            return
+            ;;
+        --lang|--language)
+            compadd -- en ru zh_CN zh_TW ja de it es fr
+            return
+            ;;
+        --default-button)
+            compadd -- ok yes no cancel help extra
+            return
+            ;;
+        --i18n-dir)
+            if (( $+functions[_files] )); then
+                _files -/
+            fi
+            return
+            ;;
+        --bgcolor|--boxcolor|--cursorcolor|--title|\
+        --ok-label|--cancel-label|--yes-label|--no-label|\
+        --extra-label|--help-label|--default-item|--column-separator|\
+        --tab-len|--max-input|--timeout|--date-format|--time-format|\
+        --output-separator|--separator|--separate-widget|\
+        --input-fd|--output-fd|--ok-button|--cancel-button|\
+        --yes-button|--no-button|--i18n-domain)
+            return
+            ;;
+    esac
+
+    for word in "${words[@]}"; do
+        case "$word" in
+            --msgbox|--yesno|--infobox|--inputbox|--passwordbox|\
+            --menu|--checklist|--radiolist|--gauge|--textbox|--scrolltext|\
+            --form|--fselect|--dselect|--calendar|--timebox|--pause|--progressbox)
+                box="$word"
+                break
+                ;;
+        esac
+    done
+
+    if [[ "$cur" == -* ]]; then
+        compadd -- "${boxes[@]}" "${options[@]}"
+        return
+    fi
+
+    case "$box" in
+        --textbox|--scrolltext|--fselect)
+            if (( $+functions[_files] )); then
+                _files
+            fi
+            ;;
+        --dselect)
+            if (( $+functions[_files] )); then
+                _files -/
+            fi
+            ;;
+    esac
+}
+
+_yoshinon "$@"
