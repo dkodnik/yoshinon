@@ -373,6 +373,17 @@ manual pages under `$(PREFIX)/share/man/man1` (default
 `/usr/local/share/man/man1`), covering all boxes, options, themes, i18n and
 exit codes. View them with `man yoshinon` and `man yoshinon-wrapper`;
 `make uninstall` removes them as well.
+Shell completions from `contrib/completions/` are installed into the standard
+per-shell directories:
+
+- Bash: `$(PREFIX)/share/bash-completion/completions/yoshinon`
+- zsh: `$(PREFIX)/share/zsh/site-functions/_yoshinon`
+- fish: `$(PREFIX)/share/fish/vendor_completions.d/yoshinon.fish`
+
+They complete box types, options, option values (borders, themes, languages,
+default buttons) and file/directory positional arguments. `BASHCOMPDIR`,
+`ZSHCOMPDIR` and `FISHCOMPDIR` override those directories, and
+`make uninstall` removes the installed completion files.
 `PREFIX`, `BINDIR`, `MANDIR`, `SYSCONFDIR` and `DESTDIR` can be overridden,
 e.g. `make install PREFIX=/usr DESTDIR=/tmp/pkg`. See
 [`contrib/whiptail/README.md`](contrib/whiptail/README.md) for the

@@ -94,6 +94,9 @@ Makefile variables and defaults:
 PREFIX=/usr/local
 BINDIR=$(PREFIX)/bin
 MANDIR=$(PREFIX)/share/man
+BASHCOMPDIR=$(PREFIX)/share/bash-completion/completions
+ZSHCOMPDIR=$(PREFIX)/share/zsh/site-functions
+FISHCOMPDIR=$(PREFIX)/share/fish/vendor_completions.d
 SYSCONFDIR=/etc
 DESTDIR=            # staging/packaging root only; empty for normal installs
 ```
@@ -117,7 +120,8 @@ make install-compat DESTDIR=/tmp/pkg PREFIX=/usr
 ### Compatibility mode (`install-compat`)
 
 Installs `yoshinon`, `yoshinon-wrapper`, the `yoshinon(1)` and
-`yoshinon-wrapper(1)` manual pages under `MANDIR/man1`, and these relative
+`yoshinon-wrapper(1)` manual pages under `MANDIR/man1`, shell completions
+under `BASHCOMPDIR`, `ZSHCOMPDIR` and `FISHCOMPDIR`, and these relative
 symlinks into `BINDIR`:
 
 ```text
@@ -156,6 +160,9 @@ This installs:
 - `BINDIR/yoshinon-wrapper`
 - `MANDIR/man1/yoshinon.1`
 - `MANDIR/man1/yoshinon-wrapper.1`
+- `BASHCOMPDIR/yoshinon`
+- `ZSHCOMPDIR/_yoshinon`
+- `FISHCOMPDIR/yoshinon.fish`
 - `SYSCONFDIR/profile.d/yoshinon.sh` (default
   `/etc/profile.d/yoshinon.sh`)
 
@@ -497,8 +504,10 @@ make uninstall PREFIX="$HOME/.local"
 ```
 
 `make uninstall` removes `BINDIR/yoshinon`, `BINDIR/yoshinon-wrapper`,
-`MANDIR/man1/yoshinon.1`, `MANDIR/man1/yoshinon-wrapper.1`, `BINDIR/dialog`
-and `BINDIR/whiptail` only when they are symlinks to `yoshinon-wrapper`, and
-`SYSCONFDIR/profile.d/yoshinon.sh`. It does not remove
+`MANDIR/man1/yoshinon.1`, `MANDIR/man1/yoshinon-wrapper.1`,
+`BASHCOMPDIR/yoshinon`, `ZSHCOMPDIR/_yoshinon`,
+`FISHCOMPDIR/yoshinon.fish`, `BINDIR/dialog` and `BINDIR/whiptail` only when
+they are symlinks to `yoshinon-wrapper`, and `SYSCONFDIR/profile.d/yoshinon.sh`.
+It does not remove
 manually added rc alias blocks, custom themes, i18n configuration, or
 environment variables; remove those manually if desired.

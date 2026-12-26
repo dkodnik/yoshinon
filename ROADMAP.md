@@ -305,7 +305,7 @@ dependency is stated.
 - A test compares the option list in the man page with `--help` so they cannot
   drift apart.
 
-### Stage 4.8 — Shell completions
+### Stage 4.8 — Shell completions (complete)
 
 - bash, zsh and fish completions in `contrib/completions/` for box types and
   options, installed by `make install`; smoke-tested when the shell is
