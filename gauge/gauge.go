@@ -64,7 +64,7 @@ var (
 	title       string
 	border      string
 	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;38;2;152;245;225m"
+	cursorcolor = "\033[1;48;2;0;135;115m\033[1;38;2;0;0;0m"
 	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
 )
 
@@ -92,7 +92,7 @@ func draw_gauge(per int) {
 	row := wsrow/2 + height/2
 	col := ((wscol / 2) - (width / 2)) + 2
 	control := "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprint(os.Stderr, control+cursorcolor+bgcolor+gauge+boxcolor+strconv.Itoa(per)+"%")
+	fmt.Fprint(os.Stderr, control+cursorcolor+gauge+boxcolor+strconv.Itoa(per)+"%")
 }
 
 // read_percent reads one percentage value from reader.  Blank lines are
