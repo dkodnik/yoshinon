@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -97,6 +98,30 @@ func TestDrawBorders(t *testing.T) {
 				t.Errorf("colors missing from output")
 			}
 		})
+	}
+}
+
+func TestHiddenBorderPaintsFullBoxWithoutGlyphs(t *testing.T) {
+	const width, height = 40, 8
+	const bgcolor = "\033[1;48;2;1;2;3m"
+	const boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		Draw_borders(bgcolor, boxcolor, "hidden", height, width)
+	})
+	if strings.ContainsAny(out, "╭╮╰╯─│┌┐└┘┏┓┗┛━┃╔╗╚╝═║") {
+		t.Errorf("hidden border emitted a visible border glyph:\n%q", out)
+	}
+	if !strings.Contains(out, "\033[1;1H"+strings.Repeat(" ", 80)) {
+		t.Errorf("screen background was not filled")
+	}
+	// The hidden border still occupies the same frame as the visible styles
+	// and must paint the full box background so the dialog remains distinct
+	// from the screen background.
+	for row := 9; row <= 9+height+1; row++ {
+		want := "\033[0m" + boxcolor + fmt.Sprintf("\033[%d;21H%s", row, strings.Repeat(" ", width+2))
+		if !strings.Contains(out, want) {
+			t.Errorf("row %d was not painted with the box background; missing %q", row, want)
+		}
 	}
 }
 

@@ -349,6 +349,22 @@ export NO_COLOR=1            # optional: disable colors, keep focus visible
 
 ## 4.1 Compatibility options
 
+Box types and shared presentation options:
+
+- Box types: `--msgbox`, `--yesno`, `--infobox`, `--inputbox`,
+  `--passwordbox`, `--menu`, `--checklist`, `--radiolist`, `--gauge`,
+  `--textbox` (alias `--scrolltext`), `--form`, `--fselect`, `--dselect`,
+  `--calendar`, `--timebox`, `--pause` and `--progressbox`.
+- Presentation: `--bgcolor R;G;B`, `--boxcolor R;G;B`,
+  `--cursorcolor R;G;B`, `--border rounded/normal/thick/double/hidden`,
+  `--title TITLE`, `--theme NAME` and `--lang CODE`. `--border hidden`
+  paints the full box background without outline glyphs; title, content and
+  focus styling stay unchanged, and `hidden_border_test.go` covers all
+  themes and `NO_COLOR`.
+- Introspection: `--help`/`-h` prints the usage summary, `--version` prints
+  the version banner, and `--list-themes`/`--list-langs` list available
+  themes and languages.
+
 The common compatibility options are implemented natively by yoshinon and
 forwarded by the wrapper:
 
