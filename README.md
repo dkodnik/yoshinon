@@ -389,6 +389,18 @@ e.g. `make install PREFIX=/usr DESTDIR=/tmp/pkg`. See
 [`contrib/whiptail/README.md`](contrib/whiptail/README.md) for the
 dialog/whiptail compatibility tools and their limitations.
 
+The Makefile also provides development and packaging targets:
+
+- `make test` runs `go test ./...` and `make vet` runs `go vet ./...`.
+- `make check` verifies that `gofmt -s -l .` reports no files, then runs
+  `go vet ./...` and `go test ./...`.
+- `make dist` creates the source tarball `yoshinon-$(VERSION).tar.gz`
+  (`yoshinon-1.1.tar.gz` by default; `DISTDIR=/path` puts it elsewhere and
+  `VERSION` defaults to `Version_code` in `main.go`). The archive excludes
+  `.git` and built binaries and stamps the current short commit hash into
+  `version/commit.txt`, so building the extracted tree with either `make` or
+  `go build` still reports that hash in `--version`.
+
 CI (`.github/workflows/ci.yml`) runs on every push and pull request on Linux
 with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...`, and
 the test suite runs normally, with `-race`, and with `-shuffle=on` in separate

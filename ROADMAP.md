@@ -311,7 +311,7 @@ dependency is stated.
   options, installed by `make install`; smoke-tested when the shell is
   available, skipped otherwise.
 
-### Stage 4.9 — Makefile and packaging
+### Stage 4.9 — Makefile and packaging (complete)
 
 - `make test`, `make vet`, `make check`, `make dist` (source tarball) targets;
   review of `PREFIX`/`BINDIR`/`DESTDIR` install layout and uninstall

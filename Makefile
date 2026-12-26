@@ -1,4 +1,5 @@
 GOLANG ?= go
+GOFMT ?= gofmt
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 MANDIR ?= $(PREFIX)/share/man
@@ -8,16 +9,67 @@ FISHCOMPDIR ?= $(PREFIX)/share/fish/vendor_completions.d
 SYSCONFDIR ?= /etc
 DESTDIR ?=
 
-LDFLAGS = "-s -w -X main.Commit_id=`git log --oneline|head -1|cut -d " " -f 1`"
+VERSION ?= $(shell sed -n 's/^var Version_code = "\([^"]*\)".*/\1/p' main.go)
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || cat version/commit.txt 2>/dev/null)
+DISTDIR ?= .
+DISTNAME = yoshinon-$(VERSION)
+DISTFILE = $(DISTDIR)/$(DISTNAME).tar.gz
 
-.PHONY: all format install install-compat install-aliases uninstall
+LDFLAGS ?= "-s -w -X main.Version_code=$(VERSION) -X main.Commit_id=$(COMMIT)"
+
+.PHONY: all format test vet check format-check dist install install-compat install-aliases uninstall
 
 all:
 	$(GOLANG) mod download
 	$(GOLANG) build -ldflags $(LDFLAGS) -o yoshinon main.go
 
 format:
-	gofmt -s -d -w `find|grep "\.go"`
+	$(GOFMT) -s -d -w `find . -name '*.go' -not -path './.git/*'`
+
+format-check:
+	@unformatted="$$($(GOFMT) -s -l .)"; \
+	if [ -n "$$unformatted" ]; then \
+		echo "The following files are not formatted with gofmt -s:"; \
+		echo "$$unformatted"; \
+		exit 1; \
+	fi
+
+test:
+	$(GOLANG) test ./...
+
+vet:
+	$(GOLANG) vet ./...
+
+check: format-check vet test
+
+# Create a source tarball that builds without the repository's .git directory.
+# The current commit is stored in version/commit.txt inside the archive so
+# both "make" and plain "go build" still report it via --version.
+dist:
+	@set -eu; \
+	commit="$(COMMIT)"; \
+	if [ -z "$$commit" ]; then commit=unknown; fi; \
+	distdir="$(DISTDIR)"; \
+	name="$(DISTNAME)"; \
+	archive="$(DISTFILE)"; \
+	if [ "$(VERSION)" = "" ]; then \
+		echo "cannot determine VERSION from main.go"; \
+		exit 1; \
+	fi; \
+	mkdir -p "$$distdir"; \
+	stage="$$(mktemp -d "$${TMPDIR:-/tmp}/yoshinon-dist.XXXXXX")"; \
+	trap 'rm -rf "$$stage"' EXIT HUP INT TERM; \
+	mkdir "$$stage/$$name"; \
+	tar -cf - \
+		--exclude='./.git' \
+		--exclude='./yoshinon' \
+		--exclude='./dist' \
+		--exclude='*.tar.gz' \
+		--exclude='./tmpfile' \
+		. | tar -xf - -C "$$stage/$$name"; \
+	printf '%s\n' "$$commit" > "$$stage/$$name/version/commit.txt"; \
+	tar -czf "$$archive" -C "$$stage" "$$name"; \
+	echo "created $$archive (commit $$commit)"
 
 install: all
 	install -d $(DESTDIR)$(BINDIR)
