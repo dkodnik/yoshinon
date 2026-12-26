@@ -91,7 +91,12 @@ and result streams while listing intentional differences in that README. CI's
 `FuzzParseListArgs` and `FuzzParseFormArgs` in `internal/runner`. Run the same
 seed corpus in the default `go test ./...`; for a local fuzz run use
 `go test -run '^$' -fuzz '^FuzzParse$' -fuzztime=15s ./internal/dialogopt`
-(and the matching package/target for the runner). Stress tests cover
+(and the matching package/target for the runner). `.github/workflows/release.yml`
+runs on pushed `v*` tags and on manual `workflow_dispatch`: `make check`,
+then `scripts/build-release.sh` cross-builds static `linux/amd64` and
+`linux/arm64` binaries into `dist/` with `SHA256SUMS`, uploads the artifacts,
+and on tags publishes a GitHub Release with generated notes; the manual
+dispatch run is a dry run and does not publish a Release. Stress tests cover
 10k-item lists, large `textbox` files, the 9x20 minimum terminal, rapid key
 sequences and window resizes, asserting no panic/hang and conventional exit
 codes.

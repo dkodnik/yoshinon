@@ -417,6 +417,14 @@ the test suite runs normally, with `-race`, and with `-shuffle=on` in separate
 jobs. A separate job runs `make static` and `make reproducible` to verify the
 static reproducible build.
 
+`.github/workflows/release.yml` runs on pushed `v*` tags: it runs `make check`,
+cross-builds static `linux/amd64` and `linux/arm64` binaries with
+`scripts/build-release.sh`, writes `dist/SHA256SUMS`, uploads the artifacts
+and creates a GitHub Release with generated notes from the binaries and
+checksum file. A manual `workflow_dispatch` run performs the same test,
+cross-build, checksum and artifact-upload steps as a dry run without creating
+a Release.
+
 For an opt-in comparison against installed `dialog` or `whiptail`, run
 `YOSHINON_COMPAT=1 go test .`; see
 [`internal/compat/README.md`](internal/compat/README.md). The baseline smoke
