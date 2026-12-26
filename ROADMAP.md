@@ -329,7 +329,7 @@ dependency is stated.
 - Workflow on a `v*` tag: tests → cross-build (linux amd64/arm64) → SHA-256
   checksums → GitHub Release with notes; `workflow_dispatch` dry run.
 
-### Stage 4.12 — Versioning and changelog
+### Stage 4.12 — Versioning and changelog (complete)
 
 - Semantic-versioning policy: 1.x minor for backward-compatible additions,
   2.0 for intentional behaviour changes; `CHANGELOG.md` with an Unreleased

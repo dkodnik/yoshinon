@@ -96,7 +96,15 @@ runs on pushed `v*` tags and on manual `workflow_dispatch`: `make check`,
 then `scripts/build-release.sh` cross-builds static `linux/amd64` and
 `linux/arm64` binaries into `dist/` with `SHA256SUMS`, uploads the artifacts,
 and on tags publishes a GitHub Release with generated notes; the manual
-dispatch run is a dry run and does not publish a Release. Stress tests cover
+dispatch run is a dry run and does not publish a Release.
+
+Versioning follows Semantic Versioning (`vMAJOR.MINOR.PATCH` tags):
+backward-compatible additions bump the 1.x minor, compatible fixes use a
+patch release, and intentional behaviour changes or removals are reserved for
+2.0. `CHANGELOG.md` holds the policy and an Unreleased section filled per
+roadmap substage; `Version_code` in `main.go` is the binary version.
+
+Stress tests cover
 10k-item lists, large `textbox` files, the 9x20 minimum terminal, rapid key
 sequences and window resizes, asserting no panic/hang and conventional exit
 codes.
