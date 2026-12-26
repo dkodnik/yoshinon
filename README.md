@@ -394,17 +394,28 @@ The Makefile also provides development and packaging targets:
 - `make test` runs `go test ./...` and `make vet` runs `go vet ./...`.
 - `make check` verifies that `gofmt -s -l .` reports no files, then runs
   `go vet ./...` and `go test ./...`.
+- Normal builds use `CGO_ENABLED=0`, `-trimpath` and `-buildvcs=false`, and
+  pass `VERSION` and `COMMIT` explicitly through `-ldflags`. `make static`
+  builds that static binary directly (set `CGO_ENABLED=1` to opt out).
+- `make reproducible` runs `scripts/check-reproducible.sh`, which builds the
+  source twice in different directory paths with different
+  `SOURCE_DATE_EPOCH` values and file mtimes, verifies both binaries are
+  static, and compares their SHA-256 sums.
 - `make dist` creates the source tarball `yoshinon-$(VERSION).tar.gz`
   (`yoshinon-1.1.tar.gz` by default; `DISTDIR=/path` puts it elsewhere and
   `VERSION` defaults to `Version_code` in `main.go`). The archive excludes
   `.git` and built binaries and stamps the current short commit hash into
   `version/commit.txt`, so building the extracted tree with either `make` or
-  `go build` still reports that hash in `--version`.
+  `go build` still reports that hash in `--version`. `SOURCE_DATE_EPOCH`
+  (by default the last Git commit time, or `version/epoch.txt` in a source
+  tarball) sets archive mtimes and the `gzip -n` header for reproducible
+  tarballs.
 
 CI (`.github/workflows/ci.yml`) runs on every push and pull request on Linux
 with Go 1.26: `gofmt -s -l .` must be clean, followed by `go vet ./...`, and
 the test suite runs normally, with `-race`, and with `-shuffle=on` in separate
-jobs.
+jobs. A separate job runs `make static` and `make reproducible` to verify the
+static reproducible build.
 
 For an opt-in comparison against installed `dialog` or `whiptail`, run
 `YOSHINON_COMPAT=1 go test .`; see

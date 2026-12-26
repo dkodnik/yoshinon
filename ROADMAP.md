@@ -318,7 +318,7 @@ dependency is stated.
   completeness; `--version` reports the commit hash for builds made without
   `.git` too.
 
-### Stage 4.10 — Reproducible builds
+### Stage 4.10 — Reproducible builds (complete)
 
 - `-trimpath`, explicit commit via ldflags, `SOURCE_DATE_EPOCH` support and a
   static (`CGO_ENABLED=0`) check; a script builds twice from different paths

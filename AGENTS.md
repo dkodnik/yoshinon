@@ -51,12 +51,21 @@ Development and packaging targets:
 
 - `make test` runs `go test ./...`, `make vet` runs `go vet ./...`, and
   `make check` verifies `gofmt -s -l .` is clean before running vet and tests.
+- Builds default to `CGO_ENABLED=0` (static), `-trimpath` and
+  `-buildvcs=false`, with `VERSION` and `COMMIT` passed explicitly through
+  `-ldflags`. `make static` builds the static binary directly; set
+  `CGO_ENABLED=1` to opt out of static linking.
+- `make reproducible` runs `scripts/check-reproducible.sh`, building twice
+  from different paths and `SOURCE_DATE_EPOCH` values, checking the static
+  build and comparing SHA-256 sums.
 - `make dist` creates a source tarball named `yoshinon-$(VERSION).tar.gz`
   (version from `Version_code` in `main.go`) in the current directory, or
   under `DISTDIR=/path`. It excludes `.git` and build artifacts and writes
   the current short commit hash to `version/commit.txt` inside the archive,
   so `make` and `go build` from the extracted tree still report the commit
-  in `--version` without a `.git` directory.
+  in `--version` without a `.git` directory. Archive mtimes and the
+  `gzip -n` header honor `SOURCE_DATE_EPOCH` (default: last Git commit time,
+  or the stamped `version/epoch.txt` in a source tarball).
 
 `make` builds the `yoshinon` binary in the repository root. To run the test
 suite after changes:
@@ -67,9 +76,10 @@ go test ./...
 
 CI (`.github/workflows/ci.yml`) runs on Linux with Go 1.26 for every push and
 pull request: `gofmt -s -l .` must report no files, then `go vet ./...` and
-`go test ./...`. Separate CI jobs run `go test -race ./...` and
-`go test -shuffle=on ./...`; run `go test -race -shuffle=on ./...` locally
-before changing shared state or tests. The opt-in compatibility harness runs against real
+`go test ./...`. Separate CI jobs run `go test -race ./...`,
+`go test -shuffle=on ./...`, and `make static` plus `make reproducible`; run
+`go test -race -shuffle=on ./...` locally before changing shared state or
+tests. The opt-in compatibility harness runs against real
 `dialog`/`whiptail` with `YOSHINON_COMPAT=1 go test .` and skips cleanly when
 no reference binary is installed or the variable is unset (see
 `internal/compat/README.md`). The Stages 0-3 compatibility corpus runs with

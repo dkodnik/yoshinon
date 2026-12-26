@@ -25,7 +25,9 @@ func TestMakeTargets(t *testing.T) {
 		{"test", []string{"test ./..."}},
 		{"vet", []string{"vet ./..."}},
 		{"check", []string{"gofmt -s -l .", "vet ./...", "test ./..."}},
-		{"dist", []string{"tar -czf", "version/commit.txt"}},
+		{"static", []string{"CGO_ENABLED=0", "-trimpath", "-buildvcs=false", "-X main.Commit_id="}},
+		{"reproducible", []string{"scripts/check-reproducible.sh"}},
+		{"dist", []string{"tar --sort=name", "gzip -n", "version/commit.txt", "version/epoch.txt"}},
 	}
 	for _, test := range tests {
 		t.Run(test.target, func(t *testing.T) {
