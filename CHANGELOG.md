@@ -260,3 +260,7 @@ closed as the 1.2 release in Stage 4.14.
   are distinguishable from box/track backgrounds (>= 3:1), dark cursor/thumb
   text meets WCAG AA (4.5:1), and the gauge bar uses the cursor color pair so
   it stays visible in every theme (#42).
+- Added `NO_COLOR` support: a non-empty value disables color sequences in
+  widgets, themes, explicit color options, `--help`, `--version` and errors,
+  while focus stays visible with reverse video and the item-help line stays
+  bold (#41).

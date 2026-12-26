@@ -22,6 +22,30 @@ func TestFprint(t *testing.T) {
 	}
 }
 
+func TestFprintNoColor(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	var buf bytes.Buffer
+	Fprint(&buf, "something failed")
+	out := buf.String()
+	if strings.Contains(out, "\033[") {
+		t.Errorf("error output emitted ANSI escapes with NO_COLOR:\n%q", out)
+	}
+	for _, want := range []string{"something failed", "  .^.   .^.", "https://github.com/dkodnik/yoshinon/issues"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("NO_COLOR error output does not contain %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestFprintColorWhenNoColorEmpty(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	var buf bytes.Buffer
+	Fprint(&buf, "something failed")
+	if !strings.Contains(buf.String(), "\033[31m") {
+		t.Errorf("error output did not use color when NO_COLOR is empty:\n%q", buf.String())
+	}
+}
+
 func TestFprintTranslatedFooter(t *testing.T) {
 	if err := i18n.Init(i18n.Options{Lang: "ru"}); err != nil {
 		t.Fatal(err)

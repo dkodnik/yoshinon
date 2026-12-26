@@ -39,6 +39,27 @@ func TestHelpEnglish(t *testing.T) {
 	}
 }
 
+func TestHelpNoColor(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	out := testutil.CaptureStdout(t, Help)
+	if strings.Contains(out, "\033[") {
+		t.Errorf("--help emitted ANSI escapes with NO_COLOR:\n%q", out)
+	}
+	for _, want := range []string{"--msgbox", "Box options:", "Options:", "--version"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--help with NO_COLOR does not contain %q", want)
+		}
+	}
+}
+
+func TestHelpColorWhenNoColorEmpty(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	out := testutil.CaptureStdout(t, Help)
+	if !strings.Contains(out, "\033[1;38;2;254;228;208m") {
+		t.Errorf("--help did not use color when NO_COLOR is empty:\n%q", out)
+	}
+}
+
 func TestHelpTranslated(t *testing.T) {
 	if err := i18n.Init(i18n.Options{Lang: "ru"}); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"yoshinon/internal/ansi"
 	"yoshinon/internal/buttoncode"
 )
 
@@ -113,16 +114,25 @@ func (e *UnknownButtonError) Error() string {
 
 // Background renders an R;G;B value as a background color escape sequence.
 func Background(rgb string) string {
+	if ansi.Disabled() {
+		return ansi.Reset
+	}
 	return "\033[1;48;2;" + rgb + "m"
 }
 
 // Box renders an R;G;B value as the box background with black foreground.
 func Box(rgb string) string {
+	if ansi.Disabled() {
+		return ansi.Reset
+	}
 	return Background(rgb) + "\033[1;38;2;0;0;0m"
 }
 
 // Cursor renders an R;G;B value as a cursor/selection background.
 func Cursor(rgb string) string {
+	if ansi.Disabled() {
+		return ansi.Reverse
+	}
 	return Background(rgb)
 }
 
@@ -175,8 +185,12 @@ func Consume(args []string, i int, opts *Options) (int, bool, error) {
 		}
 		opts.Boxcolor = Box(value)
 		// The help line text and scrollbar track historically followed
-		// --boxcolor; keep that override behaviour.
+		// --boxcolor; keep that override behaviour.  With NO_COLOR the help
+		// line still uses bold so its emphasis is not lost.
 		opts.Helpcolor = Box(value)
+		if ansi.Disabled() {
+			opts.Helpcolor = ansi.Bold
+		}
 		opts.Scrollbartrackcolor = Box(value)
 		return next + 1, true, nil
 	case "--cursorcolor":

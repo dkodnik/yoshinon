@@ -38,6 +38,37 @@ func TestVersionEnglish(t *testing.T) {
 	}
 }
 
+func TestVersionNoColor(t *testing.T) {
+	withBuildInfo(t, &debug.BuildInfo{
+		Deps: []*debug.Module{{Path: bubbleTeaModule, Version: "v2.3.0"}},
+	}, true)
+	t.Setenv("NO_COLOR", "1")
+	out := testutil.CaptureStdout(t, func() {
+		Version("9.9", "abcdef1")
+	})
+	if strings.Contains(out, "\033[") {
+		t.Errorf("--version emitted ANSI escapes with NO_COLOR:\n%q", out)
+	}
+	for _, want := range []string{"yoshinon : 9.9", "Commit ID : abcdef1", "Powered by Bubble Tea v2.3.0"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--version with NO_COLOR does not contain %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestVersionColorWhenNoColorEmpty(t *testing.T) {
+	withBuildInfo(t, &debug.BuildInfo{
+		Deps: []*debug.Module{{Path: bubbleTeaModule, Version: "v2.3.0"}},
+	}, true)
+	t.Setenv("NO_COLOR", "")
+	out := testutil.CaptureStdout(t, func() {
+		Version("9.9", "abcdef1")
+	})
+	if !strings.Contains(out, "\033[1;38;2;254;228;208m") {
+		t.Errorf("--version did not use color when NO_COLOR is empty:\n%q", out)
+	}
+}
+
 func TestVersionTranslated(t *testing.T) {
 	withBuildInfo(t, &debug.BuildInfo{
 		Deps: []*debug.Module{{Path: bubbleTeaModule, Version: "v2.3.0"}},
