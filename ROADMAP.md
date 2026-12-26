@@ -324,7 +324,7 @@ dependency is stated.
   static (`CGO_ENABLED=0`) check; a script builds twice from different paths
   and dates and compares SHA-256 sums.
 
-### Stage 4.11 — Release automation
+### Stage 4.11 — Release automation (complete)
 
 - Workflow on a `v*` tag: tests → cross-build (linux amd64/arm64) → SHA-256
   checksums → GitHub Release with notes; `workflow_dispatch` dry run.
