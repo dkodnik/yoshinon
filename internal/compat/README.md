@@ -87,6 +87,26 @@ comparison. Corpus cases spell the option `--nocancel` so both reference
 binaries accept it; the wrapper's legacy `--no-cancel` alias stays covered by
 the wrapper unit tests.
 
+## Release 2.0 planning
+
+The Stage 4.15 decisions for the differences above are recorded in
+`CHANGELOG.md`:
+
+- Scheduled for 2.0: dialog-compatible `--quoted` handling on input/password
+  boxes, quoting space-containing item-help text in `--help-status`, dialog's
+  next-default-button Tab traversal from list/form content, and rejecting
+  unsupported wrapper options instead of silently ignoring them.
+- Kept in 2.0: yoshinon's joined checklist `--output-separator` formatting
+  without a leading separator, dialog rather than whiptail behaviour for
+  checklist quoting and `--defaultno --inputbox`, `--scrolltext`,
+  dialog-only Stage 2 widgets, hidden buttons remaining unavailable, and the
+  deterministic PageUp reset.
+- All compatibility option aliases, including `--no-cancel`/`--nocancel`,
+  remain accepted.
+
+The 1.x corpus keeps asserting the current documented behaviour until a 2.0
+branch implements these changes.
+
 ## Compatibility corpus (Stage 3)
 
 `TestCompatCorpusStage3` covers the Stage 3 options against `dialog` (whiptail

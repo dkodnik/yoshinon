@@ -102,7 +102,10 @@ Versioning follows Semantic Versioning (`vMAJOR.MINOR.PATCH` tags):
 backward-compatible additions bump the 1.x minor, compatible fixes use a
 patch release, and intentional behaviour changes or removals are reserved for
 2.0. `CHANGELOG.md` holds the policy and an Unreleased section filled per
-roadmap substage; `Version_code` in `main.go` is the binary version.
+roadmap substage; `Version_code` in `main.go` is the binary version. The Stage
+4.15 2.0 plan in `CHANGELOG.md` and `internal/compat/README.md` lists which
+documented compatibility differences stay in 1.x and which breaking changes
+are scheduled for 2.0; do not change those behaviours in a 1.x release.
 
 To prepare a release, update `Version_code`, the man-page `.TH` version
 headers, README version references and `CHANGELOG.md` (move the Unreleased

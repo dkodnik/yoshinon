@@ -68,7 +68,7 @@ themes, i18n, auto-fit and result conventions:
 - Wrapper forwarding and compatibility tests for each new box, plus updated
   `--help` output, README, wrapper documentation and `AGENTS.md` notes.
 
-## Stage 3 — Advanced compatibility features (planned)
+## Stage 3 — Advanced compatibility features (complete)
 
 Exit codes follow `dialog`: `0` OK/Yes, `1` Cancel/No, `2` Help, `3` Extra and
 `255` Esc/Ctrl+C/timeout. Dependency graph inside the stage: 3.2 and 3.3 build
@@ -248,7 +248,7 @@ widget family or option.
   a key or ships an unknown one.
 - Do last in the stage, after the widgets that introduce the keys exist.
 
-## Stage 4 — Quality, packaging and release (planned)
+## Stage 4 — Quality, packaging and release (complete)
 
 Each substage below is independent: test-only and packaging changes do not
 alter runtime behaviour, and every one can be merged in any order unless a
@@ -349,10 +349,18 @@ dependency is stated.
   docs updated, version bumped, changelog closed, tag pushed, release workflow
   verified on the published artifacts.
 
-### Stage 4.15 — Release 2.0 planning
+### Stage 4.15 — Release 2.0 planning (complete)
 
-- Collect intentional incompatibilities and deprecations found in 4.3/4.4 into
-  the changelog and decide what 2.0 removes; starts only after 1.2 is released.
+- Collected intentional incompatibilities and deprecations found in 4.3/4.4 in
+  `CHANGELOG.md` and `internal/compat/README.md`, after 1.2.0 was released.
+- Scheduled for breaking 2.0 changes: dialog-style `--quoted` handling on
+  input/password boxes, quoting space-containing item-help text in
+  `--help-status`, dialog's Tab traversal from list/form content, and rejecting
+  unsupported wrapper options instead of silently ignoring them.
+- Decided to keep the corrected joined checklist separator, dialog-over-
+  whiptail quoting/defaultno behaviour, `--scrolltext`, dialog-only Stage 2
+  widgets, unavailable hidden buttons and deterministic PageUp reset; no
+  compatibility option aliases are removed.
 
 ## Tracking
 

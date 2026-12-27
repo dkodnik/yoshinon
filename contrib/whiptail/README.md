@@ -113,7 +113,8 @@ For automated, non-interactive setup instructions aimed at AI agents, see
 
 - Options not implemented by yoshinon (for example `--backtitle`, `--fb`,
   `--aspect`, `--sleep` and `--begin`)
-  are accepted and ignored.
+  are accepted and ignored. Silent ignoring is scheduled for removal in 2.0,
+  which will reject these options with an error unless they are implemented.
 - `--infobox` is handled by the wrapper: it prints the message immediately
   instead of drawing a full box.
 - `--gauge` is paced by the wrapper and always terminated with `100`.
