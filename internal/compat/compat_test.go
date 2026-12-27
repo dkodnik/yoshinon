@@ -62,6 +62,27 @@ func TestMergeEnv(t *testing.T) {
 	}
 }
 
+func TestWithDefaultTerm(t *testing.T) {
+	base := []string{"HOME=/tmp", "TERM="}
+	got := withDefaultTerm(base)
+	if !containsEnv(got, "TERM=xterm") {
+		t.Fatalf("withDefaultTerm(%v) = %v, want TERM=xterm", base, got)
+	}
+	kept := withDefaultTerm([]string{"TERM=screen-256color"})
+	if !containsEnv(kept, "TERM=screen-256color") || containsEnv(kept, "TERM=xterm") {
+		t.Fatalf("withDefaultTerm overwrote non-empty TERM: %v", kept)
+	}
+}
+
+func containsEnv(env []string, want string) bool {
+	for _, entry := range env {
+		if entry == want {
+			return true
+		}
+	}
+	return false
+}
+
 func TestFindReferenceSkipsYoshinonWrapper(t *testing.T) {
 	dir := t.TempDir()
 	wrapperDir := filepath.Join(dir, "bin")

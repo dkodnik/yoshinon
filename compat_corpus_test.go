@@ -163,7 +163,7 @@ func stage02Corpus(t *testing.T) []stage02Case {
 func buildCompatYoshinon(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "yoshinon")
-	cmd := exec.Command("go", "build", "-o", binary, ".")
+	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", binary, ".")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("build yoshinon for compatibility corpus: %v\n%s", err, out)
