@@ -44,7 +44,7 @@ import (
 	"yoshinon/version"
 )
 
-var Version_code = "1.1"
+var Version_code = "1.2.0"
 var Commit_id = ""
 var current_theme themes.Theme
 

@@ -53,8 +53,13 @@ func TestChangelogPolicyAndSubstages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	versionRE := regexp.MustCompile(`var Version_code = "([0-9]+\.[0-9]+)`)
-	if !versionRE.Match(mainData) {
-		t.Errorf("main.go does not declare a MAJOR.MINOR Version_code")
+	versionRE := regexp.MustCompile(`var Version_code = "([0-9]+\.[0-9]+\.[0-9]+)"`)
+	versionMatch := versionRE.FindSubmatch(mainData)
+	if versionMatch == nil {
+		t.Fatalf("main.go does not declare a MAJOR.MINOR.PATCH Version_code")
+	}
+	version := string(versionMatch[1])
+	if !strings.Contains(changelog, "## ["+version+"] - ") {
+		t.Errorf("CHANGELOG.md has no release section for Version_code %s", version)
 	}
 }

@@ -223,9 +223,9 @@ func TestHelpAndVersionDispatch(t *testing.T) {
 	}{
 		{"help", []string{"--help"}, []string{"--msgbox", "Box options:", "Options:"}},
 		{"short help", []string{"-h"}, []string{"--menu", "Options:"}},
-		{"version", []string{"--version"}, []string{"#Meet the modern TUI", "yoshinon : 1.1"}},
+		{"version", []string{"--version"}, []string{"#Meet the modern TUI", "yoshinon : 1.2.0"}},
 		{"short version", []string{"-v"}, []string{"Licensed under the MIT License"}},
-		{"bare version", []string{"-V"}, []string{"1.1"}},
+		{"bare version", []string{"-V"}, []string{"1.2.0"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

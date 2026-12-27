@@ -104,6 +104,14 @@ patch release, and intentional behaviour changes or removals are reserved for
 2.0. `CHANGELOG.md` holds the policy and an Unreleased section filled per
 roadmap substage; `Version_code` in `main.go` is the binary version.
 
+To prepare a release, update `Version_code`, the man-page `.TH` version
+headers, README version references and `CHANGELOG.md` (move the Unreleased
+entries under `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` and add the comparison
+links), merge with CI green including the compatibility corpus, then push the
+tag `vMAJOR.MINOR.PATCH`. Verify the release workflow run, the published
+GitHub Release assets (`linux/amd64`, `linux/arm64`, `SHA256SUMS`), and the
+downloaded binary's `--version` output before starting the next stage.
+
 Stress tests cover
 10k-item lists, large `textbox` files, the 9x20 minimum terminal, rapid key
 sequences and window resizes, asserting no panic/hang and conventional exit

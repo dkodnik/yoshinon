@@ -416,7 +416,7 @@ The Makefile also provides development and packaging targets:
   `SOURCE_DATE_EPOCH` values and file mtimes, verifies both binaries are
   static, and compares their SHA-256 sums.
 - `make dist` creates the source tarball `yoshinon-$(VERSION).tar.gz`
-  (`yoshinon-1.1.tar.gz` by default; `DISTDIR=/path` puts it elsewhere and
+  (`yoshinon-1.2.0.tar.gz` by default; `DISTDIR=/path` puts it elsewhere and
   `VERSION` defaults to `Version_code` in `main.go`). The archive excludes
   `.git` and built binaries and stamps the current short commit hash into
   `version/commit.txt`, so building the extracted tree with either `make` or
@@ -486,9 +486,10 @@ yoshinon follows Semantic Versioning: 1.x minor releases add
 backward-compatible features, patch releases (`1.x.y`) contain compatible
 fixes, and 2.0 is reserved for intentional behaviour changes or removals.
 The binary version is `Version_code` in `main.go` and release tags use
-`vMAJOR.MINOR.PATCH`. See [`CHANGELOG.md`](CHANGELOG.md) for the policy and
-the Unreleased section, which is filled in per roadmap substage and closed
-for 1.2 in Stage 4.14.
+`vMAJOR.MINOR.PATCH`. Releases are published from `v*` tags as static
+`linux/amd64` and `linux/arm64` binaries with `SHA256SUMS` attached to the
+GitHub Release. See [`CHANGELOG.md`](CHANGELOG.md) for the policy, the 1.2.0
+release notes and the current Unreleased section.
 
 ## Thanks:
 [Bubble Tea](https://charm.land/bubbletea)
