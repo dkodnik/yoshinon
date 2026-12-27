@@ -23,8 +23,9 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
-Changes since yoshinon 1.1, organised by roadmap substage. This section is
-closed as the 1.2 release in Stage 4.14.
+## [1.2.0] - 2026-12-27
+
+Changes since yoshinon 1.1, organised by roadmap substage.
 
 ### Stage 3.1 — Chaining engine refactor
 
@@ -252,7 +253,6 @@ closed as the 1.2 release in Stage 4.14.
   backward-compatible additions, patch for compatible fixes, and 2.0 for
   intentional behaviour changes.
 
-[Unreleased]: https://github.com/dkodnik/yoshinon/commits/main
 
 ### Stage 4.13 — Documentation and accessibility audit
 
@@ -278,3 +278,11 @@ closed as the 1.2 release in Stage 4.14.
 - Fixed the compatibility corpus CI job: the corpus binary is built with
   `-trimpath -buildvcs=false`, and the PTY harness supplies a default `TERM`
   when CI leaves it unset (#47).
+- Released yoshinon 1.2.0: bumped `Version_code` to `1.2.0`, updated the
+  man-page version headers and README, and closed this changelog. All Stage 3
+  substages are merged, CI and the compatibility corpus pass, and the
+  `v1.2.0` tag publishes static `linux/amd64` and `linux/arm64` release
+  artifacts with `SHA256SUMS`.
+
+[Unreleased]: https://github.com/dkodnik/yoshinon/compare/v1.2.0...main
+[1.2.0]: https://github.com/dkodnik/yoshinon/releases/tag/v1.2.0

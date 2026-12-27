@@ -343,7 +343,7 @@ dependency is stated.
   built-in themes, `NO_COLOR` behaviour, hidden-border mode readability;
   findings filed as issues, fixes merged as separate PRs.
 
-### Stage 4.14 — Release 1.2 preparation
+### Stage 4.14 — Release 1.2 preparation (complete)
 
 - Checklist: Stage 3 substages merged, CI green, compatibility corpus passing,
   docs updated, version bumped, changelog closed, tag pushed, release workflow
