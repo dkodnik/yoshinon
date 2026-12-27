@@ -272,3 +272,9 @@ closed as the 1.2 release in Stage 4.14.
   added hidden-border readability coverage: hidden borders paint the full box
   background without outline glyphs while title, content and focus styling
   remain visible in every built-in theme and with `NO_COLOR`.
+
+### Stage 4.14 — Release 1.2 preparation
+
+- Fixed the compatibility corpus CI job: the corpus binary is built with
+  `-trimpath -buildvcs=false`, and the PTY harness supplies a default `TERM`
+  when CI leaves it unset (#47).

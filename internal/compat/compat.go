@@ -159,7 +159,7 @@ func Run(binary string, inv Invocation) (Result, error) {
 	defer master.Close()
 
 	cmd := exec.Command(binary, inv.Args...)
-	cmd.Env = mergeEnv(os.Environ(), inv.Env)
+	cmd.Env = withDefaultTerm(mergeEnv(os.Environ(), inv.Env))
 	if inv.Stdin != nil {
 		cmd.Stdin = strings.NewReader(*inv.Stdin)
 	} else {
@@ -398,6 +398,18 @@ func isYoshinonWrapper(path string) bool {
 	n, _ := file.Read(buf)
 	head := string(buf[:n])
 	return strings.Contains(head, "yoshinon-wrapper") || strings.Contains(head, "YOSHINON=")
+}
+
+// withDefaultTerm ensures a curses-based reference implementation has a usable
+// terminal type even when the calling environment (for example a CI container)
+// leaves TERM unset.  Explicit non-empty TERM values are preserved.
+func withDefaultTerm(env []string) []string {
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "TERM="); ok && value != "" {
+			return env
+		}
+	}
+	return mergeEnv(env, []string{"TERM=xterm"})
 }
 
 func mergeEnv(base, overrides []string) []string {
