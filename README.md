@@ -447,7 +447,10 @@ test and the Stages 0-3 compatibility corpus (`YOSHINON_COMPAT=1 go test
 and the default test suite/CI stays green. CI runs the corpus in a Go
 container with `dialog` and `whiptail` installed. The harness README documents
 the intentional differences (for example `--quoted` on input boxes and joined
-checklist `--output-separator` formatting).
+checklist `--output-separator` formatting). The planned 2.0 changes to those
+differences, and the ones that will stay, are recorded in
+[`CHANGELOG.md`](CHANGELOG.md) and
+[`internal/compat/README.md`](internal/compat/README.md).
 
 `.github/workflows/fuzz.yml` runs short nightly (and manual `workflow_dispatch`)
 fuzzing for `dialogopt.Parse` and the positional list/form parsers, seeded from

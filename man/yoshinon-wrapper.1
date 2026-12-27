@@ -98,7 +98,9 @@ uses its own countdown and ignores \fB\-\-timeout\fR.
 .B Ignored options
 Unsupported dialog/whiptail options such as \fB\-\-backtitle\fR, \fB\-\-fb\fR,
 \fB\-\-aspect\fR, \fB\-\-sleep\fR and \fB\-\-begin\fR are accepted and ignored
-instead of being treated as message text.
+instead of being treated as message text. Silent ignoring is scheduled for
+removal in 2.0, which will reject these options with an error unless they are
+implemented.
 .SH EXIT STATUS
 The wrapper propagates yoshinon's dialog/whiptail exit convention:
 0 for OK/Yes, 1 for Cancel/No or an error, 2 for Help, 3 for Extra, and 255

@@ -23,6 +23,32 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Stage 4.15 — Release 2.0 planning
+
+- Collected the intentional incompatibilities and legacy behaviours documented
+  by the Stage 4.3/4.4 compatibility corpus and recorded the 2.0 decisions:
+  - Remove yoshinon's quoting of `--inputbox` and `--passwordbox` results
+    under `--quoted`/`--single-quoted`; 2.0 will emit raw values to match
+    dialog.
+  - Quote item-help text containing spaces in `--help-status` output to match
+    dialog, removing the current unquoted form.
+  - Follow dialog's next-default-button traversal for Tab from list/form
+    content instead of always focusing the first visible button.
+  - Remove the wrapper's silent acceptance of unsupported `dialog`/`whiptail`
+    options (`--backtitle`, `--fb`, `--aspect`, `--sleep`, `--begin`); 2.0
+    will reject them with an error unless they are implemented by then.
+- Keep these documented differences in 2.0: yoshinon's joined checklist
+  `--output-separator` formatting (no leading separator), dialog-style
+  checklist quoting and `--defaultno --inputbox` behaviour instead of
+  whiptail's, `--scrolltext` as a `--textbox` alias, dialog-only Stage 2
+  widgets, unavailable hidden buttons with `--nook`/`--default-button ok`, and
+  PageUp returning to the first row instead of reproducing dialog's row
+  drift.
+- No compatibility option aliases are removed in 2.0: `--no-cancel`/
+  `--nocancel`, `--no-items`/`--noitem`, `--no-tags`/`--notags`,
+  `--nook`/`--no-ok`, the button-label aliases and `--scrolltext` remain
+  accepted for dialog/whiptail interchangeability.
+
 ## [1.2.0] - 2026-12-27
 
 Changes since yoshinon 1.1, organised by roadmap substage.
