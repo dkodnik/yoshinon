@@ -362,6 +362,234 @@ dependency is stated.
   widgets, unavailable hidden buttons and deterministic PageUp reset; no
   compatibility option aliases are removed.
 
+## Version 2.0 — Native Bubble Tea rewrite (planned)
+
+Version 2.0 makes Bubble Tea the owner of yoshinon's terminal UI instead of
+using it only as an input/event-loop shim. Today widget `View` methods draw
+directly to `stderr` with cursor-position escapes, query the terminal size
+with `TIOCGWINSZ`, emit SGR mouse sequences themselves and return an empty
+`tea.View` while Bubble Tea's renderer writes to `io.Discard`. The rewrite
+turns every dialog into a pure Bubble Tea model: `View` returns the complete
+screen content and terminal metadata, and Bubble Tea manages rendering,
+raw-mode input, mouse, cursor, resizing, commands and terminal teardown.
+
+### Goals and compatibility contract
+
+- All visible UI goes through `tea.View`; widget packages no longer write to
+  `os.Stderr`, emit raw positioning/clear/mouse sequences, call
+  `TIOCGWINSZ`, or reset the terminal with hand-written escapes.
+- Dialogs are full-window Bubble Tea views (`View.AltScreen = true`); the
+  renderer clears, redraws and restores the terminal, including after errors
+  and panics. The existing `Draw_borders`/`Show_message` side effects become
+  pure layout/render functions.
+- Terminal size arrives through `tea.WindowSizeMsg`; every model reflows on
+  resize. Startup below 9x20 keeps the localized error and exit status `1`;
+  shrinking below 9x20 during a dialog shows the localized too-small notice,
+  ignores layout-dependent hits, and restores the dialog when the size grows.
+- Input arrives as Bubble Tea messages (`KeyPressMsg`, `MouseClickMsg`,
+  `MouseReleaseMsg`, `MouseWheelMsg`, `MouseMotionMsg`, `PasteMsg`, `FocusMsg`
+  / `BlurMsg`, `WindowSizeMsg`). `View.MouseMode` replaces the manual SGR
+  mouse setup and `--no-mouse` selects `MouseModeNone`.
+- Timers and data streams run as `tea.Cmd` work and deliver messages;
+  `Update` and `View` remain pure with respect to terminal I/O.
+- Configuration is carried by explicit model/config values, not the current
+  package-level `width`, `height`, colors, labels and feature globals.
+- The CLI, result formatting, exit codes, chaining rules, wrapper fd routing,
+  themes, `NO_COLOR`, built-in i18n catalogs and custom i18n loaders stay
+  compatible. The already scheduled Stage 4.15 breaking changes are included
+  in the 2.0 release as described in 2.0.10.
+- Using every Bubble Tea API is not a goal: capabilities that conflict with
+  dialog/whiptail semantics (image protocols, clipboard, editor `Exec`,
+  WebAssembly/remote-session integration) stay out of scope and are recorded
+  as intentionally unused.
+
+### Target architecture
+
+- `internal/tui` holds the Bubble Tea-native framework layer: program factory
+  (`WithInput`, `WithOutput`, error propagation), theme/style conversion,
+  pure frame composition, centered box/frame layout, button rows, help line,
+  list/viewport primitives, scrollbar rendering, hit-test rectangles, click
+  tracking, timeout commands and the shared `WindowSizeMsg` handling.
+- Widget packages keep their CLI config structs and parsing adapters but
+  expose pure `tea.Model` implementations (`Init`/`Update`/`View`) plus a
+  result/exit-code accessor. Result rendering and `result` package behavior
+  stay outside the Bubble Tea models.
+- `internal/runner` and the program factory own terminal input selection
+  (`--input-fd` duplication/close), program options, `Program.Run()` error
+  mapping, and result buffering. Only the factory calls `tea.NewProgram`.
+- Streaming boxes (`gauge`, `progressbox`) separate the terminal input
+  descriptor from the stdin data pipe: a `tea.Cmd`/reader goroutine sends
+  data messages to the model, and EOF/error/quit cancellation closes the
+  reader without racing `View`.
+- `bubbles/v2` primitives are reused where they preserve dialog behavior:
+  `textinput` for input/password/form fields and `viewport` for scrollable
+  panes; dialog-specific list rows, calendar/timebox grids and themed
+  rendering stay custom where the generic components would change semantics.
+- The old `ui` drawing/terminal-sequence helpers are replaced by pure math
+  and style helpers in `internal/tui`. A guard test forbids direct terminal
+  writes, `unix.IoctlGetWinsize` and raw mouse sequences in widget packages.
+
+Decisions made up front:
+
+- Full-screen dialogs use the alternate screen; the 1.x blank-frame problem
+  existed because `View` output was discarded and drawing happened outside
+  Bubble Tea before the renderer initialized. The first frame is now rendered
+  by Bubble Tea after entering the alternate screen.
+- One `tea.Program` still runs each widget invocation; plan chaining remains
+  in `internal/runner`. A single long-lived Program for a whole
+  `--and-widget` chain is deferred because it would complicate per-widget
+  `--input-fd` and stdin data-pipe semantics.
+- Text fields use `View.Cursor` with theme colors and blink, bracketed paste
+  inserts `PasteMsg` text, and keyboard enhancements request key-repeat/release
+  events where input widgets benefit while ignoring release events.
+- `WindowSizeMsg`, mouse modes, cursor, paste and terminal progress/status
+  protocols are adopted in the relevant widget stages below rather than in one
+  late feature pass.
+
+Version 2 substages are ordered and build on each other. Until 2.0 is ready,
+the 1.x `main` line stays free of the breaking renderer cutover; version 2
+work lands on a `version-2` integration branch and releases as `2.0.0` after
+2.0.11. Every substage keeps the tree building and tested; user-visible
+changes update `--help`, README, man pages and `AGENTS.md` as usual.
+
+### Version 2.0.1 — TUI foundation and pure frame components
+
+- Add `internal/tui` with the program factory and pure frame, layout,
+  button-row, help-line, scrollbar, click-tracker and timeout primitives.
+- Represent layout as explicit rectangles computed from the terminal size and
+  config so `View` rendering and `Update` hit-testing share the same geometry.
+- Convert theme colors/labels into pure styled content while keeping existing
+  color precedence, hidden-border behavior and `NO_COLOR` semantics.
+- Add model-level render snapshot tests (ANSI-normalized cell grids), layout
+  tests at 9x20 and large sizes, and PTY helpers that wait for a View-rendered
+  marker rather than raw pre-render writes.
+- No widget is switched yet; all existing tests and runtime behavior remain
+  unchanged.
+
+### Version 2.0.2 — Button boxes on the Bubble Tea renderer
+
+- Migrate `msgbox`, `infobox`, `yesno` and `pause` to pure models using the
+  shared frame and the real Bubble Tea renderer/output path.
+- Preserve focus cycling, extra buttons, default button, timeout/double-click,
+  pause countdown, exit codes and non-blocking `infobox` behavior.
+- Handle `WindowSizeMsg`, `View.MouseMode` and `View.AltScreen`; delete manual
+  drawing, mouse enable/disable and terminal-reset code from these widgets.
+- Tests: model-level key/mouse/timeout flows plus PTY/subprocess coverage for
+  exit codes, resize, `--no-mouse`, `NO_COLOR`, and timeout reset.
+
+### Version 2.0.3 — Input boxes, cursor, paste and key repeat
+
+- Migrate `inputbox` and `passwordbox` to `bubbles/v2/textinput` inside pure
+  models: `--max-input`, password masking, default buttons, extra buttons,
+  `--nook`, `--defaultno` and timeout remain unchanged.
+- Use `View.Cursor` for the editing caret, `PasteMsg` for bracketed paste,
+  and keyboard-enhancement repeat handling without treating release events as
+  key presses.
+- Mouse field/button hits come from the shared layout; text width, CJK input
+  and clipping are computed with the same width functions as rendering.
+- Tests: paste, unicode/CJK, cursor visibility, max input, focus changes,
+  mouse field focus, timeout reset on typing and all exit/result codes.
+
+### Version 2.0.4 — List boxes and shared list navigation
+
+- Migrate `menu`, `checklist` and `radiolist` to a shared pure list model with
+  viewport scrolling from `bubbles/v2/viewport` where it preserves existing
+  behavior.
+- Keep row modes (`--no-items`, `--no-tags`, `--column-separator`), status
+  markers, item help, `--help-tags`/`--help-status`, scrollbar, first-letter
+  shortcuts, Home/End/PageUp/PageDown, `--visit-items`, `--default-item` and
+  all button combinations.
+- Render the scrollbar as part of View content; derive button/row hit boxes
+  from layout rectangles; handle click, double-click and wheel messages.
+- Tests: 10k-item lists, long/CJK rows, item help, mouse row/button/wheel,
+  resize, all themes, and checklist/radiolist state/result parity.
+
+### Version 2.0.5 — Forms, calendar and timebox
+
+- Migrate `form`, `calendar` and `timebox` to pure models.
+- Form fields use embedded `textinput` models, read-only handling, per-field
+  cursor/focus, `--visit-items`, item help and help-status; calendar/timebox
+  use shared grid selection, cursor focus, date/time formatting and an
+  injected clock for deterministic defaults instead of package variables.
+- Tests: leap years, month/year rollover, formatting, keyboard/mouse grid
+  selection, form focus/cursor/help status, `NO_COLOR`, timeout and resize.
+
+### Version 2.0.6 — File and scroll viewers
+
+- Migrate `textbox`, `fselect` and `dselect` to pure models with scrollable
+  viewports/lists.
+- Keep horizontal/vertical scrolling, tab expansion (`--tab-correct`,
+  `--tab-len`), scrollbar, directory filtering, file-path results, timeout and
+  mouse navigation; return localized read/list errors with the existing exit
+  codes.
+- Tests: large files, CJK/horizontal clipping, tabs, unreadable files,
+  directory filtering, mouse wheel/click, resize, timeout and scrollbar.
+
+### Version 2.0.7 — Streaming gauge and progressbox
+
+- Migrate `gauge` and `progressbox` so stdin data is consumed by a cancellable
+  `tea.Cmd`/reader and delivered as messages; no reader loop writes to the
+  terminal or blocks `Update`.
+- Preserve pipe validation, percent parsing, invalid-input errors, EOF/100
+  completion, line retention/scrolling, CRLF/tab handling and wrapper pacing.
+- Optionally expose `View.ProgressBar` for terminals supporting the progress
+  protocol without changing the in-dialog gauge.
+- Tests: delayed/chunked pipes, empty streams, invalid numbers, more lines than
+  rows, oversized input, resize mid-stream, error/quit cancellation and race
+  detector coverage.
+
+### Version 2.0.8 — Runner, lifecycle and capability audit
+
+- Centralize `tea.NewProgram` option assembly and input-fd lifecycle; widget
+  packages stop touching `os.Stdin`, `os.Stderr`, ioctls or programs.
+- Propagate `Program.Run()` errors into localized errors/exit statuses instead
+  of ignoring them; keep result buffering, chaining order and `--output-fd`
+  behavior in `internal/runner`.
+- Audit and wire remaining applicable Bubble Tea v2 capabilities: bracket
+  paste, keyboard enhancements, focus/blur where harmless, terminal
+  progress/status reporting for long-running boxes, and document capabilities
+  intentionally left unused.
+- Remove obsolete `ui` drawing/mouse sequence helpers and package globals;
+  add the architecture guard test forbidding direct terminal I/O in widget
+  packages.
+- Acceptance: all boxes render through Bubble Tea; full suite, race/shuffle,
+  stress and compatibility corpus pass; PTY tests capture alternate-screen
+  output correctly.
+
+### Version 2.0.9 — Accessibility, themes and parity gate
+
+- Verify every built-in and custom theme, `NO_COLOR`, hidden borders, focus
+  visibility, keyboard-only access, mouse-disabled mode, wide/combining
+  characters and the 9x20 minimum.
+- Test runtime resize below and back above the minimum, rapid `SIGWINCH`
+  sequences, long content and slow terminals for no panic, hang or stale
+  frame.
+- Keep i18n catalog parity complete and confirm result streams/exit codes are
+  unchanged except for the scheduled 2.0 changes.
+- Coverage gate: new/changed TUI packages stay above 95% statement coverage
+  and the default suite remains at or near the 99% baseline.
+
+### Version 2.0.10 — Scheduled 2.0 compatibility changes
+
+- Implement the Stage 4.15 changes: dialog-style raw `--quoted` handling on
+  input/password boxes, quoting space-containing item-help in `--help-status`,
+  dialog's Tab traversal from list/form content, and rejecting unsupported
+  wrapper options instead of silently ignoring them.
+- Keep the documented retained differences and all option aliases; update the
+  compatibility corpus and remove obsolete `allowResultDiff` exceptions.
+
+### Version 2.0.11 — Release 2.0.0 preparation
+
+- Bump `Version_code`, man-page `.TH` headers and README version references to
+  2.0.0; close the `CHANGELOG.md` Unreleased section and mark Version 2 stages
+  complete in this roadmap.
+- Update README/AGENTS/man pages with the Bubble Tea-native architecture,
+  terminal behavior (alternate screen, resize, paste, mouse) and intentionally
+  unused Bubble Tea capabilities.
+- Run the full validation matrix: `make check`, race/shuffle, stress tests,
+  compatibility corpus, static build and reproducible build; verify published
+  `linux/amd64` and `linux/arm64` artifacts and `--version` output for `v2.0.0`.
+
 ## Tracking
 
 Implementation work is organized in branches and pull requests against
