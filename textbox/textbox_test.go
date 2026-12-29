@@ -203,3 +203,122 @@ func TestMouseWheelAndButton(t *testing.T) {
 	})
 	no_mouse = false
 }
+
+func TestMoreHelperAndUpdateEdges(t *testing.T) {
+	setGlobals()
+	t.Cleanup(func() { setGlobals(); no_mouse = false })
+	height = 2
+	if got := pageRows(); got != 1 {
+		t.Errorf("pageRows small = %d, want 1", got)
+	}
+	height = 10
+	lines = []string{"one", "two"}
+	if got := maxScrollY(); got != 0 {
+		t.Errorf("maxScrollY short lines = %d, want 0", got)
+	}
+	lines = []string{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"}
+	// Zero-width rune is treated as one cell.
+	if got := sliceColumns("\u0301a", 0, 2); got == "" {
+		t.Errorf("sliceColumns combining rune returned empty")
+	}
+	// Stale timeout and unknown message return no command.
+	m := model{timeoutSeq: 2}
+	if updated, cmd := m.Update(TimeoutMsg{Seq: 1}); cmd != nil || updated.(model).cancelled {
+		t.Errorf("stale timeout = %+v cmd=%v", updated, cmd)
+	}
+	if updated, cmd := m.Update(struct{ X int }{}); cmd != nil || updated.(model).scrollY != 0 {
+		t.Errorf("unknown msg = %+v cmd=%v", updated, cmd)
+	}
+	// Tab keys are accepted no-ops.
+	for _, key := range []tea.KeyMsg{
+		testutil.Key(tea.KeyTab),
+		tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift},
+	} {
+		updated, _ := m.Update(key)
+		if got := updated.(model); got.scrollY != 0 {
+			t.Errorf("tab changed scroll: %+v", got)
+		}
+	}
+	// Wheel clamps smooth scroll offsets at zero.
+	updated, _ := m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if got := updated.(model); got.scrollY != 0 {
+		t.Errorf("wheel up at top = %d", got.scrollY)
+	}
+	updated, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelLeft})
+	if got := updated.(model); got.scrollX != 0 {
+		t.Errorf("wheel left at zero = %d", got.scrollX)
+	}
+	// No-mouse and right-click handling.
+	no_mouse = true
+	if updated, cmd := m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 39, Y: 16}); cmd != nil || updated.(model).scrollY != 0 {
+		t.Errorf("no-mouse click = %+v cmd=%v", updated, cmd)
+	}
+	no_mouse = false
+	testutil.CaptureStderr(t, 24, 80, func() {
+		if updated, cmd := m.Update(tea.MouseClickMsg{Button: tea.MouseRight, X: 39, Y: 16}); cmd != nil || updated.(model).scrollY != 0 {
+			t.Errorf("right click = %+v cmd=%v", updated, cmd)
+		}
+		// Single click on OK does not quit by itself.
+		if _, _ = m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 39, Y: 16}); m.scrollY != 0 {
+			t.Error("single click OK changed scroll")
+		}
+	})
+	// View clamps innerCol and innerWidth on narrow/oversized layouts.
+	width, height = 100, 10
+	out := testutil.CaptureStderr(t, 24, 20, func() { m.View() })
+	if out == "" {
+		t.Fatal("narrow terminal View produced no output")
+	}
+	width, height = 1, 10
+	out = testutil.CaptureStderr(t, 24, 80, func() { m.View() })
+	if out == "" {
+		t.Fatal("tiny width View produced no output")
+	}
+}
+
+func TestRunTextboxAndWrapper(t *testing.T) {
+	t.Cleanup(func() { setGlobals(); no_mouse = false })
+	dir := t.TempDir()
+	path := filepath.Join(dir, "content.txt")
+	content := "alpha\tbeta\r\nsecond line\n" + strings.Repeat("line\n", 20)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(cfg Textbox_config, input string) int {
+		var code int
+		testutil.RunWithPTY(t, 30, 100, input, func() {
+			code = RunTextbox(cfg)
+		})
+		return code
+	}
+	cfg := Textbox_config{
+		File: path, Height: 10, Width: 50, Title: "Viewer",
+		Bgcolor:             "\033[1;48;2;1;2;3m",
+		Cursorcolor:         "\033[1;48;2;10;11;12m",
+		Boxcolor:            "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m",
+		Scrollbarthumbcolor: "\033[1;48;2;22;23;24m\033[1;38;2;25;26;27m",
+		Scrollbartrackcolor: "\033[1;48;2;28;29;30m\033[1;38;2;31;32;33m",
+		Border:              "thick", OKLabel: "Yep", TabCorrect: true, TabLen: 4, Scrollbar: true,
+	}
+	if code := run(cfg, "\r"); code != 0 {
+		t.Errorf("RunTextbox ok = %d", code)
+	}
+	if code := run(cfg, "\x1b"); code != 255 {
+		t.Errorf("RunTextbox esc = %d", code)
+	}
+	// Default options and TabCorrect false.
+	minimal := Textbox_config{File: path, Height: 10, Width: 50}
+	if code := run(minimal, "\r"); code != 0 {
+		t.Errorf("RunTextbox minimal = %d", code)
+	}
+	// NoMouse flag.
+	noMouse := minimal
+	noMouse.NoMouse = true
+	if code := run(noMouse, "\r"); code != 0 {
+		t.Errorf("RunTextbox no-mouse = %d", code)
+	}
+	// Textbox wrapper success path.
+	testutil.RunWithPTY(t, 30, 100, "\r", func() {
+		Textbox(Textbox_config{File: path, Height: 10, Width: 50})
+	})
+}

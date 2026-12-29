@@ -120,6 +120,18 @@ func TestCommitResolution(t *testing.T) {
 			t.Errorf("Commit = %q, want abcdef0", got)
 		}
 	})
+	t.Run("skip unrelated and empty settings", func(t *testing.T) {
+		withEmbeddedCommit(t, "dev")
+		withBuildInfo(t, &debug.BuildInfo{
+			Settings: []debug.BuildSetting{
+				{Key: "vcs.time", Value: "2026-01-01"},
+				{Key: "vcs.revision", Value: "   "},
+			},
+		}, true)
+		if got := Commit("dev"); got != "unknown" {
+			t.Errorf("Commit = %q, want unknown", got)
+		}
+	})
 	t.Run("unknown", func(t *testing.T) {
 		withEmbeddedCommit(t, "dev")
 		withBuildInfo(t, &debug.BuildInfo{}, true)

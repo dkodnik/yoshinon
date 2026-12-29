@@ -484,17 +484,24 @@ func (s *ptySink) String() string {
 	return s.buf.String()
 }
 
+// Syscall hooks are variables so tests can exercise openPTY error paths.
+var (
+	ioctlSetPointerInt = unix.IoctlSetPointerInt
+	ioctlGetInt        = unix.IoctlGetInt
+	ioctlSetWinsize    = unix.IoctlSetWinsize
+)
+
 func openPTY(rows, cols uint16) (*os.File, *os.File, error) {
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR, 0)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open /dev/ptmx: %w", err)
 	}
 	fd := int(master.Fd())
-	if err := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {
+	if err := ioctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {
 		master.Close()
 		return nil, nil, fmt.Errorf("unlock pty: %w", err)
 	}
-	number, err := unix.IoctlGetInt(fd, unix.TIOCGPTN)
+	number, err := ioctlGetInt(fd, unix.TIOCGPTN)
 	if err != nil {
 		master.Close()
 		return nil, nil, fmt.Errorf("get pty number: %w", err)
@@ -504,7 +511,7 @@ func openPTY(rows, cols uint16) (*os.File, *os.File, error) {
 		master.Close()
 		return nil, nil, fmt.Errorf("open pty slave: %w", err)
 	}
-	if err := unix.IoctlSetWinsize(int(slave.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: rows, Col: cols}); err != nil {
+	if err := ioctlSetWinsize(int(slave.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: rows, Col: cols}); err != nil {
 		slave.Close()
 		master.Close()
 		return nil, nil, fmt.Errorf("set pty size: %w", err)

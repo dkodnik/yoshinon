@@ -56,6 +56,9 @@ func correctTabs(enabled bool, s string) string {
 	return tabtext.Correct(s)
 }
 
+// dupInputFD is replaced in tests to exercise duplicate-failure handling.
+var dupInputFD = unix.Dup
+
 // boxInput resolves --input-fd into a duplicated file for Bubble Tea input.
 // A nil file means the flag was absent and the widget uses stdin as before.
 func boxInput(common dialogopt.Options) (*os.File, func()) {
@@ -67,7 +70,7 @@ func boxInput(common dialogopt.Options) (*os.File, func()) {
 	if err != nil || flags&unix.O_ACCMODE == unix.O_WRONLY {
 		yoshinonerror.Error(i18n.T(i18n.MsgCannotOpenInputFD))
 	}
-	dup, err := unix.Dup(fd)
+	dup, err := dupInputFD(fd)
 	if err != nil {
 		yoshinonerror.Error(i18n.T(i18n.MsgCannotOpenInputFD))
 	}

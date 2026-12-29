@@ -380,10 +380,13 @@ func (m model) View() tea.View {
 	return tea.NewView(boxcolor)
 }
 
+// nowFunc is replaced in tests to exercise date defaults deterministically.
+var nowFunc = time.Now
+
 // RunCalendar shows the calendar and returns the formatted date with the
 // dialog exit status (0 OK, 1 Cancel, 255 Esc/timeout).
 func RunCalendar(m Calendar_config) (string, int) {
-	now := time.Now()
+	now := nowFunc()
 	year := m.Year
 	if year <= 0 {
 		year = now.Year()

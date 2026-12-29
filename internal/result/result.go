@@ -227,11 +227,14 @@ func (f Format) Values(values []string) string {
 	return b.String()
 }
 
+// unixWrite is replaced in tests to exercise interrupted and zero writes.
+var unixWrite = unix.Write
+
 // Write writes s to the given file descriptor, retrying short writes.
 func Write(fd int, s string) error {
 	data := []byte(s)
 	for len(data) > 0 {
-		n, err := unix.Write(fd, data)
+		n, err := unixWrite(fd, data)
 		if err != nil {
 			if err == unix.EINTR {
 				continue
