@@ -42,6 +42,38 @@ func (w *outputSignal) String() string {
 	return w.buf.String()
 }
 
+// markerSignal buffers terminal output and closes found as soon as the
+// accumulated text contains marker. It is used by PTY tests that must wait
+// for a View-rendered marker instead of the first raw write.
+type markerSignal struct {
+	mu     sync.Mutex
+	buf    bytes.Buffer
+	marker string
+	once   sync.Once
+	found  chan struct{}
+}
+
+func newMarkerSignal(marker string) *markerSignal {
+	return &markerSignal{marker: marker, found: make(chan struct{})}
+}
+
+func (w *markerSignal) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	n, err := w.buf.Write(p)
+	hit := w.marker == "" || strings.Contains(w.buf.String(), w.marker)
+	w.mu.Unlock()
+	if hit {
+		w.once.Do(func() { close(w.found) })
+	}
+	return n, err
+}
+
+func (w *markerSignal) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.String()
+}
+
 // waitForOutput waits until the command has produced its first output (which
 // means it has entered raw mode and drawn its UI) or the fallback timeout
 // expires.
@@ -52,6 +84,21 @@ func waitForOutput(ready <-chan struct{}) {
 		// terminal query responses before we send keystrokes.
 		time.Sleep(20 * time.Millisecond)
 	case <-time.After(20 * time.Second):
+	}
+}
+
+// waitForMarker waits until marker is rendered or abort is closed. It gives
+// the application a moment to finish terminal query handling before input is
+// sent. It returns false when aborted or when the fallback timeout expires.
+func waitForMarker(found, abort <-chan struct{}) bool {
+	select {
+	case <-found:
+		time.Sleep(20 * time.Millisecond)
+		return true
+	case <-abort:
+		return false
+	case <-time.After(20 * time.Second):
+		return false
 	}
 }
 
@@ -291,6 +338,83 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 	}
 
 	defer func() {
+		os.Stdin, os.Stderr = oldStdin, oldStderr
+		_ = unix.Dup2(savedStdin, 0)
+		_ = unix.Dup2(savedStderr, 2)
+		_ = unix.Close(savedStdin)
+		_ = unix.Close(savedStderr)
+		_ = slave.Close()
+		<-writeDone
+		<-readDone
+		_ = master.Close()
+		out = signal.String()
+	}()
+
+	fn()
+	return ""
+}
+
+// RunWithPTYMarker runs fn with stdin and stderr attached to the same
+// pseudo-terminal, like RunWithPTY, but waits for marker to appear in the
+// rendered output before writing input. This avoids sending keys before a
+// Bubble Tea View has actually been rendered.
+func RunWithPTYMarker(t testing.TB, rows, cols uint16, marker, input string, fn func()) (out string) {
+	t.Helper()
+	master, slave := OpenPTY(t, rows, cols)
+
+	savedStdin, err := unix.Dup(0)
+	if err != nil {
+		slave.Close()
+		master.Close()
+		t.Fatalf("dup stdin: %v", err)
+	}
+	savedStderr, err := unix.Dup(2)
+	if err != nil {
+		unix.Close(savedStdin)
+		slave.Close()
+		master.Close()
+		t.Fatalf("dup stderr: %v", err)
+	}
+	if err := unix.Dup2(int(slave.Fd()), 0); err != nil {
+		unix.Close(savedStdin)
+		unix.Close(savedStderr)
+		slave.Close()
+		master.Close()
+		t.Fatalf("redirect stdin: %v", err)
+	}
+	if err := unix.Dup2(int(slave.Fd()), 2); err != nil {
+		unix.Close(savedStdin)
+		unix.Close(savedStderr)
+		slave.Close()
+		master.Close()
+		t.Fatalf("redirect stderr: %v", err)
+	}
+
+	oldStdin, oldStderr := os.Stdin, os.Stderr
+	os.Stdin, os.Stderr = slave, slave
+
+	signal := newMarkerSignal(marker)
+	readDone := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(signal, master)
+		close(readDone)
+	}()
+
+	writeDone := make(chan struct{})
+	abort := make(chan struct{})
+	if input != "" {
+		go func() {
+			defer close(writeDone)
+			if waitForMarker(signal.found, abort) {
+				_, _ = master.WriteString(input)
+			}
+		}()
+	} else {
+		close(writeDone)
+	}
+
+	defer func() {
+		close(abort)
 		os.Stdin, os.Stderr = oldStdin, oldStderr
 		_ = unix.Dup2(savedStdin, 0)
 		_ = unix.Dup2(savedStderr, 2)
