@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"golang.org/x/sys/unix"
 	"yoshinon/internal/dialogopt"
 )
 
@@ -133,6 +134,20 @@ func TestValues(t *testing.T) {
 	}
 }
 
+func TestExtraFormattingAndWriteError(t *testing.T) {
+	quoted := New(dialogopt.Options{Quoted: true})
+	if got := quoted.FormHelpStatus("help", []string{"a b", "c"}); got != "HELP help\n\"a b\"\nc\n" {
+		t.Errorf("quoted FormHelpStatus = %q", got)
+	}
+	sep := New(dialogopt.Options{SeparateOutput: true})
+	if got := sep.Values([]string{"a", "b"}); got != "a\nb\n" {
+		t.Errorf("separate Values = %q", got)
+	}
+	if err := Write(-1, "x"); err == nil {
+		t.Error("Write(-1) succeeded, want error")
+	}
+}
+
 func TestWrite(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "result")
 	if err != nil {
@@ -148,5 +163,24 @@ func TestWrite(t *testing.T) {
 	}
 	if string(data) != "hello" {
 		t.Errorf("file = %q, want hello", data)
+	}
+}
+
+func TestWriteRetriesEINTRAndStopsOnZero(t *testing.T) {
+	old := unixWrite
+	t.Cleanup(func() { unixWrite = old })
+	calls := 0
+	unixWrite = func(int, []byte) (int, error) {
+		calls++
+		if calls == 1 {
+			return 0, unix.EINTR
+		}
+		return 0, nil
+	}
+	if err := Write(-1, "payload"); err != nil {
+		t.Fatalf("Write returned error after EINTR/zero writes: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("write calls = %d, want 2", calls)
 	}
 }

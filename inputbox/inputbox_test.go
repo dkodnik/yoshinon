@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"yoshinon/i18n"
 	"yoshinon/internal/testutil"
 	"yoshinon/ui"
 )
@@ -340,5 +341,195 @@ func TestDefaultButtonInitialModel(t *testing.T) {
 				t.Errorf("initial yesno = %d, want %d", got, test.want)
 			}
 		})
+	}
+}
+
+func TestFocusHelpersAndKeyEdges(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	if got := moveButtonFocus(1, "left"); got != 1 {
+		t.Errorf("moveButtonFocus content = %d, want 1", got)
+	}
+	if got := moveButtonFocus(10, "right"); got != 10 {
+		t.Errorf("moveButtonFocus out of range = %d, want 10", got)
+	}
+	extra_button = true
+	for _, tc := range []struct {
+		start int
+		key   tea.KeyMsg
+		want  int
+	}{
+		{2, testutil.Key(tea.KeyRight), 3},
+		{2, testutil.Key(tea.KeyDown), 3},
+		{3, testutil.Key(tea.KeyLeft), 2},
+		{3, testutil.Key(tea.KeyUp), 2},
+	} {
+		updated, _ := (model{yesno: tc.start, textInput: initialModel().textInput}).Update(tc.key)
+		if got := updated.(model).yesno; got != tc.want {
+			t.Errorf("extra key %v from %d = %d, want %d", tc.key, tc.start, got, tc.want)
+		}
+	}
+	// Up/down on the content are passed through to the text input.
+	updated, _ := (model{yesno: 1, textInput: initialModel().textInput}).Update(testutil.Key(tea.KeyUp))
+	if got := updated.(model).yesno; got != 1 {
+		t.Errorf("up on content changed yesno to %d", got)
+	}
+}
+
+func TestMouseClick(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	t.Cleanup(func() { setGlobals(); no_mouse = false })
+	testutil.CaptureStderr(t, 24, 80, func() { initialModel().Init() })
+	const wsrow, wscol = 24, 80
+	buttonRow := (wsrow-height)/2 + height
+	buttonCol := (wscol-width)/2 + 3
+	fieldRow := ((wsrow / 2) - (listheight / 2)) + 2
+	fieldCol := ((wscol - width) / 2) + 3
+	findButtonX := func(labels []string, want int) int {
+		for x := 0; x < wscol; x++ {
+			if ui.HitButton(width, labels, buttonRow, buttonCol, x, buttonRow-1) == want {
+				return x
+			}
+		}
+		t.Fatalf("button %d not found in %v", want, labels)
+		return -1
+	}
+	labelsFor := func() []string {
+		labels := []string{}
+		if okShown() {
+			labels = append(labels, i18n.Label(ok_label, i18n.MsgOK))
+		}
+		if extra_button {
+			labels = append(labels, i18n.Label(extra_label, i18n.MsgExtra))
+		}
+		if !no_cancel {
+			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
+		}
+		return labels
+	}
+	testutil.CaptureStderr(t, wsrow, wscol, func() {
+		no_mouse = true
+		updated, cmd := (model{yesno: 1, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: 22, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 1 || cmd != nil {
+			t.Errorf("no-mouse click = %+v cmd=%v", got, cmd)
+		}
+		no_mouse = false
+		updated, cmd = (model{yesno: 1, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseRight, X: 22, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 1 || cmd != nil {
+			t.Errorf("right click = %+v cmd=%v", got, cmd)
+		}
+		// Clicking the text field focuses it.
+		updated, _ = (model{yesno: 2, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: fieldCol - 1, Y: fieldRow - 1})
+		if got := updated.(model); got.yesno != 1 {
+			t.Errorf("field click yesno = %d, want 1", got.yesno)
+		}
+		// Click outside field and buttons.
+		updated, _ = (model{yesno: 2, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
+		if got := updated.(model); got.yesno != 2 {
+			t.Errorf("outside click yesno = %d, want 2", got.yesno)
+		}
+		// Single click focuses Cancel, double click activates it.
+		labels := labelsFor()
+		cancelX := findButtonX(labels, 1)
+		click := tea.MouseClickMsg{Button: tea.MouseLeft, X: cancelX, Y: buttonRow - 1}
+		updated, _ = (model{yesno: 1, textInput: initialModel().textInput}).Update(click)
+		got := updated.(model)
+		if got.yesno != 3 {
+			t.Errorf("cancel click yesno = %d, want 3", got.yesno)
+		}
+		_, cmd = got.Update(click)
+		if cmd == nil {
+			t.Error("double click cancel did not quit")
+		}
+		// Labels include Extra and omit Cancel when configured.
+		setGlobals()
+		extra_button = true
+		extra_label = "More"
+		labels = labelsFor()
+		extraX := findButtonX(labels, 1)
+		updated, _ = (model{yesno: 1, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: extraX, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 3 {
+			t.Errorf("extra click yesno = %d, want 3", got.yesno)
+		}
+		no_cancel = true
+		labels = labelsFor()
+		okX := findButtonX(labels, 0)
+		updated, _ = (model{yesno: 1, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: okX, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 2 {
+			t.Errorf("no-cancel OK click yesno = %d, want 2", got.yesno)
+		}
+		// --nook without other buttons still shows OK; with Cancel hides OK.
+		setGlobals()
+		no_ok = true
+		labels = labelsFor()
+		cancelX = findButtonX(labels, 0)
+		updated, _ = (model{yesno: 1, textInput: initialModel().textInput}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: cancelX, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 2 {
+			t.Errorf("nook cancel click yesno = %d, want 2", got.yesno)
+		}
+	})
+	setGlobals()
+}
+
+func TestRunInputbox(t *testing.T) {
+	t.Cleanup(setGlobals)
+	base := Inputbox_config{
+		Init: "preset", Width: 40, Height: 10, Listheight: 1,
+		Message: "Enter", Title: "Run", Bgcolor: "\033[1;48;2;1;2;3m",
+		Cursorcolor: "\033[1;48;2;10;11;12m",
+		Boxcolor:    "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m",
+		Border:      "thick", OKLabel: "Yep", CancelLabel: "Nope", MaxInput: 20,
+	}
+	run := func(cfg Inputbox_config, input string) (string, int) {
+		var value string
+		var code int
+		testutil.RunWithPTY(t, 30, 100, input, func() {
+			value, code = RunInputbox(cfg)
+		})
+		return value, code
+	}
+	if value, code := run(base, "\r"); code != 0 || value != "preset" {
+		t.Errorf("RunInputbox OK = %q %d", value, code)
+	}
+	// Interactive typing updates the returned value.
+	if value, code := run(Inputbox_config{Width: 40, Height: 10, Listheight: 1}, "abc\r"); code != 0 || value != "abc" {
+		t.Errorf("RunInputbox typed = %q %d", value, code)
+	}
+	if value, code := run(base, "\x1b"); code != 255 || value != "" {
+		t.Errorf("RunInputbox esc = %q %d", value, code)
+	}
+	cancel := base
+	cancel.DefaultButton = "cancel"
+	if value, code := run(cancel, "\r"); code != 1 || value != "" {
+		t.Errorf("RunInputbox cancel = %q %d", value, code)
+	}
+	extra := base
+	extra.ExtraButton = true
+	extra.ExtraLabel = "More"
+	extra.DefaultButton = "extra"
+	if value, code := run(extra, "\r"); code != 3 || value != "preset" {
+		t.Errorf("RunInputbox extra = %q %d", value, code)
+	}
+	noMouse := base
+	noMouse.NoMouse = true
+	if value, code := run(noMouse, "\r"); code != 0 || value != "preset" {
+		t.Errorf("RunInputbox no-mouse = %q %d", value, code)
+	}
+	var wrapped string
+	testutil.RunWithPTY(t, 30, 100, "\r", func() {
+		wrapped = Inputbox(Inputbox_config{
+			Init: "ok", Width: 40, Height: 10, Listheight: 1,
+		})
+	})
+	if wrapped != "ok" {
+		t.Errorf("Inputbox wrapper = %q, want ok", wrapped)
 	}
 }

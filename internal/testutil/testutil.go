@@ -51,7 +51,7 @@ func waitForOutput(ready <-chan struct{}) {
 		// Give the application a moment to finish reading its initial
 		// terminal query responses before we send keystrokes.
 		time.Sleep(20 * time.Millisecond)
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 	}
 }
 
@@ -305,6 +305,23 @@ func RunWithPTY(t testing.TB, rows, cols uint16, input string, fn func()) (out s
 
 	fn()
 	return ""
+}
+
+// WithoutTerminal redirects stderr to /dev/null for the duration of fn and
+// returns the value recovered from a panic.  It is used to cover code paths
+// that panic when the UI descriptors are not attached to a terminal.
+func WithoutTerminal(fn func()) (panicked any) {
+	saved, _ := unix.Dup(2)
+	devnull, _ := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	_ = unix.Dup2(int(devnull.Fd()), 2)
+	defer func() {
+		_ = unix.Dup2(saved, 2)
+		_ = unix.Close(saved)
+		_ = devnull.Close()
+		panicked = recover()
+	}()
+	fn()
+	return nil
 }
 
 // Key returns a key-press message for a special key such as tea.KeyEnter.

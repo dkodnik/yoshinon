@@ -864,3 +864,182 @@ func TestStage318ListNavigation(t *testing.T) {
 		}
 	})
 }
+
+func TestHelperAndViewEdgeBranches(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	if got := itemHelpText(model{cursor: 0}); got != "" {
+		t.Errorf("itemHelpText without item-help = %q", got)
+	}
+	item_help = true
+	help_texts = []string{"only"}
+	if got := itemHelpText(model{cursor: -1}); got != "" {
+		t.Errorf("itemHelpText negative cursor = %q", got)
+	}
+	if got := itemHelpText(model{cursor: 1}); got != "" {
+		t.Errorf("itemHelpText out of range = %q", got)
+	}
+	if got := helpResult(model{cursor: -1}); got != "" {
+		t.Errorf("helpResult negative cursor = %q", got)
+	}
+	if got := helpResult(model{cursor: len(tags)}); got != "" {
+		t.Errorf("helpResult out of range = %q", got)
+	}
+	if listPage(0) != 1 || listPage(-4) != 1 || listPage(3) != 3 {
+		t.Errorf("listPage = %d %d %d", listPage(0), listPage(-4), listPage(3))
+	}
+
+	setGlobals()
+	no_tags = true
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth <= 0 {
+		t.Errorf("no-tags listwidth = %d", listwidth)
+	}
+	setGlobals()
+	no_items = true
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth <= 0 {
+		t.Errorf("no-items listwidth = %d", listwidth)
+	}
+	setGlobals()
+	width = 1
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth != 1 {
+		t.Errorf("clamped listwidth = %d, want 1", listwidth)
+	}
+
+	setGlobals()
+	default_no = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "<Cancel>") {
+		t.Errorf("default-no view missing Cancel: %q", out)
+	}
+	setGlobals()
+	listwidth = -1
+	if out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	}); out == "" {
+		t.Error("negative-listwidth View produced no output")
+	}
+}
+
+func TestMouseExtraAndHelpLabels(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	t.Cleanup(func() { setGlobals(); no_mouse = false })
+	extra_button = true
+	extra_label = "More"
+	help_button = true
+	help_label = "Info"
+	testutil.CaptureStderr(t, 24, 80, func() {
+		row := (24-height)/2 + height
+		col := (80-width)/2 + 3
+		labels := buttonLabels()
+		find := func(want int) int {
+			for x := 0; x < 80; x++ {
+				if ui.HitButton(width, labels, row, col, x, row-1) == want {
+					return x
+				}
+			}
+			t.Fatalf("button %d not found in %v", want, labels)
+			return -1
+		}
+		extraX := find(1)
+		updated, _ := (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: extraX, Y: row - 1})
+		if got := updated.(model); got.yesno != 3 {
+			t.Errorf("extra click yesno = %d, want 3", got.yesno)
+		}
+		helpX := find(3)
+		click := tea.MouseClickMsg{Button: tea.MouseLeft, X: helpX, Y: row - 1}
+		updated, _ = (model{cursor: 1, position: 1, yesno: 1}).Update(click)
+		got := updated.(model)
+		if got.yesno != 5 {
+			t.Errorf("help click yesno = %d, want 5", got.yesno)
+		}
+		updated, cmd := got.Update(click)
+		if cmd == nil {
+			t.Error("double click help did not activate")
+		}
+		if got := updated.(model); got.chosen != "b" {
+			t.Errorf("double click help chosen = %q, want b", got.chosen)
+		}
+	})
+	setGlobals()
+}
+
+func TestRunMenuStates(t *testing.T) {
+	t.Cleanup(setGlobals)
+	base := Menu_config{
+		Tags: []string{"a", "b", "c"}, Items: []string{"Alpha", "Bravo", "Charlie"},
+		Width: 40, Height: 10, Listheight: 2, Message: "Pick", Title: "Run",
+		Bgcolor: "\033[1;48;2;1;2;3m", Cursorcolor: "\033[1;48;2;10;11;12m",
+		Boxcolor:    "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m",
+		Helpbgcolor: "\033[1;48;2;13;14;15m", Helpcolor: "\033[1;48;2;16;17;18m\033[1;38;2;19;20;21m",
+		Scrollbarthumbcolor: "\033[1;48;2;22;23;24m\033[1;38;2;25;26;27m",
+		Scrollbartrackcolor: "\033[1;48;2;28;29;30m\033[1;38;2;31;32;33m",
+		Border:              "thick", OKLabel: "Yep", CancelLabel: "Nope", ColumnSeparator: " ",
+	}
+	run := func(cfg Menu_config, input string) (string, int) {
+		var value string
+		var code int
+		testutil.RunWithPTY(t, 30, 100, input, func() {
+			value, code = RunMenu(cfg)
+		})
+		return value, code
+	}
+	if value, code := run(base, "\r"); code != 0 || value != "a" {
+		t.Errorf("RunMenu OK = %q %d", value, code)
+	}
+	if value, code := run(base, "\x1b"); code != 255 || value != "" {
+		t.Errorf("RunMenu esc = %q %d", value, code)
+	}
+	cancel := base
+	cancel.DefaultButton = "cancel"
+	if value, code := run(cancel, "\r"); code != 1 || value != "" {
+		t.Errorf("RunMenu cancel = %q %d", value, code)
+	}
+	help := base
+	help.HelpButton = true
+	help.HelpLabel = "Info"
+	help.ItemHelp = true
+	help.HelpTexts = []string{"hint a", "hint b", "hint c"}
+	if value, code := run(help, "\t\t\t\r"); code != 2 || value != "hint a" {
+		t.Errorf("RunMenu help = %q %d", value, code)
+	}
+	extra := base
+	extra.ExtraButton = true
+	extra.ExtraLabel = "More"
+	extra.DefaultButton = "extra"
+	if value, code := run(extra, "\r"); code != 3 || value != "a" {
+		t.Errorf("RunMenu extra = %q %d", value, code)
+	}
+	long := Menu_config{
+		Tags: []string{"a", "b", "c", "d", "e"}, Items: []string{"A", "B", "C", "D", "E"},
+		Width: 40, Height: 10, Listheight: 2, DefaultItem: "e",
+	}
+	if value, code := run(long, "\r"); code != 0 || value != "e" {
+		t.Errorf("RunMenu default item = %q %d", value, code)
+	}
+	unknown := long
+	unknown.DefaultItem = "zzz"
+	if value, code := run(unknown, "\r"); code != 0 || value != "a" {
+		t.Errorf("RunMenu unknown default item = %q %d", value, code)
+	}
+	visit := cancel
+	visit.VisitItems = true
+	if value, code := run(visit, "\r"); code != 0 || value != "a" {
+		t.Errorf("RunMenu visit-items = %q %d", value, code)
+	}
+	// Wrapper success is already covered by function_test; exercise default
+	// colors here as well.
+	minimal := Menu_config{Tags: []string{"a"}, Items: []string{"A"}, Width: 40, Height: 10, Listheight: 1}
+	if value, code := run(minimal, "\r"); code != 0 || value != "a" {
+		t.Errorf("RunMenu minimal = %q %d", value, code)
+	}
+}

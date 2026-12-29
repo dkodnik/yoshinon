@@ -41,3 +41,17 @@ func TestFormatLocalizedNames(t *testing.T) {
 		t.Errorf("localized Format = %q", got)
 	}
 }
+
+func TestFormatMidnightAndSunday(t *testing.T) {
+	date := time.Date(2026, time.March, 1, 0, 5, 6, 0, time.UTC) // Sunday
+	if got := Format(date, "%I %p %u %w"); got != "12 AM 7 0" {
+		t.Errorf("midnight Format = %q, want %q", got, "12 AM 7 0")
+	}
+	noon := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+	if got := Format(noon, "%I %p"); got != "12 PM" {
+		t.Errorf("noon Format = %q, want %q", got, "12 PM")
+	}
+	if got := Format(date, "%H %p"); got != "00 AM" {
+		t.Errorf("midnight 24h Format = %q, want %q", got, "00 AM")
+	}
+}

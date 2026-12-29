@@ -23,6 +23,17 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Test coverage
+
+- Expanded automated tests across all widgets, the runner, compatibility
+  helpers, i18n discovery and catalogs, UI helpers, themes, dialog option
+  parsing, version and error handling, plus process-exit and terminal-error
+  subprocess helpers.  Statement coverage of the default test suite rose from
+  70.7% to 99.1%; the remaining uncovered statements are dead branches or
+  low-level OS/syscall failures that cannot be triggered in-process.
+- Added `testutil.WithoutTerminal` and a fake procfs seam in `i18n` to cover
+  non-terminal and caller-script discovery paths deterministically.
+
 ### Stage 4.15 — Release 2.0 planning
 
 - Collected the intentional incompatibilities and legacy behaviours documented

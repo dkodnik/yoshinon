@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -142,4 +143,160 @@ func TestKeyHelpers(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWithoutTerminalRecoversPanic(t *testing.T) {
+	if panicked := WithoutTerminal(func() {}); panicked != nil {
+		t.Errorf("WithoutTerminal non-panicking fn = %v, want nil", panicked)
+	}
+	if panicked := WithoutTerminal(func() { panic("boom") }); panicked == nil {
+		t.Error("WithoutTerminal did not recover a panic")
+	}
+}
+
+func TestShiftTabKeyAndEmptyPTYInput(t *testing.T) {
+	if got := ShiftTabKey().String(); got != "shift+tab" {
+		t.Errorf("ShiftTabKey().String() = %q", got)
+	}
+	out := RunWithPTY(t, 24, 80, "", func() {
+		fmt.Fprint(os.Stderr, "empty-input")
+	})
+	if !strings.Contains(out, "empty-input") {
+		t.Errorf("RunWithPTY empty input output = %q", out)
+	}
+}
+
+type goexitTB struct {
+	testing.TB
+	msg string
+}
+
+func (*goexitTB) Helper() {}
+
+func (tb *goexitTB) Fatalf(format string, args ...any) {
+	tb.msg = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+func withFreeFDs(t *testing.T, want int, fn func()) {
+	t.Helper()
+	var old unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &old); err != nil {
+		t.Fatalf("getrlimit: %v", err)
+	}
+	var cur uint64
+	if want > 0 {
+		found := 0
+		for fd := 0; fd < 4096; fd++ {
+			if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err != nil {
+				found++
+				if found == want {
+					cur = uint64(fd + 1)
+					break
+				}
+			}
+		}
+		if cur == 0 {
+			t.Fatalf("could not locate %d free file descriptors", want)
+		}
+	}
+	lim := old
+	lim.Cur = cur
+	if err := unix.Setrlimit(unix.RLIMIT_NOFILE, &lim); err != nil {
+		t.Fatalf("setrlimit: %v", err)
+	}
+	defer func() {
+		if err := unix.Setrlimit(unix.RLIMIT_NOFILE, &old); err != nil {
+			t.Errorf("restore rlimit: %v", err)
+		}
+	}()
+	fn()
+}
+
+func runFatalHelper(t *testing.T, fn func(testing.TB)) string {
+	t.Helper()
+	tb := &goexitTB{TB: t}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		fn(tb)
+	}()
+	<-done
+	return tb.msg
+}
+
+func TestHelperErrorBranches(t *testing.T) {
+	t.Run("open pty", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 0, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) { OpenPTY(tb, 24, 80) })
+		})
+		if !strings.Contains(msg, "open /dev/ptmx") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("open pty slave", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 1, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) { OpenPTY(tb, 24, 80) })
+		})
+		if !strings.Contains(msg, "open pty slave") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("capture stderr dup", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 2, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) {
+				CaptureStderr(tb, 24, 80, func() {})
+			})
+		})
+		if !strings.Contains(msg, "dup stderr") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("capture stdout pipe", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 0, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) {
+				CaptureStdout(tb, func() {})
+			})
+		})
+		if !strings.Contains(msg, "create stdout pipe") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("capture stderr plain pipe", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 0, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) {
+				CaptureStderrPlain(tb, func() {})
+			})
+		})
+		if !strings.Contains(msg, "create stderr pipe") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("pty dup stdin", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 2, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) {
+				RunWithPTY(tb, 24, 80, "", func() {})
+			})
+		})
+		if !strings.Contains(msg, "dup stdin") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
+	t.Run("pty dup stderr", func(t *testing.T) {
+		var msg string
+		withFreeFDs(t, 3, func() {
+			msg = runFatalHelper(t, func(tb testing.TB) {
+				RunWithPTY(tb, 24, 80, "", func() {})
+			})
+		})
+		if !strings.Contains(msg, "dup stderr") {
+			t.Errorf("fatal message = %q", msg)
+		}
+	})
 }

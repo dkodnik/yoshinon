@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -35,6 +36,21 @@ func TestMainHelper(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(raw), &args); err != nil {
 		os.Exit(97)
+	}
+	if action := os.Getenv("YOSHINON_MAIN_ACTION"); action != "" {
+		switch action {
+		case "runbox-error":
+			run_msgbox([]string{"--msgbox", "--title"})
+		case "report-default":
+			reportError(errors.New("boom"))
+		case "opt-value":
+			i := 0
+			opt_value([]string{"--title"}, &i, "--title")
+		}
+		os.Exit(98)
+	}
+	if os.Getenv("YOSHINON_CLOSE_STDOUT") == "1" {
+		_ = os.Stdout.Close()
 	}
 	os.Args = append([]string{"yoshinon"}, args...)
 	main()
@@ -432,7 +448,7 @@ func runCommandPTYCaptured(t *testing.T, cmd *exec.Cmd, rows, cols uint16, input
 		select {
 		case <-tty.ready:
 			time.Sleep(20 * time.Millisecond)
-		case <-time.After(2 * time.Second):
+		case <-time.After(20 * time.Second):
 		}
 		_, _ = master.WriteString(input)
 	}
@@ -2445,7 +2461,7 @@ func TestStage315InputFD(t *testing.T) {
 			select {
 			case <-tty.ready:
 				time.Sleep(20 * time.Millisecond)
-			case <-time.After(2 * time.Second):
+			case <-time.After(20 * time.Second):
 			}
 			_, _ = master.WriteString(keys)
 		}

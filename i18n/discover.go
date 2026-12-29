@@ -52,6 +52,12 @@ var ignoredScriptNames = map[string]bool{
 	"env":              true,
 }
 
+// procFS is the procfs mount point; tests replace it with a fake tree.
+var procFS = "/proc"
+
+// openScript opens a candidate script; tests replace it to exercise errors.
+var openScript = os.Open
+
 // findCallerScript returns the script that most likely invoked yoshinon.  It
 // walks the parent process chain on Linux, skipping shells and the
 // dialog/whiptail wrapper.  This is a convenience for catalogs stored next to
@@ -62,12 +68,12 @@ func findCallerScript() string {
 	}
 	pid := os.Getppid()
 	for depth := 0; depth < 8 && pid > 1; depth++ {
-		cmdline, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+		cmdline, err := os.ReadFile(procFS + "/" + strconv.Itoa(pid) + "/cmdline")
 		if err != nil {
 			break
 		}
 		parts := strings.Split(strings.TrimRight(string(cmdline), "\x00"), "\x00")
-		cwd, _ := os.Readlink("/proc/" + strconv.Itoa(pid) + "/cwd")
+		cwd, _ := os.Readlink(procFS + "/" + strconv.Itoa(pid) + "/cwd")
 		for _, arg := range parts[1:] {
 			if script := scriptArgument(arg, cwd); script != "" {
 				return script
@@ -102,7 +108,7 @@ func scriptArgument(arg, cwd string) string {
 		ext == ".dash" || ext == ".ash" {
 		return path
 	}
-	file, err := os.Open(path)
+	file, err := openScript(path)
 	if err != nil {
 		return ""
 	}
@@ -116,7 +122,7 @@ func scriptArgument(arg, cwd string) string {
 }
 
 func parentPID(pid int) int {
-	name := "/proc/" + strconv.Itoa(pid)
+	name := procFS + "/" + strconv.Itoa(pid)
 	data, err := os.ReadFile(name + "/status")
 	if err == nil {
 		for _, line := range strings.Split(string(data), "\n") {

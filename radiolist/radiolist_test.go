@@ -783,3 +783,280 @@ func TestStage318ListNavigation(t *testing.T) {
 		}
 	})
 }
+
+func TestHelperAndViewEdgeBranches(t *testing.T) {
+	setGlobals()
+	t.Cleanup(setGlobals)
+	if got := itemHelpText(model{cursor: 0}); got != "" {
+		t.Errorf("itemHelpText without item-help = %q", got)
+	}
+	item_help = true
+	help_texts = []string{"only"}
+	if got := itemHelpText(model{cursor: -1}); got != "" {
+		t.Errorf("itemHelpText negative cursor = %q", got)
+	}
+	if got := itemHelpText(model{cursor: 1}); got != "" {
+		t.Errorf("itemHelpText out of range = %q", got)
+	}
+	if got := helpResult(model{cursor: -1}); got != "" {
+		t.Errorf("helpResult negative cursor = %q", got)
+	}
+	if got := helpResult(model{cursor: len(tags)}); got != "" {
+		t.Errorf("helpResult out of range = %q", got)
+	}
+	if listPage(0) != 1 || listPage(-4) != 1 || listPage(3) != 3 {
+		t.Errorf("listPage = %d %d %d", listPage(0), listPage(-4), listPage(3))
+	}
+
+	// Init narrows list width for --no-tags and --no-items and clamps it to
+	// the available box width on very small terminals.
+	setGlobals()
+	no_tags = true
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth <= 0 {
+		t.Errorf("no-tags listwidth = %d", listwidth)
+	}
+	setGlobals()
+	no_items = true
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth <= 0 {
+		t.Errorf("no-items listwidth = %d", listwidth)
+	}
+	setGlobals()
+	width = 2
+	listwidth = 0
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+	if listwidth != 1 {
+		t.Errorf("clamped listwidth = %d, want 1", listwidth)
+	}
+
+	// Default-no highlights Cancel while the list still owns focus.
+	setGlobals()
+	default_no = true
+	out := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if !strings.Contains(out, "<Cancel>") {
+		t.Errorf("default-no view missing Cancel: %q", out)
+	}
+	// Negative listwidth forces the padding clamp in View.
+	setGlobals()
+	listwidth = -1
+	tiny := testutil.CaptureStderr(t, 24, 80, func() {
+		(model{cursor: 0, position: 0, yesno: 1}).View()
+	})
+	if tiny == "" {
+		t.Error("negative-listwidth View produced no output")
+	}
+}
+
+func TestMouseClickAndWheel(t *testing.T) {
+	setGlobals()
+	no_mouse = false
+	t.Cleanup(func() { setGlobals(); no_mouse = false })
+	testutil.CaptureStderr(t, 24, 80, func() { (model{}).Init() })
+
+	const wsrow, wscol = 24, 80
+	buttonRow := (wsrow-height)/2 + height
+	buttonCol := (wscol-width)/2 + 3
+	listRow := ((wsrow / 2) - (listheight / 2)) + 2
+	listCol := ((wscol - (listwidth + 3)) / 2) + 2
+	findButtonX := func(labels []string, want int) int {
+		for x := 0; x < wscol; x++ {
+			if ui.HitButton(width, labels, buttonRow, buttonCol, x, buttonRow-1) == want {
+				return x
+			}
+		}
+		t.Fatalf("button %d not found in %v", want, labels)
+		return -1
+	}
+
+	testutil.CaptureStderr(t, wsrow, wscol, func() {
+		// No-mouse ignores clicks and wheels.
+		no_mouse = true
+		updated, cmd := (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: listCol - 1, Y: listRow - 1})
+		if got := updated.(model); got.cursor != 0 || cmd != nil {
+			t.Errorf("no-mouse click = %+v cmd=%v", got, cmd)
+		}
+		updated, cmd = (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		if got := updated.(model); got.cursor != 0 || cmd != nil {
+			t.Errorf("no-mouse wheel = %+v cmd=%v", got, cmd)
+		}
+		no_mouse = false
+
+		// Right click is ignored.
+		if updated, cmd := (model{}).Update(
+			tea.MouseClickMsg{Button: tea.MouseRight, X: listCol - 1, Y: listRow}); cmd != nil || updated.(model).cursor != 0 {
+			t.Errorf("right click = %+v cmd=%v", updated, cmd)
+		}
+
+		// Click the first and second list rows.
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: listCol - 1, Y: listRow - 1})
+		if got := updated.(model); got.cursor != 0 || got.position != 0 || got.yesno != 1 {
+			t.Errorf("first row click = %+v", got)
+		}
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: listCol - 1, Y: listRow})
+		if got := updated.(model); got.cursor != 1 || got.position != 1 || got.yesno != 1 {
+			t.Errorf("second row click = %+v", got)
+		}
+		// Click well outside the box.
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
+		if got := updated.(model); got.cursor != 0 || got.yesno != 1 {
+			t.Errorf("outside click = %+v", got)
+		}
+
+		// Single click focuses a button, second click activates it.
+		labels := buttonLabels()
+		cancelX := findButtonX(labels, 1)
+		click := tea.MouseClickMsg{Button: tea.MouseLeft, X: cancelX, Y: buttonRow - 1}
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(click)
+		got := updated.(model)
+		if got.yesno != 3 {
+			t.Errorf("cancel click yesno = %d, want 3", got.yesno)
+		}
+		_, cmd = got.Update(click)
+		if cmd == nil {
+			t.Error("double click cancel did not activate")
+		}
+
+		// Extra and help labels are included in mouse hit testing.
+		setGlobals()
+		extra_button = true
+		help_button = true
+		labels = buttonLabels()
+		helpX := findButtonX(labels, 3)
+		helpClick := tea.MouseClickMsg{Button: tea.MouseLeft, X: helpX, Y: buttonRow - 1}
+		updated, _ = (model{yesno: 1}).Update(helpClick)
+		got = updated.(model)
+		if got.yesno != 5 {
+			t.Errorf("help click yesno = %d, want 5", got.yesno)
+		}
+		_, cmd = got.Update(helpClick)
+		if cmd == nil {
+			t.Error("double click help did not activate")
+		}
+		// Without Cancel the label list omits it.
+		setGlobals()
+		no_cancel = true
+		extra_button = true
+		help_button = true
+		labels = buttonLabels()
+		okX := findButtonX(labels, 0)
+		updated, _ = (model{yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: okX, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 2 {
+			t.Errorf("OK click without cancel = %d, want 2", got.yesno)
+		}
+		// --nook without other buttons keeps OK; with Cancel it hides OK.
+		setGlobals()
+		no_ok = true
+		labels = buttonLabels()
+		cancelX = findButtonX(labels, 0)
+		updated, _ = (model{yesno: 1}).Update(
+			tea.MouseClickMsg{Button: tea.MouseLeft, X: cancelX, Y: buttonRow - 1})
+		if got := updated.(model); got.yesno != 2 {
+			t.Errorf("nook cancel click = %d, want 2", got.yesno)
+		}
+
+		// Wheel scrolls the list and ignores horizontal wheels.
+		setGlobals()
+		updated, _ = (model{cursor: 0, position: 0, yesno: 1}).Update(
+			tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		if got := updated.(model); got.cursor != 1 || got.position != 1 {
+			t.Errorf("wheel down = %+v", got)
+		}
+		updated, _ = (model{cursor: 1, position: 1, yesno: 1}).Update(
+			tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+		if got := updated.(model); got.cursor != 0 || got.position != 0 {
+			t.Errorf("wheel up = %+v", got)
+		}
+		updated, _ = (model{cursor: 1, position: 1, yesno: 1}).Update(
+			tea.MouseWheelMsg{Button: tea.MouseWheelLeft})
+		if got := updated.(model); got.cursor != 1 || got.position != 1 {
+			t.Errorf("wheel left changed model = %+v", got)
+		}
+	})
+	setGlobals()
+}
+
+func TestRunRadiolistStateAndWrapper(t *testing.T) {
+	t.Cleanup(setGlobals)
+	base := Radiolist_config{
+		Tags: []string{"a", "b", "c"}, Items: []string{"Alpha", "Bravo", "Charlie"},
+		Status: []int{1, 0, 0}, Width: 40, Height: 10, Listheight: 2,
+		Message: "Pick", Title: "Run", Bgcolor: "\033[1;48;2;1;2;3m",
+		Cursorcolor: "\033[1;48;2;10;11;12m",
+		Boxcolor:    "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m",
+		Helpbgcolor: "\033[1;48;2;13;14;15m", Helpcolor: "\033[1;48;2;16;17;18m\033[1;38;2;19;20;21m",
+		Scrollbarthumbcolor: "\033[1;48;2;22;23;24m\033[1;38;2;25;26;27m",
+		Scrollbartrackcolor: "\033[1;48;2;28;29;30m\033[1;38;2;31;32;33m",
+		Border:              "thick", OKLabel: "Yep", CancelLabel: "Nope", ColumnSeparator: " ",
+	}
+	run := func(cfg Radiolist_config, input string) (string, []string, int) {
+		var value string
+		var state []string
+		var code int
+		testutil.RunWithPTY(t, 30, 100, input, func() {
+			value, state, code = RunRadiolistState(cfg)
+		})
+		return value, state, code
+	}
+	value, state, code := run(base, "\r")
+	if code != 0 || value != "a" || state != nil {
+		t.Errorf("OK run = %q %v %d", value, state, code)
+	}
+	cancel := base
+	cancel.DefaultButton = "cancel"
+	if value, state, code := run(cancel, "\r"); code != 1 || value != "" || state != nil {
+		t.Errorf("default cancel run = %q %v %d", value, state, code)
+	}
+	if value, state, code := run(base, "\x1b"); code != 255 || value != "" || state != nil {
+		t.Errorf("escape run = %q %v %d", value, state, code)
+	}
+	help := base
+	help.HelpButton = true
+	help.HelpLabel = "Info"
+	help.ItemHelp = true
+	help.HelpTexts = []string{"hint a", "hint b", "hint c"}
+	value, state, code = run(help, "\t\t\t\r")
+	if code != 2 || value != "hint a" {
+		t.Errorf("help run = %q code %d", value, code)
+	}
+	if len(state) != 1 || state[0] != "a" {
+		t.Errorf("help run state = %v", state)
+	}
+	extra := base
+	extra.ExtraButton = true
+	extra.ExtraLabel = "More"
+	extra.DefaultButton = "extra"
+	if value, state, code := run(extra, "\r"); code != 3 || value != "a" || state != nil {
+		t.Errorf("extra run = %q %v %d", value, state, code)
+	}
+	long := Radiolist_config{
+		Tags: []string{"a", "b", "c", "d", "e"}, Items: []string{"A", "B", "C", "D", "E"},
+		Status: []int{0, 0, 0, 0, 0}, Width: 40, Height: 10, Listheight: 2,
+		DefaultItem: "e",
+	}
+	value, _, code = run(long, " \r")
+	if code != 0 || value != "e" {
+		t.Errorf("default item run = %q code %d", value, code)
+	}
+	unknown := long
+	unknown.DefaultItem = "zzz"
+	if value, _, code := run(unknown, "\r"); code != 0 || value != "" {
+		t.Errorf("unknown default item run = %q code %d", value, code)
+	}
+	testutil.RunWithPTY(t, 30, 100, "\r", func() {
+		Radiolist(Radiolist_config{
+			Tags: []string{"a"}, Items: []string{"A"}, Status: []int{1},
+			Width: 40, Height: 10, Listheight: 1,
+		})
+	})
+}
