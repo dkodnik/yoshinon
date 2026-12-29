@@ -23,6 +23,16 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.1 — TUI foundation
+
+- Added `internal/tui`: pure screen layout rectangles, a styled cell canvas,
+  frame/message/help/button/scrollbar renderers, click tracking, timeout
+  commands and the centralized `tea.Program` factory. Widgets are not switched
+  yet; the 1.x renderer remains the active runtime.
+- Added ANSI-normalized snapshot tests at 9x20 and 24x80, hidden-border and
+  `NO_COLOR` palette coverage, and a PTY helper that waits for a View-rendered
+  marker before sending keystrokes.
+
 ### Test coverage
 
 - Expanded automated tests across all widgets, the runner, compatibility

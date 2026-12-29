@@ -452,7 +452,7 @@ work lands on a `version-2` integration branch and releases as `2.0.0` after
 2.0.11. Every substage keeps the tree building and tested; user-visible
 changes update `--help`, README, man pages and `AGENTS.md` as usual.
 
-### Version 2.0.1 — TUI foundation and pure frame components
+### Version 2.0.1 — TUI foundation and pure frame components (complete)
 
 - Add `internal/tui` with the program factory and pure frame, layout,
   button-row, help-line, scrollbar, click-tracker and timeout primitives.
