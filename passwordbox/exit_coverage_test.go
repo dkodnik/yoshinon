@@ -15,12 +15,12 @@ func TestPasswordboxExitHelper(t *testing.T) {
 	if mode == "" {
 		return
 	}
-	cfg := Passwordbox_config{Height: 10, Width: 40, Listheight: 1, Message: "value"}
+	cfg := Passwordbox_config{Height: 10, Width: 40, Listheight: 1, Message: "value", Title: "Pass"}
 	switch mode {
 	case "small":
-		testutil.CaptureStderr(t, 8, 20, func() { RunPasswordbox(cfg) })
+		testutil.RunWithPTY(t, 8, 20, "", func() { RunPasswordbox(cfg) })
 	case "wrapper":
-		testutil.RunWithPTY(t, 30, 100, "\x1b", func() { Passwordbox(cfg) })
+		testutil.RunWithPTYMarker(t, 30, 100, "value", "\x1b", func() { Passwordbox(cfg) })
 	}
 	os.Exit(99)
 }

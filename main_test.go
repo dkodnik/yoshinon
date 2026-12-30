@@ -2393,16 +2393,28 @@ func TestStage314TabCorrect(t *testing.T) {
 	})
 
 	t.Run("without tab-correct other widgets keep raw tabs", func(t *testing.T) {
+		// Legacy widgets still emit raw tabs directly. Migrated inputbox
+		// content goes through Bubble Tea's renderer, which drops C0 controls
+		// but must not apply --tab-len expansion without --tab-correct.
 		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
 			boxFirst("--tab-len", "4", "--inputbox", "a\tb", "8", "40")...), 24, 80, "\r")
 		if got := exitCode(t, err); got != 0 {
 			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
 		}
-		if !strings.Contains(ttyOut, "\t") {
-			t.Errorf("inputbox lost raw tab without --tab-correct:\n%q", ttyOut)
-		}
 		if strings.Contains(ttyOut, "a   b") {
 			t.Errorf("inputbox expanded tab without --tab-correct:\n%q", ttyOut)
+		}
+		if !strings.Contains(ttyOut, "ab") {
+			t.Errorf("inputbox did not render message text around the tab:\n%q", ttyOut)
+		}
+
+		legacyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
+			boxFirst("--tab-len", "4", "--form", "a\tb", "12", "40", "1", "Field", "1", "1", "x", "1", "10", "5", "5")...), 24, 80, "\r")
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("form exit = %d, want 0\n%s", got, legacyOut)
+		}
+		if !strings.Contains(legacyOut, "\t") {
+			t.Errorf("legacy form lost raw tab without --tab-correct:\n%q", legacyOut)
 		}
 	})
 
@@ -3186,8 +3198,8 @@ func TestInitialRenderBeforeInput(t *testing.T) {
 	}{
 		{"yesno", []string{"--yesno", "Immediate yesno?", "10", "40"}, "\r", []string{"Immediate yesno?", "<Yes>", "<No>"}, true},
 		{"msgbox", []string{"--msgbox", "Immediate msgbox?", "10", "40"}, "\r", []string{"Immediate msgbox?", "<OK>"}, true},
-		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}, false},
-		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}, false},
+		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}, true},
+		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}, true},
 		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}, false},
 		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}, false},
 		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}, false},
@@ -3203,9 +3215,9 @@ func TestInitialRenderBeforeInput(t *testing.T) {
 					t.Errorf("dialog was not drawn before any input; %q missing from initial output:\n%q", want, before)
 				}
 			}
-			// Stage 2.0.2 widgets are full-screen Bubble Tea views that enter
-			// the alternate screen and render their first frame there. Legacy
-			// widgets still paint directly and never switch screens.
+			// Stage 2.0.2/2.0.3 widgets are full-screen Bubble Tea views that
+			// enter the alternate screen and render their first frame there.
+			// Legacy widgets still paint directly and never switch screens.
 			if test.altScreen {
 				if !strings.Contains(before, "\x1b[?1049h") {
 					t.Errorf("initial output did not enter the alternate screen:\n%q", before)
@@ -3248,7 +3260,7 @@ func TestAutoFitSmallTerminal(t *testing.T) {
 		{"msgbox", []string{"--msgbox", "hello", "20", "80"}, "\r", true, []string{"hello"}},
 		{"yesno", []string{"--yesno", "Continue?", "20", "80"}, "\r", true, []string{"Continue?"}},
 		{"inputbox", []string{"--inputbox", "Type", "20", "80", "abc"}, "\r", true, []string{"Type", "abc"}},
-		{"passwordbox", []string{"--passwordbox", "Secret", "20", "80"}, "pw\r", true, []string{"Secret", "**"}},
+		{"passwordbox", []string{"--passwordbox", "Secret", "20", "80"}, "pw\r", true, []string{"Secret"}},
 		{"menu", []string{"--menu", "Pick", "20", "80", "10", "a", "Alpha", "b", "Bravo"}, "\r", true, []string{"Pick", "Alpha", "Bravo"}},
 		{"checklist", []string{"--checklist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"[x]", "Alpha", "Bravo"}},
 		{"radiolist", []string{"--radiolist", "Pick", "20", "80", "10", "a", "Alpha", "on", "b", "Bravo", "off"}, "\r", true, []string{"(*)", "Alpha", "Bravo"}},
@@ -3264,6 +3276,9 @@ func TestAutoFitSmallTerminal(t *testing.T) {
 				if !strings.Contains(out, want) {
 					t.Errorf("output does not contain %q:\n%s", want, out)
 				}
+			}
+			if test.name == "passwordbox" && strings.Count(out, "*") < 2 {
+				t.Errorf("passwordbox output does not contain two mask cells:\n%s", out)
 			}
 		})
 	}
