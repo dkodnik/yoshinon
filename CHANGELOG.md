@@ -23,6 +23,21 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.3 — Input boxes, cursor, paste and key repeat
+
+- Migrated `--inputbox` and `--passwordbox` to a shared pure model backed by
+  `bubbles/v2/textinput` and the Bubble Tea renderer. Interactive boxes use
+  the alternate screen, rely on `View.Cursor` for the editing caret, and render
+  button/field geometry from the same shared layout used for mouse hits.
+- Added bracketed-paste (`tea.PasteMsg`) support and keyboard-enhancement
+  repeat handling (`KeyPressMsg`, including `IsRepeat`) while ignoring key
+  release events. Preserved `--max-input`, password masking (including CJK
+  rune masking), default/extra buttons, `--nook`, `--defaultno`, timeout reset,
+  focus cycling and all exit/result codes.
+- Added model and PTY/subprocess coverage for paste, unicode/CJK input,
+  cursor visibility and colour, max input, focus changes, mouse field/button
+  focus, runtime resize recovery, timeout reset on typing and exit statuses.
+
 ### Version 2.0.2 — Button boxes on the Bubble Tea renderer
 
 - Migrated `--msgbox`, `--infobox`, `--yesno` and `--pause` to pure Bubble

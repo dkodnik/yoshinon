@@ -531,6 +531,21 @@ with the localized error. `--infobox` renders once without input or mouse and
 redraws inline before quitting so its output remains visible on the main
 screen.
 
+Stage 2.0.3 migrated `inputbox` and `passwordbox` to the shared pure
+`internal/inputdlg` model backed by `bubbles/v2/textinput`. The model carries
+its own explicit configuration and palette, renders fields and buttons through
+the shared layout/canvas, and tests hit boxes against the same layout. Editing
+uses `SetVirtualCursor(false)` and exposes the caret through `View.Cursor`
+(`internal/tui.NewCursor`/`CursorColor` map the palette's 24-bit cursor colour
+to the terminal cursor while `NO_COLOR` keeps the default colour). Bracketed
+paste arrives as `tea.PasteMsg`, repeated `KeyPressMsg` events (including
+`IsRepeat`) edit normally, and `KeyReleaseMsg` events are ignored. Text width,
+CJK clipping, horizontal scrolling and password masking use the same width
+helpers as the canvas; password masking remains one asterisk per rune to
+preserve 1.x CJK behavior. Invalid terminals follow the same startup/runtime
+too-small handling and status-1 error mapping as the 2.0.2 boxes, and widget
+packages only keep thin config-to-model runners around `tui.RunProgram`.
+
 ## 5. Verify the installation
 
 Non-blocking checks:
