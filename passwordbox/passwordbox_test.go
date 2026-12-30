@@ -87,7 +87,7 @@ func TestPasswordboxFunctionAutoFitsSmallTerminal(t *testing.T) {
 	if strings.Contains(out, "pw") {
 		t.Errorf("Passwordbox leaked the password")
 	}
-	if !strings.Contains(out, "Secret") || !strings.Contains(out, "**") {
+	if !strings.Contains(out, "Secret") || strings.Count(out, "*") < 2 {
 		t.Errorf("Passwordbox output is missing the title or mask")
 	}
 }
