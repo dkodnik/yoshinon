@@ -31,35 +31,15 @@
 package yesno
 
 import (
-	"fmt"
 	"os"
-	"syscall"
-	. "yoshinon/error"
-	i18n "yoshinon/i18n"
-	"yoshinon/internal/buttoncode"
-	. "yoshinon/ui"
 
 	tea "charm.land/bubbletea/v2"
-	"golang.org/x/sys/unix"
-)
 
-var (
-	width          int
-	height         int
-	message        string
-	title          string
-	border         string
-	yes_label      string
-	no_label       string
-	extra_label    string
-	extra_button   bool
-	default_no     bool
-	default_button string
-	timeout_secs   int
-	no_mouse       bool
-	bgcolor        = "\033[1;48;2;100;149;237m"
-	cursorcolor    = "\033[1;48;2;152;245;225m"
-	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	yoshinonerror "yoshinon/error"
+	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
+	"yoshinon/internal/tui"
+	"yoshinon/theme"
 )
 
 type Yesno_config struct {
@@ -82,37 +62,92 @@ type Yesno_config struct {
 	NoMouse       bool
 }
 
-type model struct {
-	status     int
-	cancelled  bool
-	timeoutSeq int
-	clicks     ClickTracker
+// Model is the pure Bubble Tea model for the yes/no dialog.
+type Model struct {
+	cfg             Yesno_config
+	palette         tui.Palette
+	screen          tui.Size
+	sizeKnown       bool
+	startupTooSmall bool
+	status          int
+	cancelled       bool
+	timeoutSeq      int
+	clicks          tui.ClickTracker
 }
 
-func buttonCount() int {
-	if extra_button {
+// NewModel builds a yes/no model with its configured default button.
+func NewModel(m Yesno_config) Model {
+	palette := tui.DefaultPalette().WithOverrides(theme.Theme{
+		Bgcolor:     m.Bgcolor,
+		Boxcolor:    m.Boxcolor,
+		Cursorcolor: m.Cursorcolor,
+		Border:      m.Border,
+	})
+	return Model{cfg: m, palette: palette, status: initialStatus(m)}
+}
+
+func (m Model) buttonCount() int {
+	if m.cfg.ExtraButton {
 		return 3
 	}
 	return 2
 }
 
-func buttonLabels() []string {
-	if extra_button {
+func (m Model) buttonLabels() []string {
+	if m.cfg.ExtraButton {
 		return []string{
-			i18n.Label(yes_label, i18n.MsgYes),
-			i18n.Label(extra_label, i18n.MsgExtra),
-			i18n.Label(no_label, i18n.MsgNo),
+			i18n.Label(m.cfg.YesLabel, i18n.MsgYes),
+			i18n.Label(m.cfg.ExtraLabel, i18n.MsgExtra),
+			i18n.Label(m.cfg.NoLabel, i18n.MsgNo),
 		}
 	}
 	return []string{
-		i18n.Label(yes_label, i18n.MsgYes),
-		i18n.Label(no_label, i18n.MsgNo),
+		i18n.Label(m.cfg.YesLabel, i18n.MsgYes),
+		i18n.Label(m.cfg.NoLabel, i18n.MsgNo),
 	}
 }
 
-func (m model) exitCode() int {
-	if extra_button {
-		switch ClampButtonIndex(m.status, 3) {
+func initialStatus(m Yesno_config) int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
+	if m.ExtraButton {
+		buttons = append(buttons,
+			buttoncode.Button{Code: buttoncode.Extra, Index: 1},
+			buttoncode.Button{Code: buttoncode.Cancel, Index: 2},
+		)
+	} else {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 1})
+	}
+	if m.DefaultButton != "" {
+		return buttoncode.Resolve(m.DefaultButton, buttons, 0)
+	}
+	if m.DefaultNo {
+		if m.ExtraButton {
+			return 2
+		}
+		return 1
+	}
+	return 0
+}
+
+// Init starts the inactivity timer.
+func (m Model) Init() tea.Cmd {
+	return tui.TimeoutCmd(m.cfg.Timeout, 0)
+}
+
+// StartupTooSmall reports that the initial terminal was below the minimum.
+func (m Model) StartupTooSmall() bool { return m.startupTooSmall }
+
+// Cancelled reports whether Esc, Ctrl+C or the timeout closed the dialog.
+func (m Model) Cancelled() bool { return m.cancelled }
+
+// ExitCode returns 0 for Yes, 3 for Extra and 1 for No/Cancel, or 255 when
+// cancelled or timed out.
+func (m Model) ExitCode() int {
+	if m.cancelled {
+		return 255
+	}
+	if m.cfg.ExtraButton {
+		switch tui.ClampButtonIndex(m.status, 3) {
 		case 0:
 			return 0
 		case 1:
@@ -121,51 +156,50 @@ func (m model) exitCode() int {
 			return 1
 		}
 	}
-	if ClampButtonIndex(m.status, 2) == 0 {
+	if tui.ClampButtonIndex(m.status, 2) == 0 {
 		return 0
 	}
 	return 1
 }
 
-func (m model) Init() tea.Cmd {
-	// See ui.go
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	EnableMouse(no_mouse)
-	return TimeoutCmd(timeout_secs, 0)
-}
-
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// Update handles input, timers and resize messages.
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case TimeoutMsg:
+	case tea.WindowSizeMsg:
+		first := !m.sizeKnown
+		m.screen = tui.Size{Width: msg.Width, Height: msg.Height}
+		m.sizeKnown = true
+		if first && m.screen.ScreenTooSmall() {
+			m.startupTooSmall = true
+			return m, tea.Quit
+		}
+		return m, nil
+	case tui.TimeoutMsg:
 		if msg.Seq == m.timeoutSeq {
 			m.cancelled = true
 			return m, tea.Quit
 		}
 		return m, nil
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		m.timeoutSeq++
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
 		case "tab", "shift+tab", "left", "right", "up", "down":
-			m.status, _ = MoveButtonFocus(m.status, buttonCount(), msg.String())
+			m.status, _ = tui.MoveButtonFocus(m.status, m.buttonCount(), msg.String())
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		}
-		return m, TimeoutCmd(timeout_secs, m.timeoutSeq)
+		return m, tui.TimeoutCmd(m.cfg.Timeout, m.timeoutSeq)
 	case tea.MouseClickMsg:
-		if no_mouse || !IsLeftClick(msg) {
+		if m.cfg.NoMouse || !m.sizeKnown || m.screen.ScreenTooSmall() || !tui.IsLeftClick(msg) {
 			return m, nil
 		}
 		m.timeoutSeq++
-		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
-		labels := buttonLabels()
+		timer := tui.TimeoutCmd(m.cfg.Timeout, m.timeoutSeq)
 		double := m.clicks.Click(msg)
-		wsrow, wscol := TermSize()
-		row := (wsrow-height)/2 + height
-		col := (wscol-width)/2 + 3
-		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+		if idx := m.hitButton(msg.X, msg.Y); idx >= 0 {
 			m.status = idx
 			if double {
 				return m, tea.Quit
@@ -176,94 +210,62 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() tea.View {
-	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	control := ""
-	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - Width(message)/2) + 2
-	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	// See ui.go
-	Show_message(message, title, boxcolor, width, height)
-	row = (wsrow-height)/2 + height
-	col = (wscol-width)/2 + 3
-	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := buttonLabels()
-	active := ClampButtonIndex(m.status, len(labels))
-	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
-	return tea.NewView(boxcolor)
+func (m Model) frame() (tui.Frame, bool) {
+	return tui.NewFrame(m.screen, m.cfg.Height, m.cfg.Width, m.palette.Border)
 }
 
-func initialStatus() int {
-	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
-	if extra_button {
-		buttons = append(buttons,
-			buttoncode.Button{Code: buttoncode.Extra, Index: 1},
-			buttoncode.Button{Code: buttoncode.Cancel, Index: 2},
-		)
-	} else {
-		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 1})
-	}
-	if default_button != "" {
-		return buttoncode.Resolve(default_button, buttons, 0)
-	}
-	if default_no {
-		return buttonCount() - 1
-	}
-	return 0
-}
-
-func Yesno(m Yesno_config) int {
-	height = m.Height
-	width = m.Width
-	message = m.Message
-	if m.Bgcolor != "" {
-		bgcolor = m.Bgcolor
-	}
-	if m.Boxcolor != "" {
-		boxcolor = m.Boxcolor
-	}
-	if m.Cursorcolor != "" {
-		cursorcolor = m.Cursorcolor
-	}
-	if m.Border == "" {
-		m.Border = "rounded"
-	}
-	border = m.Border
-	title = m.Title
-	yes_label = m.YesLabel
-	no_label = m.NoLabel
-	extra_button = m.ExtraButton
-	extra_label = m.ExtraLabel
-	default_no = m.DefaultNo
-	default_button = m.DefaultButton
-	timeout_secs = m.Timeout
-	no_mouse = m.NoMouse
-	// Check window size.
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	var ok bool
-	height, width, ok = FitSize(wsrow, wscol, height, width)
+func (m Model) hitButton(x, y int) int {
+	frame, ok := m.frame()
 	if !ok {
-		Error(i18n.T(i18n.MsgWindowSmall))
-		os.Exit(1)
+		return -1
 	}
-	start := initialStatus()
-	p := NewProgram(model{status: start}, m.Input)
-	r, _ := p.Run()
-	DisableMouse(no_mouse)
-	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	if r.(model).cancelled {
-		return 255
+	row := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, m.buttonLabels())
+	return row.Hit(x, y)
+}
+
+// View renders the complete dialog content and Bubble Tea view metadata.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.content())
+	v.AltScreen = true
+	if m.cfg.NoMouse {
+		v.MouseMode = tea.MouseModeNone
+	} else {
+		v.MouseMode = tea.MouseModeCellMotion
 	}
-	return r.(model).exitCode()
+	return v
+}
+
+func (m Model) content() string {
+	if m.screen.ScreenTooSmall() {
+		return tui.TooSmallContent(m.screen, m.palette, i18n.T(i18n.MsgWindowSmall))
+	}
+	frame, ok := m.frame()
+	if !ok {
+		return ""
+	}
+	c := frame.NewCanvas(m.palette)
+	frame.Paint(c, m.palette, m.cfg.Title)
+	frame.PaintMessage(c, m.palette, m.cfg.Message)
+	labels := m.buttonLabels()
+	active := tui.ClampButtonIndex(m.status, len(labels))
+	row := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, labels)
+	row.DrawActive(c, m.palette, active)
+	return c.String()
+}
+
+// Yesno shows the yes/no dialog and returns its dialog exit status
+// (0 Yes, 1 No, 3 Extra, 255 Esc/timeout).
+func Yesno(m Yesno_config) int {
+	result, err := tui.RunProgram(NewModel(m), tui.ProgramConfig{Input: m.Input})
+	res, ok := result.(Model)
+	if !ok {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
+	}
+	if res.StartupTooSmall() {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
+	}
+	if err != nil {
+		yoshinonerror.Error(err.Error())
+	}
+	return res.ExitCode()
 }

@@ -23,6 +23,34 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.3 — Input boxes, cursor, paste and key repeat
+
+- Migrated `--inputbox` and `--passwordbox` to a shared pure model backed by
+  `bubbles/v2/textinput` and the Bubble Tea renderer. Interactive boxes use
+  the alternate screen, rely on `View.Cursor` for the editing caret, and render
+  button/field geometry from the same shared layout used for mouse hits.
+- Added bracketed-paste (`tea.PasteMsg`) support and keyboard-enhancement
+  repeat handling (`KeyPressMsg`, including `IsRepeat`) while ignoring key
+  release events. Preserved `--max-input`, password masking (including CJK
+  rune masking), default/extra buttons, `--nook`, `--defaultno`, timeout reset,
+  focus cycling and all exit/result codes.
+- Added model and PTY/subprocess coverage for paste, unicode/CJK input,
+  cursor visibility and colour, max input, focus changes, mouse field/button
+  focus, runtime resize recovery, timeout reset on typing and exit statuses.
+
+### Version 2.0.2 — Button boxes on the Bubble Tea renderer
+
+- Migrated `--msgbox`, `--infobox`, `--yesno` and `--pause` to pure Bubble
+  Tea models using `internal/tui` frames, layouts and button rows. Interactive
+  dialogs render on the alternate screen; `--infobox` preserves its 1.x
+  main-screen output after returning immediately.
+- Preserved focus cycling, extra buttons, default buttons, timeout reset on
+  key/click input, double-click activation, pause countdowns, localized
+  window-too-small handling and all exit codes.
+- Added model-level key, mouse, timer and resize coverage plus PTY/subprocess
+  tests for exit codes, runtime resize recovery, `--no-mouse`, `NO_COLOR`,
+  timeout continuation and non-blocking infobox behavior.
+
 ### Version 2.0.1 — TUI foundation
 
 - Added `internal/tui`: pure screen layout rectangles, a styled cell canvas,

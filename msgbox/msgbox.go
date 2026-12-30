@@ -31,34 +31,16 @@
 package msgbox
 
 import (
-	"fmt"
 	"os"
-	"syscall"
-	. "yoshinon/error"
-	i18n "yoshinon/i18n"
-	"yoshinon/internal/buttoncode"
-	. "yoshinon/ui"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"golang.org/x/sys/unix"
-)
 
-var (
-	width          int
-	height         int
-	message        string
-	title          string
-	border         string
-	ok_label       string
-	extra_label    string
-	extra_button   bool
-	default_no     bool
-	default_button string
-	timeout_secs   int
-	no_mouse       bool
-	bgcolor        = "\033[1;48;2;100;149;237m"
-	cursorcolor    = "\033[1;48;2;152;245;225m"
-	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
+	yoshinonerror "yoshinon/error"
+	i18n "yoshinon/i18n"
+	"yoshinon/internal/buttoncode"
+	"yoshinon/internal/tui"
+	"yoshinon/theme"
 )
 
 type Msgbox_config struct {
@@ -80,76 +62,173 @@ type Msgbox_config struct {
 	NoMouse       bool
 }
 
-type model struct {
-	status     int
-	cancelled  bool
-	timeoutSeq int
-	clicks     ClickTracker
+// Model is the pure Bubble Tea model for msgbox and infobox. All geometry,
+// colours and labels come from the copied config; View has no terminal side
+// effects and the renderer owns the alternate screen, cursor and mouse modes.
+type Model struct {
+	cfg             Msgbox_config
+	palette         tui.Palette
+	infobox         bool
+	screen          tui.Size
+	sizeKnown       bool
+	startupTooSmall bool
+	status          int
+	cancelled       bool
+	timeoutSeq      int
+	infoboxPersist  bool
+	clicks          tui.ClickTracker
 }
 
-func buttonCount() int {
-	if extra_button {
+type infoboxRenderedMsg struct{}
+
+// NewModel builds a message-box model with the shared button geometry.
+func NewModel(m Msgbox_config) Model {
+	model := baseModel(m)
+	model.status = initialStatus(m)
+	return model
+}
+
+// NewInfoboxModel builds the non-blocking infobox variant. It renders the
+// frame and message once the terminal size is known, then quits.
+func NewInfoboxModel(m Msgbox_config) Model {
+	model := baseModel(m)
+	model.infobox = true
+	return model
+}
+
+func baseModel(m Msgbox_config) Model {
+	palette := tui.DefaultPalette().WithOverrides(theme.Theme{
+		Bgcolor:     m.Bgcolor,
+		Boxcolor:    m.Boxcolor,
+		Cursorcolor: m.Cursorcolor,
+		Border:      m.Border,
+	})
+	return Model{cfg: m, palette: palette}
+}
+
+func (m Model) buttonCount() int {
+	if m.cfg.ExtraButton {
 		return 2
 	}
 	return 1
 }
 
-func buttonLabels() []string {
-	if extra_button {
+func (m Model) buttonLabels() []string {
+	if m.cfg.ExtraButton {
 		return []string{
-			i18n.Label(ok_label, i18n.MsgOK),
-			i18n.Label(extra_label, i18n.MsgExtra),
+			i18n.Label(m.cfg.OKLabel, i18n.MsgOK),
+			i18n.Label(m.cfg.ExtraLabel, i18n.MsgExtra),
 		}
 	}
-	return []string{i18n.Label(ok_label, i18n.MsgOK)}
+	return []string{i18n.Label(m.cfg.OKLabel, i18n.MsgOK)}
 }
 
-func (m model) exitCode() int {
-	if extra_button && ClampButtonIndex(m.status, 2) == 1 {
+func initialStatus(m Msgbox_config) int {
+	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
+	if m.ExtraButton {
+		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: 1})
+	}
+	if m.DefaultButton != "" {
+		return buttoncode.Resolve(m.DefaultButton, buttons, 0)
+	}
+	if m.DefaultNo {
+		return buttoncode.Resolve("cancel", buttons, 0)
+	}
+	return 0
+}
+
+// Init starts the inactivity timer for an interactive message box.
+func (m Model) Init() tea.Cmd {
+	if m.infobox {
+		return nil
+	}
+	return tui.TimeoutCmd(m.cfg.Timeout, 0)
+}
+
+// StartupTooSmall reports that the initial terminal was below the minimum
+// 9x20 size and the runner should print the localized error with status 1.
+func (m Model) StartupTooSmall() bool { return m.startupTooSmall }
+
+// Cancelled reports whether Esc, Ctrl+C or the timeout closed the dialog.
+func (m Model) Cancelled() bool { return m.cancelled }
+
+// ExitCode returns the dialog exit status: 0 for OK, 3 for Extra and 255 for
+// cancellation/timeout.
+func (m Model) ExitCode() int {
+	if m.cancelled {
+		return 255
+	}
+	if m.cfg.ExtraButton && tui.ClampButtonIndex(m.status, 2) == 1 {
 		return 3
 	}
 	return 0
 }
 
-func (m model) Init() tea.Cmd {
-	// See ui.go
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	EnableMouse(no_mouse)
-	return TimeoutCmd(timeout_secs, 0)
-}
-
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// Update handles rendering-independent input, timers and resize messages.
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case TimeoutMsg:
+	case tea.WindowSizeMsg:
+		first := !m.sizeKnown
+		m.screen = tui.Size{Width: msg.Width, Height: msg.Height}
+		m.sizeKnown = true
+		if m.infobox {
+			if first {
+				if m.screen.ScreenTooSmall() {
+					m.startupTooSmall = true
+					return m, tea.Quit
+				}
+				// Let Bubble Tea render the first frame on the alternate
+				// screen, then redraw it inline so the infobox remains
+				// visible after the program exits, like the 1.x renderer.
+				return m, tea.Tick(50*time.Millisecond, func(time.Time) tea.Msg {
+					return infoboxRenderedMsg{}
+				})
+			}
+			return m, nil
+		}
+		if first && m.screen.ScreenTooSmall() {
+			m.startupTooSmall = true
+			return m, tea.Quit
+		}
+		return m, nil
+	case infoboxRenderedMsg:
+		if m.infobox {
+			m.infoboxPersist = true
+			return m, tea.Quit
+		}
+		return m, nil
+	case tui.TimeoutMsg:
+		if m.infobox {
+			return m, nil
+		}
 		if msg.Seq == m.timeoutSeq {
 			m.cancelled = true
 			return m, tea.Quit
 		}
 		return m, nil
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
+		if m.infobox {
+			return m, nil
+		}
 		m.timeoutSeq++
 		switch msg.String() {
 		case "enter":
 			return m, tea.Quit
 		case "tab", "shift+tab", "left", "right", "up", "down":
-			m.status, _ = MoveButtonFocus(m.status, buttonCount(), msg.String())
+			m.status, _ = tui.MoveButtonFocus(m.status, m.buttonCount(), msg.String())
 		case "esc", "ctrl+c":
 			m.cancelled = true
 			return m, tea.Quit
 		}
-		return m, TimeoutCmd(timeout_secs, m.timeoutSeq)
+		return m, tui.TimeoutCmd(m.cfg.Timeout, m.timeoutSeq)
 	case tea.MouseClickMsg:
-		if no_mouse || !IsLeftClick(msg) {
+		if m.infobox || m.cfg.NoMouse || !m.sizeKnown || m.screen.ScreenTooSmall() || !tui.IsLeftClick(msg) {
 			return m, nil
 		}
 		m.timeoutSeq++
-		timer := TimeoutCmd(timeout_secs, m.timeoutSeq)
-		labels := buttonLabels()
+		timer := tui.TimeoutCmd(m.cfg.Timeout, m.timeoutSeq)
 		double := m.clicks.Click(msg)
-		wsrow, wscol := TermSize()
-		row := (wsrow-height)/2 + height
-		col := (wscol-width)/2 + 3
-		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+		if idx := m.hitButton(msg.X, msg.Y); idx >= 0 {
 			m.status = idx
 			if double {
 				return m, tea.Quit
@@ -160,92 +239,70 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() tea.View {
-	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	control := ""
-	row := (wsrow-height)/2 + 3
-	col := ((wscol / 2) - Width(message)/2) + 2
-	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	// See ui.go
-	Show_message(message, title, boxcolor, width, height)
-	row = (wsrow-height)/2 + height
-	col = (wscol-width)/2 + 3
-	control = "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	labels := buttonLabels()
-	active := ClampButtonIndex(m.status, len(labels))
-	fmt.Fprint(os.Stderr, control+RenderButtons(width, labels, active, boxcolor, cursorcolor))
-	return tea.NewView(boxcolor)
+func (m Model) frame() (tui.Frame, bool) {
+	return tui.NewFrame(m.screen, m.cfg.Height, m.cfg.Width, m.palette.Border)
 }
 
-func initialStatus() int {
-	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
-	if extra_button {
-		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Extra, Index: 1})
+func (m Model) hitButton(x, y int) int {
+	if m.infobox {
+		return -1
 	}
-	if default_button != "" {
-		return buttoncode.Resolve(default_button, buttons, 0)
+	frame, ok := m.frame()
+	if !ok {
+		return -1
 	}
-	if default_no {
-		return buttoncode.Resolve("cancel", buttons, 0)
+	row := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, m.buttonLabels())
+	return row.Hit(x, y)
+}
+
+// View renders the complete dialog content and Bubble Tea view metadata.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.content())
+	v.AltScreen = !m.infobox || !m.infoboxPersist
+	if m.infobox || m.cfg.NoMouse {
+		v.MouseMode = tea.MouseModeNone
+	} else {
+		v.MouseMode = tea.MouseModeCellMotion
 	}
-	return 0
+	return v
+}
+
+func (m Model) content() string {
+	if m.screen.ScreenTooSmall() {
+		return tui.TooSmallContent(m.screen, m.palette, i18n.T(i18n.MsgWindowSmall))
+	}
+	frame, ok := m.frame()
+	if !ok {
+		return ""
+	}
+	c := frame.NewCanvas(m.palette)
+	frame.Paint(c, m.palette, m.cfg.Title)
+	frame.PaintMessage(c, m.palette, m.cfg.Message)
+	if !m.infobox {
+		labels := m.buttonLabels()
+		active := tui.ClampButtonIndex(m.status, len(labels))
+		row := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, labels)
+		row.DrawActive(c, m.palette, active)
+	}
+	return c.String()
 }
 
 // RunMsgbox shows the message box and returns its dialog exit status
-// (0 OK, 3 Extra, 255 Esc/timeout).
+// (0 OK, 3 Extra, 255 Esc/timeout). A terminal below 9x20 exits with the
+// localized error and status 1.
 func RunMsgbox(m Msgbox_config) int {
-	height = m.Height
-	width = m.Width
-	message = m.Message
-	title = m.Title
-	if m.Bgcolor != "" {
-		bgcolor = m.Bgcolor
-	}
-	if m.Boxcolor != "" {
-		boxcolor = m.Boxcolor
-	}
-	if m.Cursorcolor != "" {
-		cursorcolor = m.Cursorcolor
-	}
-	if m.Border == "" {
-		m.Border = "rounded"
-	}
-	border = m.Border
-	ok_label = m.OKLabel
-	extra_button = m.ExtraButton
-	extra_label = m.ExtraLabel
-	default_no = m.DefaultNo
-	default_button = m.DefaultButton
-	timeout_secs = m.Timeout
-	no_mouse = m.NoMouse
-	// Check window size.
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	var ok bool
-	height, width, ok = FitSize(wsrow, wscol, height, width)
+	result, err := tui.RunProgram(NewModel(m), tui.ProgramConfig{Input: m.Input})
+	res, ok := result.(Model)
 	if !ok {
-		Error(i18n.T(i18n.MsgWindowSmall))
-		os.Exit(1)
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
 	}
-	start := initialStatus()
-	p := NewProgram(model{status: start}, m.Input)
-	r, _ := p.Run()
-	DisableMouse(no_mouse)
-	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	if r.(model).cancelled {
-		return 255
+	if res.StartupTooSmall() {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
 	}
-	return r.(model).exitCode()
+	if err != nil {
+		yoshinonerror.Error(err.Error())
+	}
+	return res.ExitCode()
 }
 
 func Msgbox(m Msgbox_config) {
@@ -254,44 +311,27 @@ func Msgbox(m Msgbox_config) {
 	}
 }
 
+// RunInfobox draws the box and message once and returns immediately without
+// waiting for input.
+func RunInfobox(m Msgbox_config) int {
+	result, err := tui.RunProgram(NewInfoboxModel(m), tui.ProgramConfig{DisableInput: true})
+	res, ok := result.(Model)
+	if !ok {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
+	}
+	if res.StartupTooSmall() {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
+	}
+	if err != nil {
+		yoshinonerror.Error(err.Error())
+	}
+	return 0
+}
+
 // Infobox draws the box and message and returns immediately, without waiting
 // for a key press.
 func Infobox(m Msgbox_config) {
-	height = m.Height
-	width = m.Width
-	message = m.Message
-	title = m.Title
-	if m.Bgcolor != "" {
-		bgcolor = m.Bgcolor
+	if code := RunInfobox(m); code != 0 {
+		os.Exit(code)
 	}
-	if m.Boxcolor != "" {
-		boxcolor = m.Boxcolor
-	}
-	if m.Cursorcolor != "" {
-		cursorcolor = m.Cursorcolor
-	}
-	if m.Border == "" {
-		m.Border = "rounded"
-	}
-	border = m.Border
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	var ok bool
-	height, width, ok = FitSize(wsrow, wscol, height, width)
-	if !ok {
-		Error(i18n.T(i18n.MsgWindowSmall))
-		os.Exit(1)
-	}
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	Show_message(message, title, boxcolor, width, height)
-	// Leave the cursor below the box so the shell prompt does not overwrite it.
-	row := (wsrow-height)/2 + height + 3
-	if row > wsrow {
-		row = wsrow
-	}
-	fmt.Fprintf(os.Stderr, "\033[%d;1H\033[?25h", row)
 }

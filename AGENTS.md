@@ -445,8 +445,9 @@ forwarded by the wrapper:
   stdin, keeping stdin available for `--gauge`/`--progressbox` data pipes;
   raw mode and Bubble Tea input use that descriptor, and invalid/unreadable
   descriptors exit `1` with a localized error
-- mouse support is on by default via `ui.EnableMouse`/`ui.DisableMouse` in
-  `ui/mouse.go` (SGR tracking written to stderr and reset on exit): left clicks
+- mouse support is on by default: migrated 2.0 widgets select tracking via
+  `tea.View.MouseMode` (`--no-mouse` selects `MouseModeNone`), while legacy
+  widgets still use `ui.EnableMouse`/`ui.DisableMouse` in `ui/mouse.go`; left clicks
   focus buttons, list rows and input fields, button double-clicks activate,
   and the wheel scrolls list widgets and `textbox`; `--no-mouse` emits no
   tracking sequences and ignores mouse messages while leaving other output
@@ -498,7 +499,7 @@ Chained results are joined with `--separate-widget` (a tab by default) per
 output descriptor; widgets with no result contribute nothing, and
 `--separate-output` checklists keep their own separators.
 
-### Internals: runner and plans
+### Internals: TUI models and runner
 
 Per-box dispatch and plan execution live in `internal/runner`, not `main.go`.
 `BuildPlan` parses an argument list into an ordered `Plan` of `Invocation`s;
@@ -515,6 +516,35 @@ that ran. A single invocation's result is written unchanged. A
 `SeparateWidgetSet` flag on `dialogopt.Options` distinguishes an explicit empty
 separator from an unset one. New box or chaining options belong in
 `internal/runner`, with unit tests for plan building and execution order.
+
+Stage 2.0.2 migrated `msgbox`, `infobox`, `yesno` and `pause` to pure Bubble Tea
+models built on `internal/tui`. Their `Init`/`Update`/`View` methods own all
+keyboard, mouse, timer and `WindowSizeMsg` handling, and `View` returns the full
+screen plus `AltScreen`/`MouseMode` metadata; the program factory
+(`tui.RunProgram`) is the only path that constructs `tea.Program` and selects
+the true-color output profile. Widget code must not write to `os.Stderr`, emit
+cursor/mouse/reset escapes or call `TIOCGWINSZ`; model tests feed messages
+directly and PTY tests cover the real renderer and exit codes. Runtime resize
+below 9x20 renders the localized too-small notice and ignores layout hits,
+then restores the dialog when the terminal grows; startup below 9x20 exits 1
+with the localized error. `--infobox` renders once without input or mouse and
+redraws inline before quitting so its output remains visible on the main
+screen.
+
+Stage 2.0.3 migrated `inputbox` and `passwordbox` to the shared pure
+`internal/inputdlg` model backed by `bubbles/v2/textinput`. The model carries
+its own explicit configuration and palette, renders fields and buttons through
+the shared layout/canvas, and tests hit boxes against the same layout. Editing
+uses `SetVirtualCursor(false)` and exposes the caret through `View.Cursor`
+(`internal/tui.NewCursor`/`CursorColor` map the palette's 24-bit cursor colour
+to the terminal cursor while `NO_COLOR` keeps the default colour). Bracketed
+paste arrives as `tea.PasteMsg`, repeated `KeyPressMsg` events (including
+`IsRepeat`) edit normally, and `KeyReleaseMsg` events are ignored. Text width,
+CJK clipping, horizontal scrolling and password masking use the same width
+helpers as the canvas; password masking remains one asterisk per rune to
+preserve 1.x CJK behavior. Invalid terminals follow the same startup/runtime
+too-small handling and status-1 error mapping as the 2.0.2 boxes, and widget
+packages only keep thin config-to-model runners around `tui.RunProgram`.
 
 ## 5. Verify the installation
 

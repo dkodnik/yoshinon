@@ -466,7 +466,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - No widget is switched yet; all existing tests and runtime behavior remain
   unchanged.
 
-### Version 2.0.2 — Button boxes on the Bubble Tea renderer
+### Version 2.0.2 — Button boxes on the Bubble Tea renderer (complete)
 
 - Migrate `msgbox`, `infobox`, `yesno` and `pause` to pure models using the
   shared frame and the real Bubble Tea renderer/output path.
@@ -477,7 +477,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: model-level key/mouse/timeout flows plus PTY/subprocess coverage for
   exit codes, resize, `--no-mouse`, `NO_COLOR`, and timeout reset.
 
-### Version 2.0.3 — Input boxes, cursor, paste and key repeat
+### Version 2.0.3 — Input boxes, cursor, paste and key repeat (complete)
 
 - Migrate `inputbox` and `passwordbox` to `bubbles/v2/textinput` inside pure
   models: `--max-input`, password masking, default buttons, extra buttons,

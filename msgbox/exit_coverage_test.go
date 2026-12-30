@@ -18,11 +18,11 @@ func TestMsgboxExitHelper(t *testing.T) {
 	cfg := Msgbox_config{Height: 10, Width: 40, Message: "hi", Title: "Msg"}
 	switch mode {
 	case "small":
-		testutil.CaptureStderr(t, 8, 20, func() { RunMsgbox(cfg) })
+		testutil.RunWithPTY(t, 8, 20, "", func() { RunMsgbox(cfg) })
 	case "infobox-small":
-		testutil.CaptureStderr(t, 8, 20, func() { Infobox(cfg) })
+		testutil.RunWithPTY(t, 8, 20, "", func() { Infobox(cfg) })
 	case "wrapper":
-		testutil.RunWithPTY(t, 30, 100, "\x1b", func() { Msgbox(cfg) })
+		testutil.RunWithPTYMarker(t, 30, 100, "hi", "\x1b", func() { Msgbox(cfg) })
 	}
 	os.Exit(99)
 }

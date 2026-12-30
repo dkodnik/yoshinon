@@ -15,12 +15,12 @@ func TestInputboxExitHelper(t *testing.T) {
 	if mode == "" {
 		return
 	}
-	cfg := Inputbox_config{Height: 10, Width: 40, Listheight: 1, Message: "value"}
+	cfg := Inputbox_config{Height: 10, Width: 40, Listheight: 1, Message: "value", Title: "Input"}
 	switch mode {
 	case "small":
-		testutil.CaptureStderr(t, 8, 20, func() { RunInputbox(cfg) })
+		testutil.RunWithPTY(t, 8, 20, "", func() { RunInputbox(cfg) })
 	case "wrapper":
-		testutil.RunWithPTY(t, 30, 100, "\x1b", func() { Inputbox(cfg) })
+		testutil.RunWithPTYMarker(t, 30, 100, "value", "\x1b", func() { Inputbox(cfg) })
 	}
 	os.Exit(99)
 }
