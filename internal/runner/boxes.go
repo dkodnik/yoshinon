@@ -359,6 +359,7 @@ func runInfobox(inv Invocation) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := msgbox.Msgbox_config{
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
 		OKLabel: common.OKLabel,
@@ -368,8 +369,7 @@ func runInfobox(inv Invocation) Outcome {
 	m.Width = ToInt(rest[2])
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
-	msgbox.Infobox(m)
-	return Outcome{}
+	return Outcome{ExitCode: msgbox.RunInfobox(m)}
 }
 
 func runTextbox(inv Invocation) Outcome {

@@ -23,6 +23,19 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.2 — Button boxes on the Bubble Tea renderer
+
+- Migrated `--msgbox`, `--infobox`, `--yesno` and `--pause` to pure Bubble
+  Tea models using `internal/tui` frames, layouts and button rows. Interactive
+  dialogs render on the alternate screen; `--infobox` preserves its 1.x
+  main-screen output after returning immediately.
+- Preserved focus cycling, extra buttons, default buttons, timeout reset on
+  key/click input, double-click activation, pause countdowns, localized
+  window-too-small handling and all exit codes.
+- Added model-level key, mouse, timer and resize coverage plus PTY/subprocess
+  tests for exit codes, runtime resize recovery, `--no-mouse`, `NO_COLOR`,
+  timeout continuation and non-blocking infobox behavior.
+
 ### Version 2.0.1 — TUI foundation
 
 - Added `internal/tui`: pure screen layout rectangles, a styled cell canvas,

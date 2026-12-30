@@ -233,3 +233,30 @@ func WrapText(text string, width int) []string {
 	}
 	return lines
 }
+
+// TooSmallContent renders the localized too-small notice on a canvas of the
+// given screen size, wrapping and centering the message. It returns an empty
+// string before the first WindowSizeMsg has supplied usable dimensions.
+func TooSmallContent(screen Size, p Palette, message string) string {
+	if screen.Width <= 0 || screen.Height <= 0 {
+		return ""
+	}
+	c := NewCanvas(screen.Width, screen.Height)
+	c.Fill(p.Background)
+	lines := WrapText(message, screen.Width)
+	startY := (screen.Height - len(lines)) / 2
+	if startY < 0 {
+		startY = 0
+	}
+	for i, line := range lines {
+		if startY+i >= screen.Height {
+			break
+		}
+		x := (screen.Width - Width(line)) / 2
+		if x < 0 {
+			x = 0
+		}
+		c.Write(x, startY+i, line, p.Box)
+	}
+	return c.String()
+}

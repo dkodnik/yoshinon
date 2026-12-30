@@ -14,7 +14,7 @@ func TestYesnoExitHelper(t *testing.T) {
 	if os.Getenv("YOSHINON_YESNO_EXIT_HELPER") == "" {
 		return
 	}
-	testutil.CaptureStderr(t, 8, 20, func() {
+	testutil.RunWithPTY(t, 8, 20, "", func() {
 		Yesno(Yesno_config{Height: 10, Width: 40, Message: "ok?"})
 	})
 	os.Exit(99)
