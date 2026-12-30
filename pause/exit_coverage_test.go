@@ -18,9 +18,9 @@ func TestPauseExitHelper(t *testing.T) {
 	cfg := Pause_config{Height: 10, Width: 40, Message: "wait", Title: "Pause", Seconds: 5}
 	switch mode {
 	case "small":
-		testutil.CaptureStderr(t, 8, 20, func() { RunPause(cfg) })
+		testutil.RunWithPTY(t, 8, 20, "", func() { RunPause(cfg) })
 	case "wrapper":
-		testutil.RunWithPTY(t, 30, 100, "\x1b", func() { Pause(cfg) })
+		testutil.RunWithPTYMarker(t, 30, 100, "wait", "\x1b", func() { Pause(cfg) })
 	}
 	os.Exit(99)
 }

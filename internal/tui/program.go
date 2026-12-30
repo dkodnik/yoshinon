@@ -7,6 +7,7 @@ import (
 	"os"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // ProgramConfig describes the terminal I/O a Bubble Tea program should use.
@@ -30,7 +31,14 @@ func ProgramOptions(cfg ProgramConfig) []tea.ProgramOption {
 	if output == nil {
 		output = os.Stderr
 	}
-	opts := []tea.ProgramOption{tea.WithOutput(output)}
+	// yoshinon 1.x always emitted the resolved 24-bit SGR strings from the
+	// active theme; keep that behavior explicit so Bubble Tea does not
+	// re-quantize canvas styles based on TERM. NO_COLOR is resolved by theme.Load
+	// before those styles reach a model.
+	opts := []tea.ProgramOption{
+		tea.WithOutput(output),
+		tea.WithColorProfile(colorprofile.TrueColor),
+	}
 	if cfg.Input != nil {
 		opts = append(opts, tea.WithInput(cfg.Input))
 	} else if cfg.DisableInput {

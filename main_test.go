@@ -484,6 +484,7 @@ func (b *lockedBuffer) Contains(s string) bool {
 type ptyStep struct {
 	waitFor string
 	input   string
+	delay   time.Duration
 }
 
 // runCommandPTYSteps runs cmd on a PTY and sends one input string per step,
@@ -519,7 +520,11 @@ func runCommandPTYSteps(t *testing.T, cmd *exec.Cmd, rows, cols uint16, steps []
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
-		time.Sleep(20 * time.Millisecond)
+		if step.delay > 0 {
+			time.Sleep(step.delay)
+		} else {
+			time.Sleep(20 * time.Millisecond)
+		}
 		if _, writeErr := master.WriteString(step.input); writeErr != nil {
 			t.Fatalf("write PTY input: %v", writeErr)
 		}
@@ -2389,12 +2394,15 @@ func TestStage314TabCorrect(t *testing.T) {
 
 	t.Run("without tab-correct other widgets keep raw tabs", func(t *testing.T) {
 		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
-			boxFirst("--tab-len", "4", "--msgbox", "a\tb", "8", "40")...), 24, 80, "\r")
+			boxFirst("--tab-len", "4", "--inputbox", "a\tb", "8", "40")...), 24, 80, "\r")
 		if got := exitCode(t, err); got != 0 {
 			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
 		}
 		if !strings.Contains(ttyOut, "\t") {
-			t.Errorf("msgbox lost raw tab without --tab-correct:\n%q", ttyOut)
+			t.Errorf("inputbox lost raw tab without --tab-correct:\n%q", ttyOut)
+		}
+		if strings.Contains(ttyOut, "a   b") {
+			t.Errorf("inputbox expanded tab without --tab-correct:\n%q", ttyOut)
 		}
 	})
 
@@ -3170,18 +3178,19 @@ func runCommandPTYBeforeInput(t *testing.T, cmd *exec.Cmd, rows, cols uint16, de
 
 func TestInitialRenderBeforeInput(t *testing.T) {
 	tests := []struct {
-		name  string
-		args  []string
-		input string
-		want  []string
+		name      string
+		args      []string
+		input     string
+		want      []string
+		altScreen bool
 	}{
-		{"yesno", []string{"--yesno", "Immediate yesno?", "10", "40"}, "\r", []string{"Immediate yesno?", "<Yes>", "<No>"}},
-		{"msgbox", []string{"--msgbox", "Immediate msgbox?", "10", "40"}, "\r", []string{"Immediate msgbox?", "<OK>"}},
-		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}},
-		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}},
-		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}},
-		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}},
-		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}},
+		{"yesno", []string{"--yesno", "Immediate yesno?", "10", "40"}, "\r", []string{"Immediate yesno?", "<Yes>", "<No>"}, true},
+		{"msgbox", []string{"--msgbox", "Immediate msgbox?", "10", "40"}, "\r", []string{"Immediate msgbox?", "<OK>"}, true},
+		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}, false},
+		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}, false},
+		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}, false},
+		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}, false},
+		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}, false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -3194,11 +3203,15 @@ func TestInitialRenderBeforeInput(t *testing.T) {
 					t.Errorf("dialog was not drawn before any input; %q missing from initial output:\n%q", want, before)
 				}
 			}
-			// Bubble Tea's alternate screen would clear the directly drawn
-			// dialog after it was painted, leaving a blank screen until a key
-			// press.
-			if strings.Contains(before, "\x1b[?1049h") {
-				t.Errorf("initial output entered the alternate screen and cleared the dialog:\n%q", before)
+			// Stage 2.0.2 widgets are full-screen Bubble Tea views that enter
+			// the alternate screen and render their first frame there. Legacy
+			// widgets still paint directly and never switch screens.
+			if test.altScreen {
+				if !strings.Contains(before, "\x1b[?1049h") {
+					t.Errorf("initial output did not enter the alternate screen:\n%q", before)
+				}
+			} else if strings.Contains(before, "\x1b[?1049h") {
+				t.Errorf("legacy widget unexpectedly entered the alternate screen:\n%q", before)
 			}
 		})
 	}

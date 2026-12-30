@@ -37,16 +37,16 @@ func TestProgramFactoryOptions(t *testing.T) {
 	var out bytes.Buffer
 	cfg := ProgramConfig{Output: &out, DisableInput: true, WindowSize: &Size{Width: 80, Height: 24}}
 	opts := ProgramOptions(cfg)
-	if len(opts) != 3 {
-		t.Errorf("ProgramOptions returned %d options, want 3", len(opts))
+	if len(opts) != 4 {
+		t.Errorf("ProgramOptions returned %d options, want 4", len(opts))
 	}
 	opts = ProgramOptions(ProgramConfig{Output: &out, DisableInput: true})
-	if len(opts) != 2 {
-		t.Errorf("disabled input options = %d, want 2", len(opts))
+	if len(opts) != 3 {
+		t.Errorf("disabled input options = %d, want 3", len(opts))
 	}
 	opts = ProgramOptions(ProgramConfig{})
-	if len(opts) != 1 {
-		t.Errorf("default options = %d, want 1", len(opts))
+	if len(opts) != 2 {
+		t.Errorf("default options = %d, want 2", len(opts))
 	}
 	if NewProgram(quitModel{}, cfg) == nil {
 		t.Fatal("NewProgram returned nil")

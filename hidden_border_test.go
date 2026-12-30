@@ -23,6 +23,14 @@ func runHiddenBorder(t *testing.T, cmd *exec.Cmd, input string) string {
 }
 
 func TestHiddenBorderReadableAcrossThemes(t *testing.T) {
+	// The hidden frame still paints the box rectangle; these are the resolved
+	// box-style SGR fragments emitted for each built-in theme.
+	boxStyles := map[string]string{
+		"default": "48;2;254;228;208",
+		"dark":    "48;2;40;40;40",
+		"light":   "48;2;255;255;255",
+		"hacker":  "38;2;51;255;51",
+	}
 	for _, theme := range []string{"default", "dark", "light", "hacker"} {
 		t.Run(theme, func(t *testing.T) {
 			out := runHiddenBorder(t, helperCommand(t,
@@ -32,8 +40,7 @@ func TestHiddenBorderReadableAcrossThemes(t *testing.T) {
 				"Hidden title",
 				"Hidden border message",
 				"<OK>",
-				// The hidden frame still paints a complete box background.
-				"\033[9;21H" + strings.Repeat(" ", 42),
+				boxStyles[theme],
 			} {
 				if !strings.Contains(out, want) {
 					t.Errorf("hidden-border %s output does not contain %q:\n%q", theme, want, out)

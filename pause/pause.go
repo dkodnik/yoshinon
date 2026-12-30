@@ -7,15 +7,15 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"golang.org/x/sys/unix"
-	. "yoshinon/error"
+
+	yoshinonerror "yoshinon/error"
 	i18n "yoshinon/i18n"
 	"yoshinon/internal/buttoncode"
-	. "yoshinon/ui"
+	"yoshinon/internal/tui"
+	"yoshinon/theme"
 )
 
 type Pause_config struct {
@@ -37,69 +37,124 @@ type Pause_config struct {
 	NoMouse       bool
 }
 
-var (
-	width          int
-	height         int
-	message        string
-	title          string
-	border         string
-	ok_label       string
-	cancel_label   string
-	no_cancel      bool
-	default_no     bool
-	default_button string
-	seconds_orig   int
-	no_mouse       bool
-	bgcolor        = "\033[1;48;2;100;149;237m"
-	cursorcolor    = "\033[1;48;2;152;245;225m"
-	boxcolor       = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
-)
-
 type tickMsg struct{}
 
-type model struct {
-	remaining  int
-	button     int // 0 = OK, 1 = Cancel
-	cancelled  bool
-	cancelCode int
-	clicks     ClickTracker
+// Model is the pure Bubble Tea model for the countdown pause dialog.
+type Model struct {
+	cfg             Pause_config
+	palette         tui.Palette
+	screen          tui.Size
+	sizeKnown       bool
+	startupTooSmall bool
+	remaining       int
+	total           int
+	button          int // 0 = OK, 1 = Cancel
+	cancelled       bool
+	cancelCode      int
+	clicks          tui.ClickTracker
 }
 
-func defaultButtonIndex() int {
+// NewModel builds a pause model and applies the configured initial focus.
+func NewModel(m Pause_config) Model {
+	palette := tui.DefaultPalette().WithOverrides(theme.Theme{
+		Bgcolor:     m.Bgcolor,
+		Boxcolor:    m.Boxcolor,
+		Cursorcolor: m.Cursorcolor,
+		Border:      m.Border,
+	})
+	seconds := m.Seconds
+	if seconds <= 0 {
+		seconds = 1
+	}
+	button := 0
+	if m.DefaultButton != "" {
+		button = defaultButtonIndex(m)
+	} else if m.DefaultNo && !m.NoCancel {
+		button = 1
+	}
+	return Model{
+		cfg:       m,
+		palette:   palette,
+		remaining: seconds,
+		total:     seconds,
+		button:    button,
+	}
+}
+
+func defaultButtonIndex(m Pause_config) int {
 	buttons := []buttoncode.Button{{Code: buttoncode.OK, Index: 0}}
-	if !no_cancel {
+	if !m.NoCancel {
 		buttons = append(buttons, buttoncode.Button{Code: buttoncode.Cancel, Index: 1})
 	}
-	return buttoncode.Resolve(default_button, buttons, 0)
+	return buttoncode.Resolve(m.DefaultButton, buttons, 0)
 }
 
-func (m model) Init() tea.Cmd {
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	EnableMouse(no_mouse)
+func nextTick() tea.Cmd {
 	return tea.Tick(time.Second, func(time.Time) tea.Msg { return tickMsg{} })
 }
 
-func (m model) activate() (tea.Model, tea.Cmd) {
-	if m.button == 1 {
+// Init starts the one-second countdown.
+func (m Model) Init() tea.Cmd {
+	return nextTick()
+}
+
+// StartupTooSmall reports that the initial terminal was below the minimum.
+func (m Model) StartupTooSmall() bool { return m.startupTooSmall }
+
+// Cancelled reports whether Esc/Ctrl+C or the Cancel button closed the dialog.
+func (m Model) Cancelled() bool { return m.cancelled }
+
+// ExitCode returns 0 when the countdown or OK completes, 1 for Cancel and 255
+// for Esc/Ctrl+C.
+func (m Model) ExitCode() int {
+	if m.cancelled {
+		if m.cancelCode != 0 {
+			return m.cancelCode
+		}
+		return 255
+	}
+	return 0
+}
+
+func (m Model) labels() []string {
+	labels := []string{i18n.Label(m.cfg.OKLabel, i18n.MsgOK)}
+	if !m.cfg.NoCancel {
+		labels = append(labels, i18n.Label(m.cfg.CancelLabel, i18n.MsgCancel))
+	}
+	return labels
+}
+
+func (m Model) activate() (tea.Model, tea.Cmd) {
+	if m.button == 1 && !m.cfg.NoCancel {
 		m.cancelled = true
 		m.cancelCode = 1
 	}
 	return m, tea.Quit
 }
 
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// Update handles countdown ticks, input and resize messages.
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		first := !m.sizeKnown
+		m.screen = tui.Size{Width: msg.Width, Height: msg.Height}
+		m.sizeKnown = true
+		if first && m.screen.ScreenTooSmall() {
+			m.startupTooSmall = true
+			return m, tea.Quit
+		}
+		return m, nil
 	case tickMsg:
 		if m.remaining <= 1 {
 			m.remaining = 0
 			return m, tea.Quit
 		}
 		m.remaining--
-		return m, tea.Tick(time.Second, func(time.Time) tea.Msg { return tickMsg{} })
-	case tea.KeyMsg:
+		return m, nextTick()
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "tab", "shift+tab", "left", "right", "up", "down":
-			if !no_cancel {
+			if !m.cfg.NoCancel {
 				if m.button == 0 {
 					m.button = 1
 				} else {
@@ -114,18 +169,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 	case tea.MouseClickMsg:
-		if no_mouse || !IsLeftClick(msg) {
+		if m.cfg.NoMouse || !m.sizeKnown || m.screen.ScreenTooSmall() || !tui.IsLeftClick(msg) {
 			return m, nil
 		}
 		double := m.clicks.Click(msg)
-		wsrow, wscol := TermSize()
-		row := (wsrow-height)/2 + height
-		col := (wscol-width)/2 + 3
-		labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
-		if !no_cancel {
-			labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
-		}
-		if idx := HitButton(width, labels, row, col, msg.X, msg.Y); idx >= 0 {
+		if idx := m.hitButton(msg.X, msg.Y); idx >= 0 {
 			m.button = idx
 			if double {
 				return m.activate()
@@ -133,6 +181,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+func (m Model) frame() (tui.Frame, bool) {
+	return tui.NewFrame(m.screen, m.cfg.Height, m.cfg.Width, m.palette.Border)
+}
+
+func (m Model) hitButton(x, y int) int {
+	frame, ok := m.frame()
+	if !ok {
+		return -1
+	}
+	row := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, m.labels())
+	return row.Hit(x, y)
 }
 
 func bar(width, remaining, total int) string {
@@ -152,16 +213,32 @@ func bar(width, remaining, total int) string {
 	return strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
 }
 
-func (m model) View() tea.View {
-	fmt.Fprint(os.Stderr, "\033[1H"+bgcolor)
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
+// View renders the complete countdown dialog and Bubble Tea view metadata.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.content())
+	v.AltScreen = true
+	if m.cfg.NoMouse {
+		v.MouseMode = tea.MouseModeNone
+	} else {
+		v.MouseMode = tea.MouseModeCellMotion
 	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	Show_message(message, title, boxcolor, width, height)
-	innerWidth := width - 4
+	return v
+}
+
+func (m Model) content() string {
+	if m.screen.ScreenTooSmall() {
+		return tui.TooSmallContent(m.screen, m.palette, i18n.T(i18n.MsgWindowSmall))
+	}
+	frame, ok := m.frame()
+	if !ok {
+		return ""
+	}
+	p := m.palette
+	c := frame.NewCanvas(p)
+	frame.Paint(c, p, m.cfg.Title)
+	frame.PaintMessage(c, p, m.cfg.Message)
+
+	innerWidth := frame.Layout.Inner.Width - 4
 	if innerWidth < 5 {
 		innerWidth = 5
 	}
@@ -169,92 +246,43 @@ func (m model) View() tea.View {
 	if barWidth < 1 {
 		barWidth = 1
 	}
-	row := (wsrow-height)/2 + height - 2
-	if row < 1 {
-		row = 1
+	row := frame.Layout.ButtonY - 2
+	if row < 0 {
+		row = 0
 	}
-	col := (wscol-width)/2 + 3
-	line := bar(barWidth, m.remaining, seconds_orig) + fmt.Sprintf(" %3d", m.remaining)
-	line = Clip(line, innerWidth)
-	padding := innerWidth - Width(line)
+	line := bar(barWidth, m.remaining, m.total) + fmt.Sprintf(" %3d", m.remaining)
+	line = tui.Clip(line, innerWidth)
+	padding := innerWidth - tui.Width(line)
 	if padding < 0 {
 		padding = 0
 	}
-	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", row, col)+cursorcolor+line+strings.Repeat(" ", padding)+"\033[0m"+boxcolor)
-	row = (wsrow-height)/2 + height
-	labels := []string{i18n.Label(ok_label, i18n.MsgOK)}
-	if !no_cancel {
-		labels = append(labels, i18n.Label(cancel_label, i18n.MsgCancel))
-	}
+	c.Write(frame.Layout.ButtonX, row, line+strings.Repeat(" ", padding), p.Cursor)
+
+	labels := m.labels()
 	active := m.button
-	if active >= len(labels) {
+	if active < 0 || active >= len(labels) {
 		active = 0
 	}
-	fmt.Fprint(os.Stderr, fmt.Sprintf("\033[%d;%dH", row, col)+RenderButtons(width, labels, active, boxcolor, cursorcolor))
-	return tea.NewView(boxcolor)
+	buttons := tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, labels)
+	buttons.DrawActive(c, p, active)
+	return c.String()
 }
 
 // RunPause shows the countdown and returns its dialog exit status
 // (0 finished/OK, 1 Cancel, 255 Esc).
 func RunPause(m Pause_config) int {
-	height = m.Height
-	width = m.Width
-	message = m.Message
-	title = m.Title
-	if m.Bgcolor != "" {
-		bgcolor = m.Bgcolor
-	}
-	if m.Boxcolor != "" {
-		boxcolor = m.Boxcolor
-	}
-	if m.Cursorcolor != "" {
-		cursorcolor = m.Cursorcolor
-	}
-	if m.Border == "" {
-		m.Border = "rounded"
-	}
-	border = m.Border
-	ok_label = m.OKLabel
-	cancel_label = m.CancelLabel
-	no_cancel = m.NoCancel
-	default_no = m.DefaultNo
-	default_button = m.DefaultButton
-	no_mouse = m.NoMouse
-	seconds := m.Seconds
-	if seconds <= 0 {
-		seconds = 1
-	}
-	seconds_orig = seconds
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
-	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	var ok bool
-	height, width, ok = FitSize(wsrow, wscol, height, width)
+	result, err := tui.RunProgram(NewModel(m), tui.ProgramConfig{Input: m.Input})
+	res, ok := result.(Model)
 	if !ok {
-		Error(i18n.T(i18n.MsgWindowSmall))
-		os.Exit(1)
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
 	}
-	initial := model{remaining: seconds}
-	if default_button != "" {
-		initial.button = defaultButtonIndex()
-	} else if default_no && !no_cancel {
-		initial.button = 1
+	if res.StartupTooSmall() {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
 	}
-	p := NewProgram(initial, m.Input)
-	r, _ := p.Run()
-	DisableMouse(no_mouse)
-	fmt.Fprint(os.Stderr, "\033[?25h\033c")
-	res := r.(model)
-	if res.cancelled {
-		if res.cancelCode == 0 {
-			res.cancelCode = 255
-		}
-		return res.cancelCode
+	if err != nil {
+		yoshinonerror.Error(err.Error())
 	}
-	return 0
+	return res.ExitCode()
 }
 
 func Pause(m Pause_config) {

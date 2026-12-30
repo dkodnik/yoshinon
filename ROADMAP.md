@@ -466,7 +466,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - No widget is switched yet; all existing tests and runtime behavior remain
   unchanged.
 
-### Version 2.0.2 — Button boxes on the Bubble Tea renderer
+### Version 2.0.2 — Button boxes on the Bubble Tea renderer (complete)
 
 - Migrate `msgbox`, `infobox`, `yesno` and `pause` to pure models using the
   shared frame and the real Bubble Tea renderer/output path.

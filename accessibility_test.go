@@ -216,7 +216,7 @@ func TestEmptyNoColorStillUsesColor(t *testing.T) {
 	if got := exitCode(t, err); got != 0 {
 		t.Fatalf("msgbox exit = %d, want 0", got)
 	}
-	if !strings.Contains(out, "\033[1;48;2;") {
+	if !strings.Contains(out, "48;2;100;149;237") {
 		t.Errorf("empty NO_COLOR unexpectedly disabled theme colors:\n%q", out)
 	}
 }

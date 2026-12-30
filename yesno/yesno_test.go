@@ -2,35 +2,47 @@
 package yesno
 
 import (
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
-
 	"yoshinon/internal/testutil"
-	"yoshinon/ui"
+	"yoshinon/internal/tui"
 )
 
-func setGlobals() {
-	height = 10
-	width = 40
-	message = "Continue?"
-	title = "Question"
-	border = "rounded"
-	yes_label = ""
-	no_label = ""
-	extra_label = ""
-	extra_button = false
-	default_no = false
-	default_button = ""
-	timeout_secs = 0
-	bgcolor = "\033[1;48;2;1;2;3m"
-	boxcolor = "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m"
-	cursorcolor = "\033[1;48;2;10;11;12m"
+var ansiRE = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+
+func plain(s string) string { return ansiRE.ReplaceAllString(s, "") }
+
+func baseConfig() Yesno_config {
+	return Yesno_config{
+		Height: 10, Width: 40, Message: "Continue?", Title: "Question",
+		Border:      "rounded",
+		Bgcolor:     "\033[1;48;2;1;2;3m",
+		Boxcolor:    "\033[1;48;2;4;5;6m\033[1;38;2;7;8;9m",
+		Cursorcolor: "\033[1;48;2;10;11;12m",
+	}
+}
+
+func sized(t *testing.T, cfg Yesno_config, width, height int) Model {
+	t.Helper()
+	m := NewModel(cfg)
+	updated, cmd := m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	if cmd != nil {
+		t.Fatalf("valid initial size returned cmd %v", cmd)
+	}
+	return updated.(Model)
+}
+
+func buttonRow(m Model) tui.ButtonRow {
+	frame, _ := m.frame()
+	return tui.LayoutButtonRow(frame.Layout.ButtonX, frame.Layout.ButtonY, frame.Layout.ButtonWidth, m.buttonLabels())
 }
 
 func TestUpdateStatus(t *testing.T) {
-	setGlobals()
+	cfg := baseConfig()
 	tests := []struct {
 		name   string
 		start  int
@@ -50,8 +62,10 @@ func TestUpdateStatus(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			updated, cmd := (model{status: test.start}).Update(test.key)
-			if got := updated.(model); got.status != test.status {
+			m := NewModel(cfg)
+			m.status = test.start
+			updated, cmd := m.Update(test.key)
+			if got := updated.(Model); got.status != test.status {
 				t.Errorf("status = %d, want %d", got.status, test.status)
 			}
 			if cmd != nil {
@@ -61,95 +75,10 @@ func TestUpdateStatus(t *testing.T) {
 	}
 }
 
-func TestUpdateQuit(t *testing.T) {
-	for _, test := range []struct {
-		name      string
-		key       tea.KeyMsg
-		cancelled bool
-	}{
-		{"enter", testutil.Key(tea.KeyEnter), false},
-		{"escape", testutil.Key(tea.KeyEsc), true},
-		{"ctrl+c", testutil.CtrlKey('c'), true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			updated, cmd := (model{}).Update(test.key)
-			got := updated.(model)
-			if cmd == nil {
-				t.Error("expected quit command")
-			}
-			if got.cancelled != test.cancelled {
-				t.Errorf("cancelled = %v, want %v", got.cancelled, test.cancelled)
-			}
-		})
-	}
-}
-
-func TestDefaultNoAndCustomLabels(t *testing.T) {
-	setGlobals()
-	yes_label = "Sure"
-	no_label = "Nope"
-	for _, status := range []int{0, 1} {
-		out := testutil.CaptureStderr(t, 24, 80, func() {
-			(model{status: status}).View()
-		})
-		for _, want := range []string{"<Sure>", "<Nope>"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("status %d: View output does not contain %q", status, want)
-			}
-		}
-	}
-}
-
-func TestTimeoutUpdate(t *testing.T) {
-	setGlobals()
-	updated, cmd := (model{}).Update(ui.TimeoutMsg{Seq: 0})
-	if !updated.(model).cancelled || cmd == nil {
-		t.Error("timeout did not cancel and quit")
-	}
-	// A key press advances the timer generation, so a stale timeout is ignored.
-	updated, cmd = (model{}).Update(testutil.KeyText("x"))
-	if got := updated.(model); got.timeoutSeq != 1 || got.cancelled || cmd != nil {
-		t.Errorf("key did not advance timer without a timeout: %+v, cmd=%v", got, cmd)
-	}
-	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 0})
-	if got := updated.(model); got.cancelled || cmd != nil {
-		t.Errorf("stale timeout should be ignored: %+v, cmd=%v", got, cmd)
-	}
-	updated, cmd = updated.(model).Update(ui.TimeoutMsg{Seq: 1})
-	if !updated.(model).cancelled || cmd == nil {
-		t.Error("current timeout did not cancel and quit")
-	}
-}
-
-func TestInit(t *testing.T) {
-	setGlobals()
-	out := testutil.CaptureStderr(t, 24, 80, func() {
-		if cmd := (model{}).Init(); cmd != nil {
-			t.Errorf("Init returned a command: %v", cmd)
-		}
-	})
-	if !strings.Contains(out, "╭") {
-		t.Errorf("Init did not draw a border")
-	}
-}
-
-func TestView(t *testing.T) {
-	setGlobals()
-	for _, status := range []int{0, 1, 2, 3} {
-		out := testutil.CaptureStderr(t, 24, 80, func() {
-			(model{status: status}).View()
-		})
-		for _, want := range []string{"Continue?", "Question", "<Yes>", "<No>"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("status %d: View output does not contain %q", status, want)
-			}
-		}
-	}
-}
-
 func TestUpdateStatusWithExtraButton(t *testing.T) {
-	setGlobals()
-	extra_button = true
+	cfg := baseConfig()
+	cfg.ExtraButton = true
+	cfg.ExtraLabel = "More"
 	tests := []struct {
 		name   string
 		start  int
@@ -172,8 +101,10 @@ func TestUpdateStatusWithExtraButton(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			updated, cmd := (model{status: test.start}).Update(test.key)
-			if got := updated.(model); got.status != test.status {
+			m := NewModel(cfg)
+			m.status = test.start
+			updated, cmd := m.Update(test.key)
+			if got := updated.(Model); got.status != test.status {
 				t.Errorf("status = %d, want %d", got.status, test.status)
 			}
 			if cmd != nil {
@@ -181,47 +112,123 @@ func TestUpdateStatusWithExtraButton(t *testing.T) {
 			}
 		})
 	}
+	if m := NewModel(cfg); m.buttonCount() != 3 || len(m.buttonLabels()) != 3 {
+		t.Errorf("extra labels/count = %d/%d, want 3/3", len(m.buttonLabels()), m.buttonCount())
+	}
+	if m := NewModel(baseConfig()); m.buttonCount() != 2 {
+		t.Errorf("buttonCount = %d, want 2", m.buttonCount())
+	}
+}
+
+func TestUpdateQuit(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		key       tea.KeyMsg
+		cancelled bool
+	}{
+		{"enter", testutil.Key(tea.KeyEnter), false},
+		{"escape", testutil.Key(tea.KeyEsc), true},
+		{"ctrl+c", testutil.CtrlKey('c'), true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			updated, cmd := NewModel(baseConfig()).Update(test.key)
+			got := updated.(Model)
+			if cmd == nil {
+				t.Error("expected quit command")
+			}
+			if got.Cancelled() != test.cancelled {
+				t.Errorf("Cancelled = %v, want %v", got.Cancelled(), test.cancelled)
+			}
+		})
+	}
+}
+
+func TestViewContentAndMetadata(t *testing.T) {
+	cfg := baseConfig()
+	cfg.YesLabel = "Sure"
+	cfg.NoLabel = "Nope"
+	m := sized(t, cfg, 80, 24)
+	v := m.View()
+	for _, want := range []string{"Continue?", "Question", "<Sure>", "<Nope>", "48;2;4;5;6", "48;2;1;2;3"} {
+		if !strings.Contains(v.Content, want) {
+			t.Errorf("View content does not contain %q", want)
+		}
+	}
+	if !v.AltScreen {
+		t.Error("yesno View.AltScreen = false, want true")
+	}
+	if v.MouseMode != tea.MouseModeCellMotion {
+		t.Errorf("View.MouseMode = %v, want cell motion", v.MouseMode)
+	}
+	cfg.NoMouse = true
+	if got := sized(t, cfg, 80, 24).View().MouseMode; got != tea.MouseModeNone {
+		t.Errorf("no-mouse View.MouseMode = %v, want none", got)
+	}
+}
+
+func TestTimeoutUpdate(t *testing.T) {
+	if cmd := NewModel(Yesno_config{Timeout: 0}).Init(); cmd != nil {
+		t.Errorf("disabled timeout Init = %v, want nil", cmd)
+	}
+	if cmd := NewModel(Yesno_config{Timeout: 2}).Init(); cmd == nil {
+		t.Error("enabled timeout Init returned nil")
+	}
+	updated, cmd := NewModel(Yesno_config{Timeout: 5}).Update(tui.TimeoutMsg{Seq: 0})
+	if !updated.(Model).Cancelled() || cmd == nil || updated.(Model).ExitCode() != 255 {
+		t.Error("timeout did not cancel and quit")
+	}
+	m := NewModel(Yesno_config{Timeout: 5})
+	updated, cmd = m.Update(testutil.KeyText("x"))
+	got := updated.(Model)
+	if got.timeoutSeq != 1 || got.Cancelled() || cmd == nil {
+		t.Fatalf("key did not advance timer: %+v, cmd=%v", got, cmd)
+	}
+	updated, cmd = got.Update(tui.TimeoutMsg{Seq: 0})
+	if got := updated.(Model); got.Cancelled() || cmd != nil {
+		t.Errorf("stale timeout should be ignored: %+v, cmd=%v", got, cmd)
+	}
+	updated, cmd = got.Update(tui.TimeoutMsg{Seq: 1})
+	if got := updated.(Model); !got.Cancelled() || cmd == nil {
+		t.Error("current timeout did not cancel and quit")
+	}
 }
 
 func TestExitCode(t *testing.T) {
-	setGlobals()
+	cfg := baseConfig()
 	for status, want := range map[int]int{0: 0, 1: 1, 2: 1} {
-		if got := (model{status: status}).exitCode(); got != want {
-			t.Errorf("two buttons status %d: exitCode = %d, want %d", status, got, want)
+		m := NewModel(cfg)
+		m.status = status
+		if got := m.ExitCode(); got != want {
+			t.Errorf("two buttons status %d: ExitCode = %d, want %d", status, got, want)
 		}
 	}
-	extra_button = true
+	cfg.ExtraButton = true
 	for status, want := range map[int]int{0: 0, 1: 3, 2: 1, 3: 1} {
-		if got := (model{status: status}).exitCode(); got != want {
-			t.Errorf("extra button status %d: exitCode = %d, want %d", status, got, want)
+		m := NewModel(cfg)
+		m.status = status
+		if got := m.ExitCode(); got != want {
+			t.Errorf("extra button status %d: ExitCode = %d, want %d", status, got, want)
 		}
+	}
+	m := NewModel(baseConfig())
+	m.cancelled = true
+	if got := m.ExitCode(); got != 255 {
+		t.Errorf("cancelled ExitCode = %d, want 255", got)
 	}
 }
 
 func TestExtraButtonView(t *testing.T) {
-	setGlobals()
-	extra_button = true
-	extra_label = "More"
-	out := testutil.CaptureStderr(t, 24, 80, func() {
-		(model{status: 1}).View()
-	})
+	cfg := baseConfig()
+	cfg.ExtraButton = true
+	cfg.ExtraLabel = "More"
+	m := sized(t, cfg, 80, 24)
 	for _, want := range []string{"<Yes>", "<More>", "<No>"} {
-		if !strings.Contains(out, want) {
+		if !strings.Contains(m.View().Content, want) {
 			t.Errorf("View output does not contain %q", want)
 		}
 	}
-	if !strings.Contains(out, "<More>") {
-		t.Fatalf("missing custom extra label")
-	}
-}
-
-func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
-	setGlobals()
-	extra_label = "More"
-	out := testutil.CaptureStderr(t, 24, 80, func() {
-		(model{}).View()
-	})
-	if strings.Contains(out, "<More>") {
+	cfg.ExtraButton = false
+	if strings.Contains(sized(t, cfg, 80, 24).View().Content, "<More>") {
 		t.Errorf("extra label rendered without --extra-button")
 	}
 }
@@ -229,80 +236,212 @@ func TestExtraLabelIgnoredWithoutExtraButton(t *testing.T) {
 func TestDefaultButtonStatus(t *testing.T) {
 	tests := []struct {
 		name  string
-		setup func()
+		setup func(*Yesno_config)
 		want  int
 	}{
-		{"default", func() {}, 0},
-		{"defaultno", func() { default_no = true }, 1},
-		{"defaultno extra", func() { default_no = true; extra_button = true }, 2},
-		{"ok", func() { default_button = "ok" }, 0},
-		{"yes", func() { default_button = "yes" }, 0},
-		{"no", func() { default_button = "no" }, 1},
-		{"cancel", func() { default_button = "cancel" }, 1},
-		{"cancel extra", func() { default_button = "cancel"; extra_button = true }, 2},
-		{"extra without button", func() { default_button = "extra" }, 0},
-		{"extra with button", func() { default_button = "extra"; extra_button = true }, 1},
-		{"help without button", func() { default_button = "help" }, 0},
-		{"defaultno overridden by ok", func() { default_no = true; default_button = "ok" }, 0},
+		{"default", func(*Yesno_config) {}, 0},
+		{"defaultno", func(c *Yesno_config) { c.DefaultNo = true }, 1},
+		{"defaultno extra", func(c *Yesno_config) { c.DefaultNo = true; c.ExtraButton = true }, 2},
+		{"ok", func(c *Yesno_config) { c.DefaultButton = "ok" }, 0},
+		{"yes", func(c *Yesno_config) { c.DefaultButton = "yes" }, 0},
+		{"no", func(c *Yesno_config) { c.DefaultButton = "no" }, 1},
+		{"cancel", func(c *Yesno_config) { c.DefaultButton = "cancel" }, 1},
+		{"cancel extra", func(c *Yesno_config) { c.DefaultButton = "cancel"; c.ExtraButton = true }, 2},
+		{"extra without button", func(c *Yesno_config) { c.DefaultButton = "extra" }, 0},
+		{"extra with button", func(c *Yesno_config) { c.DefaultButton = "extra"; c.ExtraButton = true }, 1},
+		{"help without button", func(c *Yesno_config) { c.DefaultButton = "help" }, 0},
+		{"defaultno overridden by ok", func(c *Yesno_config) { c.DefaultNo = true; c.DefaultButton = "ok" }, 0},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			setGlobals()
-			test.setup()
-			if got := initialStatus(); got != test.want {
-				t.Errorf("initialStatus = %d, want %d", got, test.want)
+			cfg := baseConfig()
+			test.setup(&cfg)
+			if got := NewModel(cfg).status; got != test.want {
+				t.Errorf("status = %d, want %d", got, test.want)
 			}
 		})
 	}
 }
 
 func TestMouseClick(t *testing.T) {
-	setGlobals()
-	no_mouse = false
-	// Terminal 24x80, box 10x40: buttons at row 17, column 23.
-	clickNo := tea.MouseClickMsg{Button: tea.MouseLeft, X: 56, Y: 16}
-	clickYes := tea.MouseClickMsg{Button: tea.MouseLeft, X: 22, Y: 16}
-	var updated tea.Model
-	var cmd tea.Cmd
-	testutil.CaptureStderr(t, 24, 80, func() {
-		updated, cmd = (model{status: 0}).Update(clickNo)
-	})
-	if got := updated.(model); got.status != 1 {
+	cfg := baseConfig()
+	cfg.NoMouse = false
+	m := sized(t, cfg, 80, 24)
+	row := buttonRow(m)
+	now := time.Unix(100, 0)
+	m.clicks.Now = func() time.Time { return now }
+	clickYes := tea.MouseClickMsg{Button: tea.MouseLeft, X: row.Labels[0].Rect.X + 1, Y: row.Labels[0].Rect.Y}
+	clickNo := tea.MouseClickMsg{Button: tea.MouseLeft, X: row.Labels[1].Rect.X + 1, Y: row.Labels[1].Rect.Y}
+
+	updated, cmd := m.Update(clickNo)
+	if got := updated.(Model); got.status != 1 {
 		t.Errorf("click No status = %d, want 1", got.status)
 	}
 	if cmd != nil {
 		t.Errorf("single click returned a command: %v", cmd)
 	}
-	// The second click at the same spot is a double click and activates.
-	testutil.CaptureStderr(t, 24, 80, func() {
-		updated, cmd = updated.(model).Update(clickNo)
-	})
-	if got := updated.(model); got.status != 1 || cmd == nil {
+	now = now.Add(50 * time.Millisecond)
+	updated, cmd = updated.(Model).Update(clickNo)
+	if got := updated.(Model); got.status != 1 || cmd == nil {
 		t.Errorf("double click No: status=%d cmd=%v, want 1 and quit", got.status, cmd)
 	}
-	testutil.CaptureStderr(t, 24, 80, func() {
-		updated, cmd = (model{status: 1}).Update(clickYes)
-	})
-	if got := updated.(model); got.status != 0 || cmd != nil {
-		t.Errorf("click Yes: status=%d cmd=%v, want 0 and nil", got.status, cmd)
+	// Double-clicking Yes activates with exit 0.
+	updated, _ = m.Update(clickYes)
+	now = now.Add(50 * time.Millisecond)
+	updated, cmd = updated.(Model).Update(clickYes)
+	if got := updated.(Model); got.status != 0 || cmd == nil {
+		t.Errorf("double click Yes: status=%d cmd=%v, want 0 and quit", got.status, cmd)
 	}
 	// Right clicks are ignored.
-	testutil.CaptureStderr(t, 24, 80, func() {
-		updated, cmd = (model{status: 0}).Update(tea.MouseClickMsg{Button: tea.MouseRight, X: 56, Y: 16})
-	})
-	if got := updated.(model); got.status != 0 || cmd != nil {
+	updated, cmd = m.Update(tea.MouseClickMsg{Button: tea.MouseRight, X: clickNo.X, Y: clickNo.Y})
+	if got := updated.(Model); got.status != 0 || cmd != nil {
 		t.Errorf("right click changed status: %+v cmd=%v", got, cmd)
 	}
-	// --no-mouse ignores even a left click.
-	no_mouse = true
-	out := testutil.CaptureStderr(t, 24, 80, func() {
-		updated, cmd = (model{status: 0}).Update(clickNo)
-	})
-	if got := updated.(model); got.status != 0 || cmd != nil {
+	// --no-mouse ignores even a left click and does not reset the timeout.
+	cfg.NoMouse = true
+	noMouse := sized(t, cfg, 80, 24)
+	updated, cmd = noMouse.Update(clickNo)
+	if got := updated.(Model); got.status != 0 || cmd != nil || got.timeoutSeq != 0 {
 		t.Errorf("no-mouse click changed status: %+v cmd=%v", got, cmd)
 	}
-	if strings.Contains(out, "\033[?1002") {
-		t.Errorf("no-mouse Update emitted tracking sequences: %q", out)
+	// Clicks outside the buttons reset the timeout counter without changing focus.
+	updated, cmd = m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 1, Y: 1})
+	if got := updated.(Model); got.status != 0 || got.timeoutSeq != 1 || cmd != nil {
+		t.Errorf("outside click = %+v cmd=%v", got, cmd)
 	}
-	no_mouse = false
+}
+
+func TestResizeAndTooSmall(t *testing.T) {
+	updated, cmd := NewModel(baseConfig()).Update(tea.WindowSizeMsg{Width: 20, Height: 8})
+	got := updated.(Model)
+	if cmd == nil || !got.StartupTooSmall() || !strings.Contains(plain(got.View().Content), "window") {
+		t.Fatalf("startup small = %+v cmd=%v view=%q", got, cmd, got.View().Content)
+	}
+	m := sized(t, baseConfig(), 80, 24)
+	updated, cmd = m.Update(tea.WindowSizeMsg{Width: 20, Height: 8})
+	got = updated.(Model)
+	if cmd != nil || got.StartupTooSmall() {
+		t.Fatalf("runtime shrink quit or flagged startup: %+v cmd=%v", got, cmd)
+	}
+	if !strings.Contains(plain(got.View().Content), "window is too small") {
+		t.Errorf("runtime shrink view lacks notice: %q", got.View().Content)
+	}
+	row := buttonRow(m)
+	click := tea.MouseClickMsg{Button: tea.MouseLeft, X: row.Labels[1].Rect.X + 1, Y: row.Labels[1].Rect.Y}
+	if updated, cmd := got.Update(click); updated.(Model).status != 0 || cmd != nil {
+		t.Errorf("hit while too small changed model: %+v cmd=%v", updated.(Model), cmd)
+	}
+	updated, cmd = got.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	got = updated.(Model)
+	if cmd != nil || strings.Contains(plain(got.View().Content), "window is too small") {
+		t.Errorf("grow did not restore: cmd=%v view=%q", cmd, got.View().Content)
+	}
+	if !strings.Contains(plain(got.View().Content), "Continue?") {
+		t.Error("restored view lacks message")
+	}
+}
+
+func TestAutoFitAndNoColor(t *testing.T) {
+	m := sized(t, Yesno_config{Height: 20, Width: 80, Message: "Small?", Title: "Fit"}, 20, 10)
+	frame, ok := m.frame()
+	if !ok || frame.Layout.Inner.Width != 16 || frame.Layout.Inner.Height != 6 {
+		t.Fatalf("fitted frame = %+v, ok=%v", frame.Layout, ok)
+	}
+	for _, want := range []string{"Small?", "Fit", "<Yes>", "<No>"} {
+		if !strings.Contains(plain(m.View().Content), want) {
+			t.Errorf("fitted view lacks %q", want)
+		}
+	}
+	t.Setenv("NO_COLOR", "1")
+	m = sized(t, Yesno_config{Height: 10, Width: 40, Message: "Plain", Title: "Question"}, 80, 24)
+	out := m.View().Content
+	if strings.Contains(out, "38;2") || strings.Contains(out, "48;2") {
+		t.Errorf("NO_COLOR model emitted true-color SGRs: %q", out)
+	}
+	if !strings.Contains(out, "\033[7m") || !strings.Contains(plain(out), "Plain") {
+		t.Errorf("NO_COLOR model lost focus or text: %q", out)
+	}
+}
+
+func TestRunYesnoFunction(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  int
+	}{
+		{"ok", "\r", 0},
+		{"cancel", "\x1b", 255},
+		{"tab then ok", "\t\r", 1},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got int
+			out := testutil.RunWithPTYMarker(t, 24, 80, "Function?", test.input, func() {
+				got = Yesno(Yesno_config{Height: 8, Width: 40, Message: "Function?", Title: "Yesno"})
+			})
+			if got != test.want {
+				t.Errorf("Yesno = %d, want %d", got, test.want)
+			}
+			if !strings.Contains(out, "Function?") {
+				t.Errorf("Yesno output does not contain the message:\n%s", out)
+			}
+		})
+	}
+
+	var got int
+	out := testutil.RunWithPTYMarker(t, 24, 80, "Colored?", "\r", func() {
+		got = Yesno(Yesno_config{
+			Height: 8, Width: 40, Message: "Colored?", Title: "Colors",
+			Bgcolor: "\033[1;48;2;20;21;22m", Boxcolor: "\033[1;48;2;23;24;25m",
+			Cursorcolor: "\033[1;48;2;26;27;28m", Border: "thick",
+		})
+	})
+	if got != 0 {
+		t.Errorf("Yesno = %d, want 0", got)
+	}
+	for _, want := range []string{"20;21;22", "23;24;25", "26;27;28", "┏"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Yesno with colors does not contain %q", want)
+		}
+	}
+
+	got = -1
+	out = testutil.RunWithPTYMarker(t, 10, 20, "Small?", "\r", func() {
+		got = Yesno(Yesno_config{Height: 20, Width: 80, Message: "Small?", Title: "Fit"})
+	})
+	if got != 0 {
+		t.Errorf("Yesno = %d, want 0", got)
+	}
+	for _, want := range []string{"Small?", "Fit", "<Yes>", "<No>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Yesno output does not contain %q", want)
+		}
+	}
+
+	got = -1
+	out = testutil.RunWithPTYMarker(t, 24, 80, "<More>", "\t\r", func() {
+		got = Yesno(Yesno_config{
+			Height: 8, Width: 40, Message: "Extra?", Title: "Yesno",
+			ExtraButton: true, ExtraLabel: "More",
+		})
+	})
+	if got != 3 {
+		t.Errorf("Yesno Extra = %d, want 3", got)
+	}
+	for _, want := range []string{"<Yes>", "<More>", "<No>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Yesno output does not contain %q", want)
+		}
+	}
+
+	got = -1
+	out = testutil.RunWithPTYMarker(t, 24, 80, "Extra?", "\r", func() {
+		got = Yesno(Yesno_config{
+			Height: 8, Width: 40, Message: "Extra?", Title: "Yesno",
+			ExtraButton: true, DefaultNo: true,
+		})
+	})
+	if got != 1 {
+		t.Errorf("Yesno defaultno = %d, want 1", got)
+	}
 }
