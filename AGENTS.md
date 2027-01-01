@@ -562,6 +562,18 @@ are thin config-to-model wrappers around `tui.RunProgram`; shared tests cover
 10k-item lists, long/CJK clipping, item help, mouse input, resize, every
 built-in theme and checklist/radiolist state parity.
 
+Stage 2.0.5 migrated `form`, `calendar` and `timebox` to pure models.
+`internal/pickerdlg` owns the shared calendar/timebox grid/timefield selection,
+focus/button state, date/time validation and explicit injected clock, while
+`internal/formdlg` owns form fields backed by `bubbles/v2/textinput`, read-only
+skipping, per-field focus/cursor, `--visit-items`, item help/help-status and
+the form `--scrollbar`. Both models take explicit `Config` structs and palettes
+(no package-level option globals), render everything through `tea.View`, use
+shared layout rectangles for field/button mouse hits, handle runtime resize and
+startup-too-small handling, and ignore key release events while supporting
+bracketed paste for form fields. The widget packages are thin config-to-model
+wrappers around `tui.RunProgram`.
+
 ## 5. Verify the installation
 
 Non-blocking checks:
