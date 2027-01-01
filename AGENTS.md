@@ -574,6 +574,16 @@ startup-too-small handling, and ignore key release events while supporting
 bracketed paste for form fields. The widget packages are thin config-to-model
 wrappers around `tui.RunProgram`.
 
+Stage 2.0.6a migrated `textbox` (`--textbox`/`--scrolltext`) to the pure
+`internal/textboxdlg` model. It takes explicit `Config`/palette state plus
+split file lines, expands tabs only with `--tab-correct`/`--tab-len`, uses a
+`bubbles/v2/viewport` for vertical offsets, and renders lines, buttons and the
+optional scrollbar through the shared canvas/frame layout and `tea.View`. It
+preserves horizontal/CJK clipping, all navigation keys, mouse click/double-click
+and wheel handling, timeout reset, runtime resize/startup-too-small handling,
+and localized unreadable-file/window-too-small errors with existing exit codes.
+The widget package is a thin config-to-model wrapper around `tui.RunProgram`.
+
 ## 5. Verify the installation
 
 Non-blocking checks:

@@ -23,6 +23,21 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.6a — Textbox viewer model
+
+- Migrated `--textbox` and its `--scrolltext` alias to the pure
+  `internal/textboxdlg` Bubble Tea model with explicit configuration/palette
+  state, a `bubbles/v2/viewport` for vertical scrolling and canvas-rendered
+  content, buttons and `--scrollbar` output through `tea.View`.
+- Preserved horizontal/vertical scrolling and clamping, Home/End/PageUp/PageDown
+  and vi keys, click/double-click OK activation, mouse wheel scroll,
+  `--no-mouse`, timeout reset, tab expansion via `--tab-correct`/`--tab-len`,
+  CRLF/CR line splitting, runtime resize and startup-too-small handling, and
+  localized unreadable-file/window-too-small errors with existing exit codes.
+- Added model and PTY coverage for large files, CJK and horizontal clipping,
+  tabs, unreadable files, mouse wheel/click, resize, timeout, scrollbar geometry,
+  themes and `NO_COLOR`.
+
 ### Version 2.0.5 — Forms, calendar and timebox
 
 - Migrated `--form`, `--calendar` and `--timebox` to pure Bubble Tea models
