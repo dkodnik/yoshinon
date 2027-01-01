@@ -490,7 +490,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: paste, unicode/CJK, cursor visibility, max input, focus changes,
   mouse field focus, timeout reset on typing and all exit/result codes.
 
-### Version 2.0.4 — List boxes and shared list navigation
+### Version 2.0.4 — List boxes and shared list navigation (complete)
 
 - Migrate `menu`, `checklist` and `radiolist` to a shared pure list model with
   viewport scrolling from `bubbles/v2/viewport` where it preserves existing
@@ -504,7 +504,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: 10k-item lists, long/CJK rows, item help, mouse row/button/wheel,
   resize, all themes, and checklist/radiolist state/result parity.
 
-### Version 2.0.5 — Forms, calendar and timebox
+### Version 2.0.5 — Forms, calendar and timebox (complete)
 
 - Migrate `form`, `calendar` and `timebox` to pure models.
 - Form fields use embedded `textinput` models, read-only handling, per-field
@@ -516,69 +516,132 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 
 ### Version 2.0.6 — File and scroll viewers
 
-- Migrate `textbox`, `fselect` and `dselect` to pure models with scrollable
-  viewports/lists.
+#### Version 2.0.6a — Textbox viewer model (complete)
+
+- Migrate `textbox` (`--textbox`/`--scrolltext`) to a pure model with a
+  scrollable viewport rendered through `tea.View`.
 - Keep horizontal/vertical scrolling, tab expansion (`--tab-correct`,
-  `--tab-len`), scrollbar, directory filtering, file-path results, timeout and
-  mouse navigation; return localized read/list errors with the existing exit
-  codes.
-- Tests: large files, CJK/horizontal clipping, tabs, unreadable files,
-  directory filtering, mouse wheel/click, resize, timeout and scrollbar.
+  `--tab-len`), scrollbar, timeout, mouse click/wheel navigation and localized
+  unreadable-file errors with existing exit codes.
+- Tests: large files, CJK/horizontal clipping, tabs, unreadable files, mouse
+  wheel/click, resize, timeout and scrollbar.
+
+#### Version 2.0.6b — File selector models
+
+- Migrate `fselect` and `dselect` to a shared pure model with scrollable
+  listings and deterministic directory entries.
+- Keep directory filtering, path editing, file-path results, timeout, mouse
+  navigation and localized read/list errors with existing exit codes.
+- Tests: directory filtering, path editing/results, long/CJK filenames,
+  mouse wheel/click, resize, timeout and scrollbar.
+- Stage 2.0.6 is complete when 2.0.6a and 2.0.6b are merged.
 
 ### Version 2.0.7 — Streaming gauge and progressbox
 
-- Migrate `gauge` and `progressbox` so stdin data is consumed by a cancellable
-  `tea.Cmd`/reader and delivered as messages; no reader loop writes to the
-  terminal or blocks `Update`.
-- Preserve pipe validation, percent parsing, invalid-input errors, EOF/100
-  completion, line retention/scrolling, CRLF/tab handling and wrapper pacing.
-- Optionally expose `View.ProgressBar` for terminals supporting the progress
-  protocol without changing the in-dialog gauge.
-- Tests: delayed/chunked pipes, empty streams, invalid numbers, more lines than
-  rows, oversized input, resize mid-stream, error/quit cancellation and race
-  detector coverage.
+#### Version 2.0.7a — Gauge streaming model
+
+- Migrate `gauge` so stdin is consumed by a cancellable `tea.Cmd`/reader and
+  delivered as messages; preserve pipe validation, percent parsing,
+  invalid-input errors, timeout and wrapper pacing.
+- Tests: delayed/chunked pipes, empty streams, invalid numbers, resize
+  mid-stream, error/quit cancellation and race detector coverage.
+
+#### Version 2.0.7b — Progressbox streaming model
+
+- Migrate `progressbox` with cancellable stdin reading, line retention and
+  scrolling, CRLF/tab handling, EOF completion, timeout and wrapper pacing.
+- Optionally expose `View.ProgressBar` for terminals supporting terminal
+  progress reporting without changing the in-dialog output.
+- Tests: more lines than rows, oversized input, delayed chunks, resize
+  mid-stream, error/quit cancellation and race detector coverage.
+- Stage 2.0.7 is complete when 2.0.7a and 2.0.7b are merged.
 
 ### Version 2.0.8 — Runner, lifecycle and capability audit
+
+#### Version 2.0.8a — Runner lifecycle and error propagation
 
 - Centralize `tea.NewProgram` option assembly and input-fd lifecycle; widget
   packages stop touching `os.Stdin`, `os.Stderr`, ioctls or programs.
 - Propagate `Program.Run()` errors into localized errors/exit statuses instead
   of ignoring them; keep result buffering, chaining order and `--output-fd`
   behavior in `internal/runner`.
+- Add the architecture guard test forbidding direct terminal I/O in widget
+  packages, and migrate any remaining widget I/O sequence to `tea.View`.
+- Tests: program error/exit mapping, input-fd lifecycle, guard test across all
+  widget packages and chaining regression tests.
+
+#### Version 2.0.8b — Capability audit and obsolete UI cleanup
+
 - Audit and wire remaining applicable Bubble Tea v2 capabilities: bracket
   paste, keyboard enhancements, focus/blur where harmless, terminal
   progress/status reporting for long-running boxes, and document capabilities
   intentionally left unused.
 - Remove obsolete `ui` drawing/mouse sequence helpers and package globals;
-  add the architecture guard test forbidding direct terminal I/O in widget
-  packages.
+  keep pure width/clip/scrollbar math where still shared.
 - Acceptance: all boxes render through Bubble Tea; full suite, race/shuffle,
   stress and compatibility corpus pass; PTY tests capture alternate-screen
   output correctly.
+- Stage 2.0.8 is complete when 2.0.8a and 2.0.8b are merged.
 
 ### Version 2.0.9 — Accessibility, themes and parity gate
 
+#### Version 2.0.9a — Theme, NO_COLOR and accessibility audit
+
 - Verify every built-in and custom theme, `NO_COLOR`, hidden borders, focus
   visibility, keyboard-only access, mouse-disabled mode, wide/combining
-  characters and the 9x20 minimum.
+  characters and the 9x20 minimum; fix any parity gaps found.
+- Keep i18n catalog parity complete and confirm result streams/exit codes are
+  unchanged except for the scheduled 2.0 changes.
+- Tests: theme/NO_COLOR/hidden-border snapshots and keyboard/mouse-disabled
+  accessibility flows for every widget family.
+
+#### Version 2.0.9b — Resize, stress and coverage gate
+
 - Test runtime resize below and back above the minimum, rapid `SIGWINCH`
   sequences, long content and slow terminals for no panic, hang or stale
   frame.
-- Keep i18n catalog parity complete and confirm result streams/exit codes are
-  unchanged except for the scheduled 2.0 changes.
 - Coverage gate: new/changed TUI packages stay above 95% statement coverage
-  and the default suite remains at or near the 99% baseline.
+  and the default suite remains at or near the 99% baseline; fix any uncovered
+  behavior introduced by the Version 2 migration.
+- Tests: resize/stress matrix plus coverage verification documentation.
+- Stage 2.0.9 is complete when 2.0.9a and 2.0.9b are merged.
 
 ### Version 2.0.10 — Scheduled 2.0 compatibility changes
 
-- Implement the Stage 4.15 changes: dialog-style raw `--quoted` handling on
-  input/password boxes, quoting space-containing item-help in `--help-status`,
-  dialog's Tab traversal from list/form content, and rejecting unsupported
-  wrapper options instead of silently ignoring them.
-- Keep the documented retained differences and all option aliases; update the
-  compatibility corpus and remove obsolete `allowResultDiff` exceptions.
+#### Version 2.0.10a — Result quoting compatibility
+
+- Implement dialog-style raw `--quoted` handling on input/password boxes and
+  quoting of space-containing item-help text in `--help-status`.
+- Update the compatibility corpus expectations and remove the corresponding
+  obsolete `allowResultDiff` exceptions.
+- Tests: raw quoted input/password, quoted item-help help-status for
+  menu/checklist/radiolist/form, plus updated corpus cases.
+
+#### Version 2.0.10b — Dialog Tab traversal compatibility
+
+- Follow dialog's next-default-button traversal for Tab from list/form content
+  instead of always focusing the first visible button, preserving
+  `--visit-items`, `--default-button` and `--defaultno` precedence.
+- Update the compatibility corpus expectations and remove the corresponding
+  obsolete `allowResultDiff` exceptions.
+- Tests: Tab traversal from list/form content with every button combination
+  and default-focus option.
+
+#### Version 2.0.10c — Wrapper unsupported-option rejection
+
+- Reject the previously ignored wrapper options (`--backtitle`, `--fb`,
+  `--aspect`, `--sleep`, `--begin`) with a localized error and non-zero exit
+  instead of silently dropping them; keep all documented option aliases and
+  retained differences.
+- Update wrapper docs, help/man text and compatibility corpus; remove obsolete
+  exceptions.
+- Tests: every rejected wrapper option, alias preservation and wrapper error
+  status/streams.
+- Stage 2.0.10 is complete when 2.0.10a, 2.0.10b and 2.0.10c are merged.
 
 ### Version 2.0.11 — Release 2.0.0 preparation
+
+#### Version 2.0.11a — Version, docs and changelog finalization
 
 - Bump `Version_code`, man-page `.TH` headers and README version references to
   2.0.0; close the `CHANGELOG.md` Unreleased section and mark Version 2 stages
@@ -586,9 +649,17 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Update README/AGENTS/man pages with the Bubble Tea-native architecture,
   terminal behavior (alternate screen, resize, paste, mouse) and intentionally
   unused Bubble Tea capabilities.
+- Tests: changelog/version/man-page/help consistency tests.
+
+#### Version 2.0.11b — Full validation matrix
+
 - Run the full validation matrix: `make check`, race/shuffle, stress tests,
-  compatibility corpus, static build and reproducible build; verify published
-  `linux/amd64` and `linux/arm64` artifacts and `--version` output for `v2.0.0`.
+  compatibility corpus, static build and reproducible build; fix any findings
+  in focused follow-up commits.
+- Verify published `linux/amd64` and `linux/arm64` artifacts and `--version`
+  output for `v2.0.0`; record results in the release checklist.
+- Stage 2.0.11 and Version 2.0 are complete when 2.0.11a and 2.0.11b are
+  merged and validated.
 
 ## Tracking
 

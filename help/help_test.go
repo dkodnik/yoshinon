@@ -13,7 +13,8 @@ func TestHelpEnglish(t *testing.T) {
 	out := testutil.CaptureStdout(t, Help)
 	boxes := []string{
 		"--msgbox", "--yesno", "--infobox", "--inputbox", "--passwordbox",
-		"--menu", "--checklist", "--radiolist", "--gauge",
+		"--menu", "--checklist", "--radiolist", "--gauge", "--form",
+		"--calendar", "--timebox",
 	}
 	for _, box := range boxes {
 		if !strings.Contains(out, box) {

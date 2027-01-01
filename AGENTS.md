@@ -546,6 +546,44 @@ preserve 1.x CJK behavior. Invalid terminals follow the same startup/runtime
 too-small handling and status-1 error mapping as the 2.0.2 boxes, and widget
 packages only keep thin config-to-model runners around `tui.RunProgram`.
 
+Stage 2.0.4 migrated `menu`, `checklist` and `radiolist` to the shared pure
+`internal/listdlg` model. Each model owns explicit configuration and palette
+state (including copied tags/items/status and item-help text), uses a
+`bubbles/v2/viewport` for vertical list offsets, and draws rows, markers, item
+help, buttons and the `--scrollbar` through the shared layout/canvas/frame
+helpers. Row and button mouse hit boxes come from the same layout rectangles,
+with click/double-click/wheel messages routed through `tui.ClickTracker`; the
+scrollbar is rendered inside View content and is not clickable. Row modes
+(`--no-items`, `--no-tags`, `--column-separator`), checklist/radiolist state
+and result semantics, first-letter shortcuts, Home/End/PageUp/PageDown,
+`--visit-items`, `--default-item`, all button combinations, runtime/startup
+resize handling and the 255/1/2/3/0 exit codes are preserved. Widget packages
+are thin config-to-model wrappers around `tui.RunProgram`; shared tests cover
+10k-item lists, long/CJK clipping, item help, mouse input, resize, every
+built-in theme and checklist/radiolist state parity.
+
+Stage 2.0.5 migrated `form`, `calendar` and `timebox` to pure models.
+`internal/pickerdlg` owns the shared calendar/timebox grid/timefield selection,
+focus/button state, date/time validation and explicit injected clock, while
+`internal/formdlg` owns form fields backed by `bubbles/v2/textinput`, read-only
+skipping, per-field focus/cursor, `--visit-items`, item help/help-status and
+the form `--scrollbar`. Both models take explicit `Config` structs and palettes
+(no package-level option globals), render everything through `tea.View`, use
+shared layout rectangles for field/button mouse hits, handle runtime resize and
+startup-too-small handling, and ignore key release events while supporting
+bracketed paste for form fields. The widget packages are thin config-to-model
+wrappers around `tui.RunProgram`.
+
+Stage 2.0.6a migrated `textbox` (`--textbox`/`--scrolltext`) to the pure
+`internal/textboxdlg` model. It takes explicit `Config`/palette state plus
+split file lines, expands tabs only with `--tab-correct`/`--tab-len`, uses a
+`bubbles/v2/viewport` for vertical offsets, and renders lines, buttons and the
+optional scrollbar through the shared canvas/frame layout and `tea.View`. It
+preserves horizontal/CJK clipping, all navigation keys, mouse click/double-click
+and wheel handling, timeout reset, runtime resize/startup-too-small handling,
+and localized unreadable-file/window-too-small errors with existing exit codes.
+The widget package is a thin config-to-model wrapper around `tui.RunProgram`.
+
 ## 5. Verify the installation
 
 Non-blocking checks:
