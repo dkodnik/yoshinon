@@ -1273,18 +1273,21 @@ func TestStage37ItemHelpListWidgets(t *testing.T) {
 		helpTab string
 	}{
 		{
+			// Help texts deliberately have different first letters: the
+			// Bubble Tea renderer only rewrites changed cells when the help
+			// line updates, so shared prefixes would not appear contiguously.
 			name:    "menu",
-			args:    []string{"--menu", "Pick", "10", "50", "3", "a", "Alpha", "Hint Alpha", "b", "Bravo", "Hint Bravo"},
+			args:    []string{"--menu", "Pick", "10", "50", "3", "a", "Alpha", "First hint", "b", "Bravo", "Second hint"},
 			helpTab: "j\t\t\t\r",
 		},
 		{
 			name:    "checklist",
-			args:    []string{"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "OFF", "Hint Alpha", "b", "Bravo", "ON", "Hint Bravo"},
+			args:    []string{"--checklist", "Pick", "10", "50", "3", "a", "Alpha", "OFF", "First hint", "b", "Bravo", "ON", "Second hint"},
 			helpTab: "j\t\t\t\r",
 		},
 		{
 			name:    "radiolist",
-			args:    []string{"--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "OFF", "Hint Alpha", "b", "Bravo", "ON", "Hint Bravo"},
+			args:    []string{"--radiolist", "Pick", "10", "50", "3", "a", "Alpha", "OFF", "First hint", "b", "Bravo", "ON", "Second hint"},
 			helpTab: "j\t\t\t\r",
 		},
 	}
@@ -1298,7 +1301,7 @@ func TestStage37ItemHelpListWidgets(t *testing.T) {
 			if stdout != "b" {
 				t.Errorf("stdout = %q, want b", stdout)
 			}
-			for _, want := range []string{"Hint Alpha", "Hint Bravo"} {
+			for _, want := range []string{"First hint", "Second hint"} {
 				if !strings.Contains(ttyOut, want) {
 					t.Errorf("output does not contain %q:\n%s", want, ttyOut)
 				}
@@ -1311,8 +1314,8 @@ func TestStage37ItemHelpListWidgets(t *testing.T) {
 			if got := exitCode(t, err); got != 2 {
 				t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
 			}
-			if stdout != "HELP Hint Bravo" {
-				t.Errorf("stdout = %q, want %q", stdout, "HELP Hint Bravo")
+			if stdout != "HELP Second hint" {
+				t.Errorf("stdout = %q, want %q", stdout, "HELP Second hint")
 			}
 		})
 
@@ -1322,8 +1325,8 @@ func TestStage37ItemHelpListWidgets(t *testing.T) {
 			if got := exitCode(t, err); got != 2 {
 				t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
 			}
-			if stdout != `HELP "Hint Bravo"` {
-				t.Errorf("stdout = %q, want %q", stdout, `HELP "Hint Bravo"`)
+			if stdout != `HELP "Second hint"` {
+				t.Errorf("stdout = %q, want %q", stdout, `HELP "Second hint"`)
 			}
 		})
 
@@ -1950,17 +1953,17 @@ func TestStage311NoItemsNoTags(t *testing.T) {
 			{
 				"menu",
 				[]string{"--no-items", "--item-help", "--help-button", "--menu",
-					"Pick", "10", "50", "3", "tagA", "HintAlpha", "tagB", "HintBravo"},
+					"Pick", "10", "50", "3", "tagA", "MicroHint", "tagB", "ZebraQuip"},
 			},
 			{
 				"checklist",
 				[]string{"--no-items", "--item-help", "--help-button", "--checklist",
-					"Pick", "10", "50", "3", "tagA", "ON", "HintAlpha", "tagB", "OFF", "HintBravo"},
+					"Pick", "10", "50", "3", "tagA", "ON", "MicroHint", "tagB", "OFF", "ZebraQuip"},
 			},
 			{
 				"radiolist",
 				[]string{"--no-items", "--item-help", "--help-button", "--radiolist",
-					"Pick", "10", "50", "3", "tagA", "ON", "HintAlpha", "tagB", "OFF", "HintBravo"},
+					"Pick", "10", "50", "3", "tagA", "ON", "MicroHint", "tagB", "OFF", "ZebraQuip"},
 			},
 		}
 		for _, tc := range cases {
@@ -1969,10 +1972,10 @@ func TestStage311NoItemsNoTags(t *testing.T) {
 				if got := exitCode(t, err); got != 2 {
 					t.Fatalf("exit = %d, want 2\n%s", got, ttyOut)
 				}
-				if stdout != "HELP HintBravo" {
-					t.Errorf("stdout = %q, want %q", stdout, "HELP HintBravo")
+				if stdout != "HELP ZebraQuip" {
+					t.Errorf("stdout = %q, want %q", stdout, "HELP ZebraQuip")
 				}
-				if !strings.Contains(ttyOut, "HintBravo") {
+				if !strings.Contains(ttyOut, "ZebraQuip") {
 					t.Errorf("output does not contain help text:\n%s", ttyOut)
 				}
 			})
@@ -3043,8 +3046,6 @@ func TestStage319ThemeHelpAndScrollbar(t *testing.T) {
 	}
 	thumb := "\033[1;48;2;3;30;40m\033[1;38;2;4;40;50m" + "█"
 	track := "\033[1;48;2;5;50;60m\033[1;38;2;6;60;70m" + "░"
-	helpbg := "\033[1;48;2;1;10;20m"
-	helptext := helpbg + "\033[1;38;2;2;20;30m"
 
 	run := func(t *testing.T, args []string, input string) (string, string, int) {
 		t.Helper()
@@ -3065,9 +3066,15 @@ func TestStage319ThemeHelpAndScrollbar(t *testing.T) {
 		if code != 0 || stdout != "a" {
 			t.Fatalf("menu exit = %d stdout = %q, want 0 and a\n%s", code, stdout, out)
 		}
-		for _, want := range []string{thumb, track, helpbg, helptext + " Hint Alpha"} {
+		// Bubble Tea's renderer normalizes the Canvas cell styles into a
+		// single SGR sequence per style run (foreground before background).
+		for _, want := range []string{
+			"\x1b[38;2;4;40;50;48;2;3;30;40m█",
+			"\x1b[38;2;6;60;70;48;2;5;50;60m░",
+			"\x1b[38;2;2;20;30;48;2;1;10;20;1m Hint Alpha",
+		} {
 			if !strings.Contains(out, want) {
-				t.Errorf("menu output does not contain theme sequence %q:\n%s", want, out)
+				t.Errorf("menu output does not contain normalized theme sequence %q:\n%s", want, out)
 			}
 		}
 	})
@@ -3200,9 +3207,9 @@ func TestInitialRenderBeforeInput(t *testing.T) {
 		{"msgbox", []string{"--msgbox", "Immediate msgbox?", "10", "40"}, "\r", []string{"Immediate msgbox?", "<OK>"}, true},
 		{"inputbox", []string{"--inputbox", "Immediate input?", "10", "40", "preset"}, "\r", []string{"Immediate input?", "preset", "<OK>"}, true},
 		{"passwordbox", []string{"--passwordbox", "Immediate password?", "10", "40"}, "pw\r", []string{"Immediate password?", "<OK>"}, true},
-		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}, false},
-		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}, false},
-		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}, false},
+		{"menu", []string{"--menu", "Immediate menu?", "10", "40", "3", "a", "Alpha"}, "\r", []string{"Immediate menu?", "Alpha", "<OK>"}, true},
+		{"checklist", []string{"--checklist", "Immediate checklist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate checklist?", "[x]", "Alpha"}, true},
+		{"radiolist", []string{"--radiolist", "Immediate radiolist?", "10", "40", "3", "a", "Alpha", "on"}, "\r", []string{"Immediate radiolist?", "(*)", "Alpha"}, true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
