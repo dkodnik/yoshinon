@@ -23,6 +23,23 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.5 — Forms, calendar and timebox
+
+- Migrated `--form`, `--calendar` and `--timebox` to pure Bubble Tea models
+  with explicit configuration/palette state and shared layout rendering.
+  `internal/formdlg` embeds `bubbles/v2/textinput` fields, preserves read-only
+  skipping, per-field cursor/focus, `--visit-items`, item help/help-status and
+  canvas-rendered form scrollbars. `internal/pickerdlg` shares calendar/timebox
+  navigation, focus/buttons, mouse grid/timefield hit testing and formatting
+  with an injected clock for deterministic defaults.
+- Preserved result and exit-code parity (0/1/2/3/255), default button/defaultno
+  precedence, timeout reset, runtime resize and startup-too-small handling,
+  `NO_COLOR`, mouse/double-click, and all button combinations; key release
+  events are ignored and form fields accept bracketed paste.
+- Added model and PTY coverage for leap years, month/year rollover, date/time
+  formatting, keyboard/mouse grid selection, form focus/cursor/help state,
+  paste, scrollbar geometry, resize recovery, themes and `NO_COLOR`.
+
 ### Version 2.0.4 — List boxes and shared list navigation
 
 - Migrated `--menu`, `--checklist` and `--radiolist` to the shared pure

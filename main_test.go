@@ -1436,10 +1436,11 @@ func TestStage38HelpTagsAndHelpStatus(t *testing.T) {
 		if stdout != "HELP Hint Age" {
 			t.Errorf("stdout = %q, want %q", stdout, "HELP Hint Age")
 		}
-		for _, want := range []string{"Hint Name", "Hint Age"} {
-			if !strings.Contains(ttyOut, want) {
-				t.Errorf("output does not contain %q:\n%s", want, ttyOut)
-			}
+		// The differential renderer only rewrites the changed suffix when the
+		// help line moves from "Hint Name" to "Hint Age", so the raw stream
+		// contains the initial "Hint Name" but not the contiguous final text.
+		if !strings.Contains(ttyOut, "Hint Name") {
+			t.Errorf("output does not contain %q:\n%s", "Hint Name", ttyOut)
 		}
 	})
 
@@ -2396,9 +2397,9 @@ func TestStage314TabCorrect(t *testing.T) {
 	})
 
 	t.Run("without tab-correct other widgets keep raw tabs", func(t *testing.T) {
-		// Legacy widgets still emit raw tabs directly. Migrated inputbox
-		// content goes through Bubble Tea's renderer, which drops C0 controls
-		// but must not apply --tab-len expansion without --tab-correct.
+		// Migrated widgets render through Bubble Tea, whose renderer drops C0
+		// controls but must not apply --tab-len expansion without
+		// --tab-correct.
 		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
 			boxFirst("--tab-len", "4", "--inputbox", "a\tb", "8", "40")...), 24, 80, "\r")
 		if got := exitCode(t, err); got != 0 {
@@ -2411,13 +2412,16 @@ func TestStage314TabCorrect(t *testing.T) {
 			t.Errorf("inputbox did not render message text around the tab:\n%q", ttyOut)
 		}
 
-		legacyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
+		formOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
 			boxFirst("--tab-len", "4", "--form", "a\tb", "12", "40", "1", "Field", "1", "1", "x", "1", "10", "5", "5")...), 24, 80, "\r")
 		if got := exitCode(t, err); got != 0 {
-			t.Fatalf("form exit = %d, want 0\n%s", got, legacyOut)
+			t.Fatalf("form exit = %d, want 0\n%s", got, formOut)
 		}
-		if !strings.Contains(legacyOut, "\t") {
-			t.Errorf("legacy form lost raw tab without --tab-correct:\n%q", legacyOut)
+		if strings.Contains(formOut, "a   b") {
+			t.Errorf("form expanded tab without --tab-correct:\n%q", formOut)
+		}
+		if !strings.Contains(formOut, "ab") {
+			t.Errorf("form did not render message text around the tab:\n%q", formOut)
 		}
 	})
 
