@@ -490,7 +490,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: paste, unicode/CJK, cursor visibility, max input, focus changes,
   mouse field focus, timeout reset on typing and all exit/result codes.
 
-### Version 2.0.4 — List boxes and shared list navigation
+### Version 2.0.4 — List boxes and shared list navigation (complete)
 
 - Migrate `menu`, `checklist` and `radiolist` to a shared pure list model with
   viewport scrolling from `bubbles/v2/viewport` where it preserves existing

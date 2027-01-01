@@ -23,6 +23,22 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.4 — List boxes and shared list navigation
+
+- Migrated `--menu`, `--checklist` and `--radiolist` to the shared pure
+  `internal/listdlg` Bubble Tea model with explicit configuration, palette and
+  status state. Lists use `bubbles/v2/viewport` for vertical scrolling and
+  render through the shared canvas/frame layout; `--scrollbar` is part of View
+  content and row/button hit boxes come from the same layout rectangles.
+- Preserved row modes (`--no-items`, `--no-tags`, `--column-separator`),
+  checklist/radiolist status markers, item help, `--help-tags`/`--help-status`,
+  first-letter shortcuts, Home/End/PageUp/PageDown, `--visit-items`,
+  `--default-item`, all button combinations, click/double-click/wheel mouse
+  handling, `--no-mouse`, timeout reset and all exit/result codes.
+- Added model and PTY coverage for 10k-item lists, long and CJK row clipping,
+  item help, mouse row/button/wheel input, runtime resize recovery, all built-in
+  themes, and checklist/radiolist state and result parity.
+
 ### Version 2.0.3 — Input boxes, cursor, paste and key repeat
 
 - Migrated `--inputbox` and `--passwordbox` to a shared pure model backed by

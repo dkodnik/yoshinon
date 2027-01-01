@@ -546,6 +546,22 @@ preserve 1.x CJK behavior. Invalid terminals follow the same startup/runtime
 too-small handling and status-1 error mapping as the 2.0.2 boxes, and widget
 packages only keep thin config-to-model runners around `tui.RunProgram`.
 
+Stage 2.0.4 migrated `menu`, `checklist` and `radiolist` to the shared pure
+`internal/listdlg` model. Each model owns explicit configuration and palette
+state (including copied tags/items/status and item-help text), uses a
+`bubbles/v2/viewport` for vertical list offsets, and draws rows, markers, item
+help, buttons and the `--scrollbar` through the shared layout/canvas/frame
+helpers. Row and button mouse hit boxes come from the same layout rectangles,
+with click/double-click/wheel messages routed through `tui.ClickTracker`; the
+scrollbar is rendered inside View content and is not clickable. Row modes
+(`--no-items`, `--no-tags`, `--column-separator`), checklist/radiolist state
+and result semantics, first-letter shortcuts, Home/End/PageUp/PageDown,
+`--visit-items`, `--default-item`, all button combinations, runtime/startup
+resize handling and the 255/1/2/3/0 exit codes are preserved. Widget packages
+are thin config-to-model wrappers around `tui.RunProgram`; shared tests cover
+10k-item lists, long/CJK clipping, item help, mouse input, resize, every
+built-in theme and checklist/radiolist state parity.
+
 ## 5. Verify the installation
 
 Non-blocking checks:
