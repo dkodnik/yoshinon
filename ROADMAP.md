@@ -516,7 +516,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 
 ### Version 2.0.6 — File and scroll viewers
 
-#### Version 2.0.6a — Textbox viewer model
+#### Version 2.0.6a — Textbox viewer model (complete)
 
 - Migrate `textbox` (`--textbox`/`--scrolltext`) to a pure model with a
   scrollable viewport rendered through `tea.View`.

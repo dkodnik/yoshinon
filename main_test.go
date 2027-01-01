@@ -2347,17 +2347,20 @@ func TestStage314TabCorrect(t *testing.T) {
 		}
 	})
 
-	t.Run("without tab-correct textbox leaves tabs unchanged", func(t *testing.T) {
+	t.Run("without tab-correct textbox does not expand tabs", func(t *testing.T) {
+		// Bubble Tea's renderer drops C0 controls, so raw tabs do not reach
+		// the PTY; verify the text around the tab is intact and --tab-len was
+		// not applied.
 		ttyOut, _, err := runCommandPTYCaptured(t, helperCommand(t,
 			boxFirst("--tab-len", "4", "--textbox", path, "10", "50")...), 24, 80, "\r")
 		if got := exitCode(t, err); got != 0 {
 			t.Fatalf("exit = %d, want 0\n%s", got, ttyOut)
 		}
-		if !strings.Contains(ttyOut, "\t") {
-			t.Errorf("output lost raw tabs without --tab-correct:\n%q", ttyOut)
-		}
-		if strings.Contains(ttyOut, "a   b") {
+		if strings.Contains(ttyOut, "a   b") || strings.Contains(ttyOut, "ab  cd") {
 			t.Errorf("textbox expanded tabs without --tab-correct:\n%q", ttyOut)
+		}
+		if !strings.Contains(ttyOut, "ab") {
+			t.Errorf("textbox did not render text around the tab:\n%q", ttyOut)
 		}
 	})
 
@@ -3048,8 +3051,10 @@ func TestStage319ThemeHelpAndScrollbar(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "custom"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	thumb := "\033[1;48;2;3;30;40m\033[1;38;2;4;40;50m" + "█"
-	track := "\033[1;48;2;5;50;60m\033[1;38;2;6;60;70m" + "░"
+	// Bubble Tea's renderer normalizes Canvas cell styles into a single
+	// SGR sequence per style run (foreground before background).
+	thumb := "\x1b[38;2;4;40;50;48;2;3;30;40m" + "█"
+	track := "\x1b[38;2;6;60;70;48;2;5;50;60m" + "░"
 
 	run := func(t *testing.T, args []string, input string) (string, string, int) {
 		t.Helper()
