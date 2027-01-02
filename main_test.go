@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"yoshinon/internal/testutil"
 	themes "yoshinon/theme"
 )
@@ -3214,6 +3216,79 @@ func TestGaugeDispatch(t *testing.T) {
 	}
 }
 
+func TestGaugeResizeMidStream(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	master, slave := testutil.OpenPTY(t, 24, 80)
+	cmd := helperCommand(t, "--gauge", "Streaming", "8", "40")
+	cmd.Stdin = reader
+	cmd.Stdout = slave
+	cmd.Stderr = slave
+	if err := cmd.Start(); err != nil {
+		slave.Close()
+		master.Close()
+		reader.Close()
+		t.Fatal(err)
+	}
+	_ = slave.Close()
+	_ = reader.Close()
+	out := &lockedBuffer{}
+	readDone := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(out, master)
+		close(readDone)
+	}()
+	waitFor := func(text string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !out.Contains(text) {
+			if time.Now().After(deadline) {
+				_ = cmd.Process.Kill()
+				t.Fatalf("timed out waiting for %q in gauge output:\n%s", text, out.String())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	defer func() {
+		_ = master.Close()
+		<-readDone
+	}()
+	waitFor("Streaming")
+	if _, err := writer.WriteString("50\n"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("50%")
+	if err := unix.IoctlSetWinsize(int(master.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 40, Col: 100}); err != nil {
+		t.Fatalf("resize PTY: %v", err)
+	}
+	if err := cmd.Process.Signal(syscall.SIGWINCH); err != nil {
+		t.Fatalf("signal SIGWINCH: %v", err)
+	}
+	if _, err := writer.WriteString("75\n100\n"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("75%")
+	waitFor("100%")
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if got := exitCode(t, err); got != 0 {
+			t.Fatalf("exit = %d, want 0\n%s", got, out.String())
+		}
+	case <-time.After(5 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatalf("gauge did not exit after 100%%:\n%s", out.String())
+	}
+	// The resized frame must still contain the later values and the border.
+	if !strings.Contains(out.String(), "75%") || !strings.Contains(out.String(), "100%") {
+		t.Errorf("resized gauge output lost progress:\n%s", out.String())
+	}
+}
+
 func runCommandPTYBeforeInput(t *testing.T, cmd *exec.Cmd, rows, cols uint16, delay time.Duration, input string) (before, after string, err error) {
 	t.Helper()
 	master, slave := testutil.OpenPTY(t, rows, cols)
@@ -3355,6 +3430,60 @@ func TestAutoFitSmallTerminal(t *testing.T) {
 				t.Errorf("passwordbox output does not contain two mask cells:\n%s", out)
 			}
 		})
+	}
+}
+
+func TestGaugeInterruptExits255(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	master, slave := testutil.OpenPTY(t, 24, 80)
+	cmd := helperCommand(t, "--gauge", "Streaming", "8", "40")
+	cmd.Stdin = reader
+	cmd.Stdout = slave
+	cmd.Stderr = slave
+	if err := cmd.Start(); err != nil {
+		slave.Close()
+		master.Close()
+		reader.Close()
+		t.Fatal(err)
+	}
+	_ = slave.Close()
+	_ = reader.Close()
+	out := &lockedBuffer{}
+	readDone := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(out, master)
+		close(readDone)
+	}()
+	defer func() {
+		_ = master.Close()
+		<-readDone
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for !out.Contains("Streaming") {
+		if time.Now().After(deadline) {
+			_ = cmd.Process.Kill()
+			t.Fatalf("timed out waiting for gauge to start:\n%s", out.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		_ = cmd.Process.Kill()
+		t.Fatalf("signal interrupt: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if got := exitCode(t, err); got != 255 {
+			t.Fatalf("exit = %d, want 255\n%s", got, out.String())
+		}
+	case <-time.After(5 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatalf("gauge did not exit after SIGINT:\n%s", out.String())
 	}
 }
 

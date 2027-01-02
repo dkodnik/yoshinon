@@ -23,6 +23,24 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.7a — Gauge streaming model
+
+- Migrated `--gauge` to the pure `internal/gaugedlg` Bubble Tea model with
+  explicit configuration/palette state and a cancellable stdin reader whose
+  one-percent `tea.Cmd` reads are delivered as messages. The rendered frame,
+  title, message and progress bar are drawn through `tea.View` with legacy
+  auto-fit, colors, block counts and `NO_COLOR` reverse video preserved.
+- Preserved pipe validation, blank-line/CRLF-tolerant percent parsing,
+  invalid-number and read-error localization, duplicate-percent suppression,
+  clamping, EOF and 100% completion, runtime resize/startup-too-small handling,
+  `--no-mouse`, and opt-in `--timeout` inactivity expiry (reset by progress
+  lines, exit 255). The reader is canceled on errors, EOF, 100%, timeout,
+  Esc/Ctrl+C and wrapper cleanup without racing the view or blocking exit.
+- Added model, wrapper, subprocess and PTY coverage for delayed/chunked pipes,
+  empty streams, invalid numbers/read errors, blocked-read cancellation,
+  resize mid-stream, regular-file fallback reads, timeout, `NO_COLOR`,
+  `--input-fd` data-pipe behavior, wrapper pacing and race detection.
+
 ### Version 2.0.6b — File selector models
 
 - Migrated `--fselect` and `--dselect` to the shared pure

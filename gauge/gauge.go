@@ -29,21 +29,20 @@
  *
  */
 
+// Package gauge implements the dialog --gauge streaming progress dialog on top
+// of the pure gaugedlg model and the Bubble Tea renderer.
 package gauge
 
 import (
-	"bufio"
-	"fmt"
-	"io"
+	"errors"
 	"os"
-	"strconv"
-	"strings"
-	"syscall"
-	. "yoshinon/error"
-	i18n "yoshinon/i18n"
-	. "yoshinon/ui"
 
-	"golang.org/x/sys/unix"
+	tea "charm.land/bubbletea/v2"
+
+	yoshinonerror "yoshinon/error"
+	i18n "yoshinon/i18n"
+	"yoshinon/internal/gaugedlg"
+	"yoshinon/internal/tui"
 )
 
 type Gauge_config struct {
@@ -55,145 +54,88 @@ type Gauge_config struct {
 	Cursorcolor string
 	Boxcolor    string
 	Border      string
+	Timeout     int
+	NoMouse     bool
+	Input       *os.File
 }
 
-var (
-	width       int
-	height      int
-	message     string
-	title       string
-	border      string
-	bgcolor     = "\033[1;48;2;100;149;237m"
-	cursorcolor = "\033[1;48;2;0;135;115m\033[1;38;2;0;0;0m"
-	boxcolor    = "\033[1;48;2;254;228;208m\033[1;38;2;0;0;0m"
-)
-
-func draw_gauge(per int) {
-	if per < 0 {
-		per = 0
-	}
-	if per > 100 {
-		per = 100
-	}
-	gauge := ""
-	i := per * (width - 3) / 100
-	for j := 0; j < i; j++ {
-		gauge += "█"
-	}
-	for j := i; j < (width - 4); j++ {
-		gauge += "░"
-	}
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
+func validateStdin(input *os.File) {
+	stat, err := input.Stat()
 	if err != nil {
-		panic(err)
-	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	row := wsrow/2 + height/2
-	col := ((wscol / 2) - (width / 2)) + 2
-	control := "\033[" + fmt.Sprint(row) + "H" + "\033[" + fmt.Sprint(col) + "G"
-	fmt.Fprint(os.Stderr, control+cursorcolor+gauge+boxcolor+strconv.Itoa(per)+"%")
-}
-
-// read_percent reads one percentage value from reader.  Blank lines are
-// skipped; io.EOF is returned when the input stream is exhausted.
-func read_percent(reader *bufio.Reader) (int, error) {
-	for {
-		var b strings.Builder
-		for {
-			r, _, err := reader.ReadRune()
-			if err != nil {
-				if err == io.EOF {
-					if b.Len() == 0 {
-						return 0, io.EOF
-					}
-					break
-				}
-				return 0, err
-			}
-			if r == '\n' {
-				break
-			}
-			if r == '\r' {
-				continue
-			}
-			b.WriteRune(r)
-		}
-		text := strings.TrimSpace(b.String())
-		if text == "" {
-			continue
-		}
-		per, err := strconv.Atoi(text)
-		if err != nil {
-			return 0, err
-		}
-		return per, nil
-	}
-}
-func show_gauge() {
-	stat, err := os.Stdin.Stat()
-	if err != nil {
-		Error(i18n.T(i18n.MsgNoStdin))
+		yoshinonerror.Error(i18n.T(i18n.MsgNoStdin))
 	}
 	if stat.Mode()&os.ModeNamedPipe == 0 && stat.Size() == 0 {
-		Error(i18n.T(i18n.MsgNoPipe))
+		yoshinonerror.Error(i18n.T(i18n.MsgNoPipe))
 	}
-	// See ui.go
-	Draw_borders(bgcolor, boxcolor, border, height, width)
-	Show_message(message, title, boxcolor, width, height)
-	// A single reader must be reused, otherwise buffered data is lost when
-	// the input is written in one go.
-	reader := bufio.NewReader(os.Stdin)
-	last := -1
-	for {
-		per, err := read_percent(reader)
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			fmt.Fprint(os.Stderr, "\033[?25h\033c")
-			Error(i18n.T(i18n.MsgNotNumber))
-		}
-		if per != last {
-			draw_gauge(per)
-			last = per
-		}
-		if per >= 100 {
-			break
-		}
-	}
-	fmt.Fprint(os.Stderr, "\033[?25h\033c")
 }
-func Gauge(m Gauge_config) {
-	height = m.Height
-	width = m.Width
-	message = m.Message
-	if m.Bgcolor != "" {
-		bgcolor = m.Bgcolor
+
+func sameFile(a, b *os.File) bool {
+	if a == nil || b == nil {
+		return false
 	}
-	if m.Boxcolor != "" {
-		boxcolor = m.Boxcolor
+	ai, aerr := a.Stat()
+	bi, berr := b.Stat()
+	if aerr != nil || berr != nil {
+		return false
 	}
-	if m.Cursorcolor != "" {
-		cursorcolor = m.Cursorcolor
+	return os.SameFile(ai, bi)
+}
+
+func modelConfig(m Gauge_config, input *os.File) gaugedlg.Config {
+	return gaugedlg.Config{
+		Width:       m.Width,
+		Height:      m.Height,
+		Message:     m.Message,
+		Title:       m.Title,
+		Bgcolor:     m.Bgcolor,
+		Cursorcolor: m.Cursorcolor,
+		Boxcolor:    m.Boxcolor,
+		Border:      m.Border,
+		Timeout:     m.Timeout,
+		NoMouse:     m.NoMouse,
+		Reader:      input,
 	}
-	if m.Border == "" {
-		m.Border = "rounded"
+}
+
+// RunGauge shows the streaming progress bar and returns its dialog exit status
+// (0 at EOF/100%, 255 for Esc/Ctrl+C/timeout). Stdin validation, small-window
+// and invalid-number errors print localized messages and exit with status 1.
+func RunGauge(m Gauge_config) int {
+	input := os.Stdin
+	validateStdin(input)
+	model := gaugedlg.NewModel(modelConfig(m, input))
+	programCfg := tui.ProgramConfig{DisableInput: true}
+	if m.Input != nil && !sameFile(m.Input, input) {
+		programCfg.Input = m.Input
+		programCfg.DisableInput = false
 	}
-	border = m.Border
-	title = m.Title
-	// Check window size.
-	ws, err := unix.IoctlGetWinsize(syscall.Stderr, unix.TIOCGWINSZ)
+	result, err := tui.RunProgram(model, programCfg)
+	res, ok := result.(gaugedlg.Model)
+	if ok {
+		_ = res.Close()
+	} else {
+		_ = model.Close()
+	}
+	if errors.Is(err, tea.ErrInterrupted) {
+		// With stdin reserved for progress data Bubble Tea runs without an
+		// input reader, so Ctrl+C arrives as SIGINT rather than a key press.
+		// Treat it like the Esc/Ctrl+C key cancellation path.
+		return 255
+	}
+	if !ok || res.StartupTooSmall() {
+		yoshinonerror.Error(i18n.T(i18n.MsgWindowSmall))
+	}
 	if err != nil {
-		panic(err)
+		yoshinonerror.Error(err.Error())
 	}
-	wsrow := int(ws.Row)
-	wscol := int(ws.Col)
-	var ok bool
-	height, width, ok = FitSize(wsrow, wscol, height, width)
-	if !ok {
-		Error(i18n.T(i18n.MsgWindowSmall))
-		os.Exit(1)
+	if res.InvalidInput() {
+		yoshinonerror.Error(i18n.T(i18n.MsgNotNumber))
 	}
-	show_gauge()
+	return res.ExitCode()
+}
+
+func Gauge(m Gauge_config) {
+	if code := RunGauge(m); code != 0 {
+		os.Exit(code)
+	}
 }

@@ -89,7 +89,9 @@ is written to standard output.
 .TP
 \fB\-\-gauge\fR \fItext height width\fR
 Read percentage values from standard input and display a progress bar until
-the input ends or reaches 100.
+the input ends or reaches 100.  The input must be a pipe or non-empty file;
+invalid values exit 1 with a localized error.  Progress values reset the
+\fB\-\-timeout\fR inactivity timer, and Esc, Ctrl+C or timeout exits 255.
 .TP
 \fB\-\-textbox\fR \fIfile height width\fR
 Display \fIfile\fR in a scrollable box with an OK button.  Arrow keys, vi keys,

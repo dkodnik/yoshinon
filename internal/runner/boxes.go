@@ -85,20 +85,22 @@ func boxInput(common dialogopt.Options) (*os.File, func()) {
 func runGauge(inv Invocation) Outcome {
 	common := inv.Options
 	rest := inv.Args
-	_, closeInput := boxInput(common)
+	input, closeInput := boxInput(common)
 	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := gauge.Gauge_config{
+		Input:   input,
+		NoMouse: common.NoMouse,
 		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		Timeout: common.Timeout,
 	}
 	m.Message = rest[0]
 	m.Height = ToInt(rest[1])
 	m.Width = ToInt(rest[2])
 	m.Message = correctTabs(common.TabCorrect, i18n.TextCtx(m.Message, "message"))
 	m.Title = correctTabs(common.TabCorrect, i18n.TextCtx(common.Title, "title"))
-	gauge.Gauge(m)
-	return Outcome{}
+	return Outcome{ExitCode: gauge.RunGauge(m)}
 }
 
 func runPasswordbox(inv Invocation) Outcome {
