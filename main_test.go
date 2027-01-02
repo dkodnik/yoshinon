@@ -2785,6 +2785,19 @@ func TestStage316Mouse(t *testing.T) {
 		if code != 0 || stdout != filepath.Join(dir, "bb.txt") {
 			t.Errorf("fselect list click = code %d stdout %q, want 0 and %q\n%s", code, stdout, filepath.Join(dir, "bb.txt"), out)
 		}
+		// Tab to the list, wheel down from aa.txt to bb.txt, then Enter accepts.
+		out, stdout, code = run(t, "\t"+wheel(65)+"\r", "--fselect", dir+"/", "10", "50")
+		if code != 0 || stdout != filepath.Join(dir, "bb.txt") {
+			t.Errorf("fselect wheel = code %d stdout %q, want 0 and %q\n%s", code, stdout, filepath.Join(dir, "bb.txt"), out)
+		}
+		// --no-mouse ignores row clicks and wheel input.
+		out, stdout, code = run(t, click(20, 13)+wheel(65)+"\r", "--no-mouse", "--fselect", dir+"/", "10", "50")
+		if code != 0 || stdout != dir+"/" {
+			t.Errorf("fselect no-mouse = code %d stdout %q, want 0 and %q\n%s", code, stdout, dir+"/", out)
+		}
+		if strings.Contains(out, "\033[?1002") || strings.Contains(out, "\033[?1006") {
+			t.Errorf("fselect --no-mouse output contains tracking sequence:\n%s", out)
+		}
 
 		// 12x50 calendar for December 2026: day 10 is at row 13, column 43.
 		out, stdout, code = run(t, click(43, 13)+"\r", "--calendar", "D", "12", "50", "24", "12", "2026")
@@ -2900,6 +2913,33 @@ func TestStage317Scrollbar(t *testing.T) {
 			t.Fatalf("form without flag exit = %d, want 0\n%s", code, out)
 		}
 		assertBar(t, "form without flag", out, false)
+	})
+
+	t.Run("fselect and dselect", func(t *testing.T) {
+		dir := t.TempDir()
+		for i := 0; i < 6; i++ {
+			if err := os.Mkdir(filepath.Join(dir, fmt.Sprintf("D%02d", i)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("F%02d.txt", i)), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, box := range []string{"--fselect", "--dselect"} {
+			t.Run(strings.TrimPrefix(box, "--"), func(t *testing.T) {
+				out, _, code := run(t, []string{"--scrollbar", box, dir + "/", "10", "50"}, "\r")
+				if code != 0 {
+					t.Fatalf("%s scrollbar exit = %d, want 0\n%s", box, code, out)
+				}
+				assertBar(t, box, out, true)
+				plain := []string{box, dir + "/", "10", "50"}
+				out, _, code = run(t, plain, "\r")
+				if code != 0 {
+					t.Fatalf("%s without flag exit = %d, want 0\n%s", box, code, out)
+				}
+				assertBar(t, box+" without flag", out, false)
+			})
+		}
 	})
 }
 
@@ -3100,6 +3140,24 @@ func TestStage319ThemeHelpAndScrollbar(t *testing.T) {
 		for _, want := range []string{thumb, track} {
 			if !strings.Contains(out, want) {
 				t.Errorf("textbox output does not contain theme sequence %q:\n%s", want, out)
+			}
+		}
+	})
+
+	t.Run("fselect scrollbar", func(t *testing.T) {
+		dir := t.TempDir()
+		for i := 0; i < 8; i++ {
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("F%02d.txt", i)), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, stdout, code := run(t, []string{"--scrollbar", "--fselect", dir + "/", "10", "50"}, "\r")
+		if code != 0 || stdout != dir+"/" {
+			t.Fatalf("fselect exit = %d stdout = %q, want 0 and %q\n%s", code, stdout, dir+"/", out)
+		}
+		for _, want := range []string{thumb, track} {
+			if !strings.Contains(out, want) {
+				t.Errorf("fselect output does not contain theme sequence %q:\n%s", want, out)
 			}
 		}
 	})

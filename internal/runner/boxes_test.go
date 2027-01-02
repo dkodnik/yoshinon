@@ -237,6 +237,17 @@ func TestRunFormTextboxAndFileSelectors(t *testing.T) {
 	}, "\r"); got.ExitCode != 0 || !strings.HasPrefix(got.Result, dir) {
 		t.Errorf("dselect result = %+v", got)
 	}
+	scrollOpts := dialogopt.Options{
+		Scrollbar:           true,
+		Scrollbarthumbcolor: "\033[1;48;2;1;2;3m",
+		Scrollbartrackcolor: "\033[1;48;2;4;5;6m",
+	}
+	if got := runBoxPTY(t, Invocation{Box: BoxFselect, Options: scrollOpts, Args: []string{dir + "/", "12", "50"}}, "\r"); got.ExitCode != 0 || !strings.HasPrefix(got.Result, dir) {
+		t.Errorf("fselect scrollbar result = %+v", got)
+	}
+	if got := runBoxPTY(t, Invocation{Box: BoxDselect, Options: scrollOpts, Args: []string{dir + "/", "12", "50"}}, "\r"); got.ExitCode != 0 || !strings.HasPrefix(got.Result, dir) {
+		t.Errorf("dselect scrollbar result = %+v", got)
+	}
 }
 
 func TestRunMsgboxYesnoInfoboxCalendarTimeboxPause(t *testing.T) {

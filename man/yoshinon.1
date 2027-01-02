@@ -107,8 +107,10 @@ one per line with a trailing separator, or separated by
 \fI\-\-output\-separator\fR.
 .TP
 \fB\-\-fselect\fR \fIfilepath height width\fR
-Show an editable path entry and a file/directory browser.  Enter on OK returns
-the selected path.
+Show an editable path entry and a deterministic file/directory browser
+(directories sorted before files).  Space copies the highlighted entry into
+the path, Enter in the list accepts it immediately, and Enter on OK returns the
+selected path.
 .TP
 \fB\-\-dselect\fR \fIdirectory height width\fR
 Like \fB\-\-fselect\fR but lists directories only.
@@ -287,7 +289,7 @@ Disable terminal mouse tracking and ignore mouse events.
 .TP
 \fB\-\-scrollbar\fR
 Draw a non-interactive right-margin scrollbar when textbox, menu, checklist,
-radiolist or form content overflows.
+radiolist, form, fselect or dselect content overflows.
 .TP
 \fB\-\-output-fd\fR \fIn\fR
 Write the result to file descriptor \fIn\fR instead of standard output.

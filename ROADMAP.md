@@ -514,7 +514,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: leap years, month/year rollover, formatting, keyboard/mouse grid
   selection, form focus/cursor/help status, `NO_COLOR`, timeout and resize.
 
-### Version 2.0.6 — File and scroll viewers
+### Version 2.0.6 — File and scroll viewers (complete)
 
 #### Version 2.0.6a — Textbox viewer model (complete)
 
@@ -526,7 +526,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 - Tests: large files, CJK/horizontal clipping, tabs, unreadable files, mouse
   wheel/click, resize, timeout and scrollbar.
 
-#### Version 2.0.6b — File selector models
+#### Version 2.0.6b — File selector models (complete)
 
 - Migrate `fselect` and `dselect` to a shared pure model with scrollable
   listings and deterministic directory entries.
