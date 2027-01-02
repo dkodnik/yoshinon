@@ -313,8 +313,8 @@ if [ "$box_count" -eq 1 ] && [ "$first_box" = "--infobox" ]; then
     exit 0
 fi
 
-# --gauge: feed lines slowly (yoshinon uses a fresh buffered reader per line)
-# and make sure the stream ends with 100 so it exits successfully.
+# --gauge: feed lines slowly so each progress update is rendered, and make
+# sure the stream ends with 100 so it exits successfully.
 if [ "$box_count" -eq 1 ] && [ "$first_box" = "--gauge" ]; then
     if [ -n "$tty_fd" ]; then
         exec "$YOSHINON" "${out[@]}" 2>&"$tty_fd" \

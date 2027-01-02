@@ -538,7 +538,7 @@ changes update `--help`, README, man pages and `AGENTS.md` as usual.
 
 ### Version 2.0.7 — Streaming gauge and progressbox
 
-#### Version 2.0.7a — Gauge streaming model
+#### Version 2.0.7a — Gauge streaming model (complete)
 
 - Migrate `gauge` so stdin is consumed by a cancellable `tea.Cmd`/reader and
   delivered as messages; preserve pipe validation, percent parsing,

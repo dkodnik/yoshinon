@@ -18,6 +18,12 @@ func TestGaugeExitHelper(t *testing.T) {
 	cfg := Gauge_config{Height: 8, Width: 40, Message: "Loading", Title: "Gauge"}
 	switch mode {
 	case "small":
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			os.Exit(98)
+		}
+		os.Stdin = reader
+		t.Cleanup(func() { writer.Close(); reader.Close() })
 		testutil.CaptureStderr(t, 8, 20, func() { Gauge(cfg) })
 	case "stat-error":
 		if err := os.Stdin.Close(); err != nil {

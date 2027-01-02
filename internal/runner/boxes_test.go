@@ -358,6 +358,28 @@ func TestRunGaugeAndProgressbox(t *testing.T) {
 			}
 		})
 	})
+	t.Run("gauge timeout exits 255", func(t *testing.T) {
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stdin
+		os.Stdin = reader
+		defer func() {
+			os.Stdin = old
+			_ = writer.Close()
+			_ = reader.Close()
+		}()
+		testutil.CaptureStderr(t, 24, 80, func() {
+			if got := Execute(Invocation{
+				Box:     BoxGauge,
+				Options: dialogopt.Options{Timeout: 1},
+				Args:    []string{"Waiting", "10", "40"},
+			}); got.ExitCode != 255 {
+				t.Errorf("gauge timeout result = %+v, want exit 255", got)
+			}
+		})
+	})
 	testutil.CaptureStderr(t, 24, 80, func() {
 		withStdin(t, "one\ntwo\n", func() {
 			if got := Execute(Invocation{

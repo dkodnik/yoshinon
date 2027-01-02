@@ -440,7 +440,8 @@ forwarded by the wrapper:
   work with `--default-item` and `--no-items`/`--no-tags`, and follow focus so
   with `--visit-items` button focus applies letter shortcuts to button labels
   (first uppercase label letter) instead of the list
-- `--default-item TAG`, `--max-input N`, `--timeout SECONDS`
+- `--default-item TAG`, `--max-input N`, `--timeout SECONDS` (the inactivity
+  timer resets on progress values for `--gauge`)
 - `--input-fd N` reads keyboard input from file descriptor `N` instead of
   stdin, keeping stdin available for `--gauge`/`--progressbox` data pipes;
   raw mode and Bubble Tea input use that descriptor, and invalid/unreadable
@@ -598,6 +599,21 @@ default-button/defaultno/no-cancel/extra behavior, mouse click/double-click/
 wheel, `--no-mouse`, timeout reset, runtime resize/startup-too-small handling
 and the existing 0/1/3/255 exit codes. The widget package is a thin
 config-to-model wrapper around `tui.RunProgram`.
+
+Stage 2.0.7a migrated `gauge` to the pure `internal/gaugedlg` model. It takes
+explicit `Config`/palette/geometry state and an `io.Reader`, wraps that stream
+in a cancel-safe reader (using `cancelreader` for pipes with a fallback for
+regular files) and delivers one-percent line reads through `tea.Cmd`
+messages. Blank lines and CR are ignored, invalid values or read errors stop
+with the localized not-a-number error and exit 1, duplicate consecutive
+values are not redrawn, values clamp to 0..100, and EOF, 100% or timeout/Esc
+cancel the reader without racing `tea.View`. The model preserves the legacy
+bar geometry/block counts/cursor-and-box styles, auto-fit, `NO_COLOR` reverse
+video, startup-too-small handling, runtime resize mid-stream, `--no-mouse`
+and the optional inactivity `--timeout` (exit 255; progress resets it);
+`--input-fd` still supplies keyboard input while stdin remains the data pipe.
+The widget package is a thin config-to-model wrapper around `tui.RunProgram`
+that validates stdin and maps localized errors.
 
 ## 5. Verify the installation
 
