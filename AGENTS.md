@@ -448,10 +448,10 @@ forwarded by the wrapper:
 - mouse support is on by default: migrated 2.0 widgets select tracking via
   `tea.View.MouseMode` (`--no-mouse` selects `MouseModeNone`), while legacy
   widgets still use `ui.EnableMouse`/`ui.DisableMouse` in `ui/mouse.go`; left clicks
-  focus buttons, list rows and input fields, button double-clicks activate,
-  and the wheel scrolls list widgets and `textbox`; `--no-mouse` emits no
-  tracking sequences and ignores mouse messages while leaving other output
-  unchanged
+  focus buttons, list rows, input fields and file-selector paths/rows, button
+  double-clicks activate, and the wheel scrolls list widgets, `textbox` and
+  the file selectors; `--no-mouse` emits no tracking sequences and ignores
+  mouse messages while leaving other output unchanged
 - result formatting: `--separate-output`, `--output-separator`/`--separator`,
   `--separate-widget`, `--quoted`, `--single-quoted`, `--output-fd N`,
   `--stdout`
@@ -459,9 +459,9 @@ forwarded by the wrapper:
 - date/time display: `--date-format` and `--time-format` (`strftime`
   directives)
 - `--scrolltext` accepted as a whiptail-compatible flag; `--scrollbar` draws a
-  non-interactive right-margin scrollbar (via `ui.DrawScrollbar` in
-  `ui/scrollbar.go`) on overflowing `--textbox`, `--menu`, `--checklist`,
-  `--radiolist` and `--form`; thumb/track colors come from the theme
+  non-interactive right-margin scrollbar through the shared canvas/frame
+  helpers on overflowing `--textbox`, `--menu`, `--checklist`, `--radiolist`,
+  `--form`, `--fselect` and `--dselect`; thumb/track colors come from the theme
   `scrollbarthumb*`/`scrollbartrack*` keys, no indicator is drawn without the
   flag and auto-fit/minimum-size behavior is unchanged
 - `--item-help` line colors come from the theme `helpbg`/`helpfg` keys
@@ -478,8 +478,10 @@ Stage 2 boxes are available natively and through the wrapper:
   repeating 8-token items; only `FLEN > 0` fields are editable and printed
   (one per line with trailing separator, or `--output-separator`).
 - `--fselect FILEPATH HEIGHT WIDTH` / `--dselect DIRECTORY HEIGHT WIDTH` select
-  a file or directory path (`--dselect` lists directories only); Tab cycles
-  focus, Space chooses a list entry, OK returns the path.
+  a file or directory path (`--dselect` lists directories only); entries sort
+  directories before files, Tab cycles focus, Space copies a list entry into
+  the path, Enter in the list accepts it immediately and OK returns the path;
+  `--scrollbar` adds a visual scroll indicator when the listing overflows.
 - `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and
   `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current
   date/time; defaults are `dd/mm/yyyy` and `hh:mm:ss`.
@@ -583,6 +585,19 @@ preserves horizontal/CJK clipping, all navigation keys, mouse click/double-click
 and wheel handling, timeout reset, runtime resize/startup-too-small handling,
 and localized unreadable-file/window-too-small errors with existing exit codes.
 The widget package is a thin config-to-model wrapper around `tui.RunProgram`.
+
+Stage 2.0.6b migrated `fselect` and `dselect` to the shared pure
+`internal/fselectdlg` model. It takes explicit `Config`/palette state,
+deterministic directory entries (directories first, alphabetical groups,
+symlinked directories followed, `--dselect` filtering to directories, silent
+empty listings for unreadable paths), editable path/list focus state, and
+renders the path field, clipped list rows (including long/CJK names), buttons
+and optional scrollbar through the shared canvas/frame layout and `tea.View`.
+It preserves path editing, Space/Enter selection and immediate list accept,
+default-button/defaultno/no-cancel/extra behavior, mouse click/double-click/
+wheel, `--no-mouse`, timeout reset, runtime resize/startup-too-small handling
+and the existing 0/1/3/255 exit codes. The widget package is a thin
+config-to-model wrapper around `tui.RunProgram`.
 
 ## 5. Verify the installation
 

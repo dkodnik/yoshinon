@@ -463,10 +463,12 @@ func runFileSelect(inv Invocation, dselect bool) Outcome {
 	defer closeInput()
 	NeedArgs(rest, 0, 3)
 	m := fselect.Fselect_config{
-		Input:   input,
-		NoMouse: common.NoMouse,
-		Bgcolor: common.Bgcolor, Boxcolor: common.Boxcolor,
+		Input:     input,
+		NoMouse:   common.NoMouse,
+		Scrollbar: common.Scrollbar,
+		Bgcolor:   common.Bgcolor, Boxcolor: common.Boxcolor,
 		Cursorcolor: common.Cursorcolor, Border: common.Border,
+		Scrollbarthumbcolor: common.Scrollbarthumbcolor, Scrollbartrackcolor: common.Scrollbartrackcolor,
 		OKLabel: common.OKLabel, CancelLabel: common.CancelLabel,
 		ExtraButton: common.ExtraButton, ExtraLabel: common.ExtraLabel,
 		NoCancel: common.NoCancel, DefaultNo: common.DefaultNo,

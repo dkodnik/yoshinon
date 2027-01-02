@@ -23,6 +23,24 @@ form and trigger `.github/workflows/release.yml`.
 
 ## [Unreleased]
 
+### Version 2.0.6b — File selector models
+
+- Migrated `--fselect` and `--dselect` to the shared pure
+  `internal/fselectdlg` Bubble Tea model with explicit configuration/palette
+  state, deterministic directory entries (directories before files, sorted
+  groups, symlinked directories followed, `--dselect` directory filtering),
+  editable path/list focus and canvas-rendered path, rows, buttons and
+  `--scrollbar` output through `tea.View`.
+- Preserved directory filtering, path editing and file-path results, Space/
+  Enter list selection, immediate list accept on Enter, default-button/
+  defaultno/no-cancel/extra combinations, click/double-click/wheel mouse
+  handling, `--no-mouse`, timeout reset, runtime resize/startup-too-small
+  handling, silent empty listings for unreadable paths and existing 0/1/3/255
+  exit codes.
+- Added model and PTY coverage for deterministic ordering and symlinks, long
+  and CJK filenames, path editing/results, mouse click/wheel, resize, timeout,
+  scrollbar geometry/themes and `NO_COLOR`.
+
 ### Version 2.0.6a — Textbox viewer model
 
 - Migrated `--textbox` and its `--scrolltext` alias to the pure

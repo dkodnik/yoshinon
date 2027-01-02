@@ -9,17 +9,17 @@ The command-line usage is very similar to dialog/whiptail.
 Yoshinon uses stderr/stdout for output, stderr for the dialog box and stdout for returnd values. So just use `$(yoshinon command)` for reading the output.
 
 `--infobox` draws the message and returns immediately (it does not wait for a key press).
-Since 2.0.2, `--msgbox`, `--infobox`, `--yesno` and `--pause` render through Bubble Tea: interactive dialogs use the alternate screen and restore the terminal on exit, while `--infobox` redraws its box on the main screen so it stays visible after returning. Since 2.0.3, `--inputbox` and `--passwordbox` use the same renderer with a real terminal cursor, bracketed paste support and keyboard-enhancement repeat handling. Since 2.0.4, `--menu`, `--checklist` and `--radiolist` use the same renderer with viewport-backed scrolling, canvas-rendered scrollbars and shared layout hit boxes for rows and buttons. Since 2.0.5, `--form`, `--calendar` and `--timebox` use the same renderer with embedded `textinput` form fields and pure calendar/timebox models (deterministic clock injection, shared grid/timefield hit boxes and canvas-rendered scrollbars). Since 2.0.6, `--textbox`/`--scrolltext` use the same renderer with a viewport-backed file viewer, horizontal/vertical scrolling, tab expansion, CJK-aware clipping and canvas-rendered scrollbars.
+Since 2.0.2, `--msgbox`, `--infobox`, `--yesno` and `--pause` render through Bubble Tea: interactive dialogs use the alternate screen and restore the terminal on exit, while `--infobox` redraws its box on the main screen so it stays visible after returning. Since 2.0.3, `--inputbox` and `--passwordbox` use the same renderer with a real terminal cursor, bracketed paste support and keyboard-enhancement repeat handling. Since 2.0.4, `--menu`, `--checklist` and `--radiolist` use the same renderer with viewport-backed scrolling, canvas-rendered scrollbars and shared layout hit boxes for rows and buttons. Since 2.0.5, `--form`, `--calendar` and `--timebox` use the same renderer with embedded `textinput` form fields and pure calendar/timebox models (deterministic clock injection, shared grid/timefield hit boxes and canvas-rendered scrollbars). Since 2.0.6, `--textbox`/`--scrolltext` use the same renderer with a viewport-backed file viewer, horizontal/vertical scrolling, tab expansion, CJK-aware clipping and canvas-rendered scrollbars, and `--fselect`/`--dselect` use the same renderer with a shared pure file-selector model, deterministic directory listings, an editable path field and scrollable mouse-aware lists.
 If the requested box is larger than the terminal, it is automatically shrunk to fit (including list height and width). Terminals smaller than 9 rows or 20 columns print a localized "window is too small!" error.
 Exit codes follow the dialog/whiptail convention: `0` for OK/Yes, `1` for Cancel/No, `2` for Help (`--help-button`), `3` for Extra (`--extra-button`) and `255` when Esc, Ctrl+C or a `--timeout` expires.
 Results for a single plain box (menu, radiolist, inputbox, passwordbox) are written raw unless `--quoted` is given; checklist results follow dialog quoting rules (only tags that need quoting are quoted, separated by spaces, with no trailing separator) unless `--separate-output` or `--output-separator` changes the layout.
-`--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` draws a right-margin scroll indicator when `--textbox`, `--menu`, `--checklist`, `--radiolist` or `--form` content overflows. The scrollbar is purely visual and does not react to mouse clicks; without the flag nothing is drawn.
+`--scrolltext` is accepted as a whiptail-compatible flag and also as a native alias for `--textbox`; `--scrollbar` draws a right-margin scroll indicator when `--textbox`, `--menu`, `--checklist`, `--radiolist`, `--form`, `--fselect` or `--dselect` content overflows. The scrollbar is purely visual and does not react to mouse clicks; without the flag nothing is drawn.
 Long `--menu`, `--checklist` and `--radiolist` lists support Home/End, PageUp/PageDown and first-letter shortcuts that cycle through matching rows while keeping the cursor visible.
 The Stage 2 boxes follow the same result and exit-code conventions:
 
 - `--textbox FILE HEIGHT WIDTH` shows a file with arrow/vi/PageUp/PageDown/Home/End scrolling and an `<OK>` button. Enter/OK exits `0`, Esc/Ctrl+C exits `255`, and unreadable files exit `1` with a localized error.
 - `--form TEXT HEIGHT WIDTH FORMHEIGHT LABEL Y X ITEM Y X FLEN ILEN ...` takes repeating 8-token field descriptions (9 tokens with `--item-help`, the last being the field help). Fields with `FLEN > 0` are editable (initialized from `ITEM`); fields with `FLEN <= 0` are read-only and omitted from the result. Enter accepts from any field or button. Editable values are emitted one per line with a trailing separator (or separated by `--output-separator`), quoted when `--quoted` is active.
-- `--fselect FILEPATH HEIGHT WIDTH` and `--dselect DIRECTORY HEIGHT WIDTH` combine an editable path entry with a directory/file list (directories only for `--dselect`). Tab cycles between the path, list, OK and Cancel; Space chooses the highlighted list entry; Enter on OK returns the path.
+- `--fselect FILEPATH HEIGHT WIDTH` and `--dselect DIRECTORY HEIGHT WIDTH` combine an editable path entry with a deterministic directory/file list (directories sorted first, then files; `--dselect` lists directories only). Tab cycles between the path, list, OK and Cancel; Space copies the highlighted entry into the path; Enter in the list accepts the highlighted entry immediately, while Enter on OK returns the path; `--scrollbar` shows an indicator when the listing overflows.
 - `--calendar TEXT HEIGHT WIDTH [DAY MONTH YEAR]` and `--timebox TEXT HEIGHT WIDTH [HOUR MINUTE SECOND]` default to the current date/time. `--date-format` and `--time-format` accept `strftime` formats; the defaults are `dd/mm/yyyy` and `hh:mm:ss`.
 - `--pause TEXT HEIGHT WIDTH SECONDS` shows a countdown bar and ignores `--timeout`. Finishing the countdown or pressing OK/Enter exits `0`, Cancel exits `1` and Esc/Ctrl+C exits `255`.
 - `--progressbox [TEXT] HEIGHT WIDTH` (also `--progressbox TEXT HEIGHT WIDTH`) reads lines from stdin inside a scrolling box and exits `0` at EOF without an OK button.
@@ -192,10 +192,10 @@ type for legacy scripts.
   `--calendar` and `--timebox`. `--scrolltext` is accepted for whiptail
   compatibility (and as a `--textbox` alias).
 - `--scrollbar` draws a vertical scroll indicator on the right margin of
-  `--textbox`, `--menu`, `--checklist`, `--radiolist` and `--form` only when
-  the content overflows the visible area. The track/thumb are display-only
-  and ignore the mouse; without the flag no scrollbar is drawn, and auto-fit
-  and minimum-size errors are unchanged.
+  `--textbox`, `--menu`, `--checklist`, `--radiolist`, `--form`, `--fselect`
+  and `--dselect` only when the content overflows the visible area. The
+  track/thumb are display-only and ignore the mouse; without the flag no
+  scrollbar is drawn, and auto-fit and minimum-size errors are unchanged.
 - `--separate-output` emits one checklist tag per line (raw unless `--quoted`),
   and `--output-separator` (or `--separator`) overrides the separator. Joined
   checklist output uses dialog's quoting rules. `--quoted`/`--single-quoted`
@@ -207,11 +207,12 @@ type for legacy scripts.
   error; without the flag stdin is used as before.
 - Mouse reporting is enabled by default with SGR tracking sequences written to
   stderr and cleared before the cursor is restored on exit. Clicking focuses a
-  button, list row or input field; double-clicking a button activates it; the
-  wheel scrolls `--menu`, `--checklist`, `--radiolist`, `--fselect` and
-  `--textbox`. `--no-mouse` emits no tracking sequences and ignores mouse
-  events, leaving results and other terminal output unchanged. A `--scrollbar`
-  indicator is purely visual and ignores mouse events as well.
+  button, list row, input field or file-selector path/row; double-clicking a
+  button activates it; the wheel scrolls `--menu`, `--checklist`,
+  `--radiolist`, `--fselect`, `--dselect` and `--textbox`. `--no-mouse` emits
+  no tracking sequences and ignores mouse events, leaving results and other
+  terminal output unchanged. A `--scrollbar` indicator is purely visual and
+  ignores mouse events as well.
 - `--output-fd N` writes the result to file descriptor `N`; `--stdout` writes
   to standard output. The UI itself is drawn on stderr.
 - `--separate-widget STR` joins the results of chained widgets with `STR`
